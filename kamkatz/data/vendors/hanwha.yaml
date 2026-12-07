@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: hanwha
+kind: manufacturer
+names:
+  canonical: Hanwha Vision / Wisenet
+  aliases: [Hanwha, Wisenet, Hanwha Techwin]
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - "SUNAPI, ONVIF and RTSP availability is model and firmware dependent; verify on the device."
+products:
+  device_roles: [camera, ptz, nvr, vms]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, sunapi, http, https]
+  vendor_adapters: [sunapi]
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

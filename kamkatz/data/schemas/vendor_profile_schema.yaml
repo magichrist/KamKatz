@@ -1,0 +1,159 @@
+# KAMKATZ vendor/OEM profile schema, version 1.
+#
+# One profile describes one manufacturer, retail brand, OEM platform,
+# firmware family, SoC family or embedded stack.  Brand != OEM != model !=
+# firmware != SoC: each dimension is recorded separately and none is inferred
+# from another.
+#
+# Validation is implemented in kamkatz/fingerprint/vendor.py
+# (validate_profile_data); this document is the declarative contract that the
+# validator and the bundled profiles are tested against.
+
+schema_version: 1
+name: vendor_profile
+description: >-
+  Declarative identity profile for a vendor, OEM platform, firmware family,
+  SoC family or embedded stack.  Fingerprint weights rank evidence; they are
+  not probabilities.
+
+required_fields:
+  - schema_version
+  - profile_id
+  - kind
+  - names
+  - status
+
+enums:
+  kind:
+    - manufacturer
+    - retail_brand
+    - oem_platform
+    - firmware_family
+    - soc_family
+    - embedded_stack
+  status:
+    - research
+    - experimental
+    - verified
+    - deprecated
+  fingerprint_confidence:
+    - low
+    - medium
+    - high
+  observation_type:
+    - http_server
+    - http_realm
+    - http_title
+    - http_body
+    - http_header
+    - cookie
+    - rtsp
+    - onvif
+    - port
+    - path
+    - mdns
+    - ssdp
+    - snmp
+    - tls_cert
+    - firmware_string
+    - model_string
+
+fields:
+  schema_version:
+    type: integer
+    const: 1
+  profile_id:
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]*$"
+    description: Stable lowercase identifier used by the CLI and registry.
+  kind:
+    type: string
+    enum_ref: kind
+  names:
+    type: mapping
+    fields:
+      canonical:
+        type: string
+        required: true
+      aliases:
+        type: list[string]
+        description: >-
+          Lookup conveniences only (marketing names, ecosystem names,
+          historical research aliases).  An alias alone can never confirm an
+          OEM relationship.
+  relationships:
+    type: mapping
+    fields:
+      parent_or_related_brands:
+        type: list[string]
+      possible_oem_relationships:
+        type: list[string]
+      caveats:
+        type: list[string]
+  products:
+    type: mapping
+    fields:
+      device_roles:
+        type: list[string]
+        examples: [camera, ptz, encoder, dvr, nvr, vms]
+      model_patterns:
+        type: list[string]
+        description: Informational model-family globs; never identity proof.
+  protocols:
+    type: mapping
+    fields:
+      supported_candidates:
+        type: list[string]
+      vendor_adapters:
+        type: list[string]
+  fingerprints:
+    type: list[mapping]
+    fields:
+      observation_type:
+        type: string
+        enum_ref: observation_type
+      pattern:
+        type: string
+        description: >-
+          Substring matched case-insensitively against the observation value;
+          exact string equality for observation_type "port".
+      weight:
+        type: number
+        minimum: 0.0
+        maximum: 1.0
+      confidence:
+        type: string
+        enum_ref: fingerprint_confidence
+      source:
+        type: string
+        description: URL, fixture id or bundled data file the pattern came from.
+      last_verified:
+        type: [string, "null"]
+        format: date
+        description: YYYY-MM-DD when a fixture or device confirmed the pattern, else null.
+  firmware:
+    type: mapping
+    fields:
+      patterns:
+        type: list[string]
+  soc_hints:
+    type: list[string]
+  checks:
+    type: list[string]
+  fixtures:
+    type: list[string]
+  status:
+    type: string
+    enum_ref: status
+
+matching:
+  semantics: >-
+    A fingerprint fires when its observation_type equals the observation type
+    and its pattern is a case-insensitive substring of the observation value
+    (exact equality for ports).  Each fingerprint counts once per profile.
+  confidence_ladder: >-
+    score >= 1.4 with at least two matches -> confirmed; score >= 0.8 or a
+    single weight >= 0.9 -> likely; otherwise possible.
+  brand_vs_oem: >-
+    Only manufacturer/retail_brand profiles set "brand"; only oem_platform
+    profiles set "oem".  Aliases are never scored.

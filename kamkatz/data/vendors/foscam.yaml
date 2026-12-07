@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: foscam
+kind: manufacturer
+names:
+  canonical: Foscam
+  aliases: [FOSCAM]
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - "Protocol surfaces vary by generation: older models favour CGI/HTTP, newer models may add ONVIF and RTSP. Verify exact model and firmware."
+products:
+  device_roles: [camera, ptz]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, cgi, http]
+  vendor_adapters: [cgi]
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

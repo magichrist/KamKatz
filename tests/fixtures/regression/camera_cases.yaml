@@ -1,0 +1,131 @@
+# Camera-specific false-positive / true-positive regression corpus.
+#
+# Companion to proof_cases.yaml: same FindingProof schema, plus camera
+# identity fields.  The invariant is the same acceptance gate: nothing is
+# CONFIRMED unless something on the device was actually observed.
+#
+# Extra fields:
+#   alias_only      true when the whole case rests on a brand alias
+#   shared_page     true when the evidence is a page shared by many rebadges
+#   model_prefix    true when the evidence is only a model-name prefix
+#   expected_oem    the OEM name the case may claim (null = never an OEM)
+
+cases:
+  # ------------------------------------------------------------ known false positives
+  - id: camera-version-only-firmware
+    kind: false-positive
+    check_id: camera-version-only
+    proof_criteria: "reported firmware is in the affected range"
+    inferred_evidence: "banner reports V5.5.0, inside the published range"
+    version_only: true
+    alias_only: false
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: possible
+
+  - id: camera-banner-only-server
+    kind: false-positive
+    check_id: camera-banner-only
+    proof_criteria: "the HTTP Server header matches a vendor banner"
+    inferred_evidence: "Server: App-webs/"
+    version_only: false
+    alias_only: false
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  - id: camera-shared-oem-page
+    kind: false-positive
+    check_id: camera-shared-page
+    proof_criteria: "the login page hash matches a known OEM default page"
+    inferred_evidence: "page hash equals the shared login page served by many rebadges"
+    version_only: false
+    alias_only: false
+    shared_page: true
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  - id: camera-model-prefix
+    kind: false-positive
+    check_id: camera-model-prefix
+    proof_criteria: "the model string starts with a prefix named in an advisory"
+    inferred_evidence: "model DS-2CD2042WD shares the DS-2CD prefix"
+    version_only: false
+    alias_only: false
+    shared_page: false
+    model_prefix: true
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  - id: camera-alias-only-brand
+    kind: false-positive
+    check_id: camera-alias-oem
+    proof_criteria: "the retail brand is an alias of an OEM platform"
+    inferred_evidence: "title says ANRAN, an alias listed under a Xiongmai profile"
+    version_only: false
+    alias_only: true
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  - id: camera-port-only-dvrip
+    kind: false-positive
+    check_id: camera-port-only
+    proof_criteria: "TCP 34567 is open, so the device speaks DVRIP"
+    inferred_evidence: "open port 34567 only"
+    version_only: false
+    alias_only: false
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  # --------------------------------------------------------------- known true positives
+  - id: camera-verified-config-download
+    kind: true-positive
+    check_id: camera-config-download
+    proof_criteria: "a configuration endpoint returns configuration anonymously"
+    observed_evidence: "GET /ISAPI/System/configurationFile returned 4096 bytes of config XML"
+    version_only: false
+    alias_only: false
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: confirmed
+
+  - id: camera-verified-anonymous-snapshot
+    kind: true-positive
+    check_id: camera-snapshot
+    proof_criteria: "an anonymous request returns a decodable JPEG snapshot"
+    observed_evidence: "GET /onvif-http/snapshot returned bytes starting FF D8 FF"
+    version_only: false
+    alias_only: false
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: confirmed
+
+  - id: camera-verified-recording-exposure
+    kind: true-positive
+    check_id: camera-recording
+    proof_criteria: "recording metadata is returned without authentication"
+    observed_evidence: "GET /ISAPI/ContentMgmt/record/tracks returned two track entries"
+    version_only: false
+    alias_only: false
+    shared_page: false
+    model_prefix: false
+    expected_oem: null
+    declared_confidence: confirmed
+    expected_confidence: confirmed

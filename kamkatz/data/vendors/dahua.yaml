@@ -1,0 +1,118 @@
+# Dahua - Tier A Chinese manufacturer.
+# Imou is a related consumer ecosystem, not a protocol equivalence.
+
+schema_version: 1
+profile_id: dahua
+kind: manufacturer
+
+names:
+  canonical: Dahua
+  aliases:
+    - Dahua Technology
+    - DH
+
+relationships:
+  parent_or_related_brands:
+    - Imou
+  possible_oem_relationships:
+    - "Amcrest/Lorex/Q-See-era devices only when exact model and firmware are verified"
+  caveats:
+    - >-
+      APIs are model- and firmware-specific; do not assume one Dahua endpoint
+      family exists on every generation.
+    - >-
+      Imou is a related consumer brand, not proof that an Imou product
+      speaks every Dahua protocol.
+    - >-
+      Never blanket-alias a reseller brand (Amcrest, Lorex, Q-See) to Dahua
+      without model/firmware evidence.
+
+products:
+  device_roles: [camera, ptz, encoder, dvr, nvr, vms]
+  model_patterns:
+    - "IPC-HFW*"
+    - "IPC-HDBW*"
+    - "NVR4*"
+    - "NVR5*"
+    - "XVR*"
+    - "SD*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, dahua_http_api, dahua_cgi, dhip, netsdk]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: http_title
+    pattern: "WEB SERVICE"
+    weight: 0.8
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "RPC2_Login"
+    weight: 0.85
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "/js/merge.js"
+    weight: 0.6
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "dahua"
+    weight: 0.7
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: cookie
+    pattern: "DHLangCookie"
+    weight: 0.9
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: onvif
+    pattern: "Dahua"
+    weight: 0.9
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: port
+    pattern: "37777"
+    weight: 0.5
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: path
+    pattern: "/RPC2_Login"
+    weight: 0.5
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: model_string
+    pattern: "IPC-HFW"
+    weight: 0.4
+    confidence: medium
+    source: "vendor_seed_matrix:dahua_docs_to_research"
+    last_verified: null
+  - observation_type: model_string
+    pattern: "NVR4"
+    weight: 0.3
+    confidence: low
+    source: "vendor_seed_matrix:dahua_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "2.6*"
+    - "2.8*"
+    - "V2.*"
+
+soc_hints:
+  - HiSilicon Hi35xx
+
+checks: []
+fixtures: []
+
+status: research

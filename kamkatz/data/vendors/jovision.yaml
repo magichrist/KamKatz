@@ -1,0 +1,57 @@
+# Jovision - Tier A Chinese manufacturer.
+
+schema_version: 1
+profile_id: jovision
+kind: manufacturer
+
+names:
+  canonical: Jovision
+  aliases:
+    - Jovision Technology
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - Validate Jovision models one by one; the vendor protocol surface differs between cameras, recorders and the VMS.
+
+products:
+  device_roles: [camera, dvr, nvr, vms]
+  model_patterns:
+    - "JVS-*"
+    - "JN-*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, http, vendor_api]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Jovision"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:jovision_docs_to_research"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Jovision"
+    weight: 0.8
+    confidence: medium
+    source: "vendor_seed_matrix:jovision_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Jovision"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:jovision_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

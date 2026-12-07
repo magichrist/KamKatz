@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: axis
+kind: manufacturer
+names:
+  canonical: Axis Communications
+  aliases: [Axis, AXIS]
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - "VAPIX, ONVIF and RTSP availability is model and AXIS OS version dependent; verify on the device."
+products:
+  device_roles: [camera, ptz, encoder, recorder, vms]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, vapix, http, https]
+  vendor_adapters: [vapix]
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

@@ -1,0 +1,47 @@
+# documentation (generated plans, brand assets, screenshots)
+docs/
+
+# Python environments and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# Build, test and coverage output
+build/
+dist/
+out/
+results/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Scan output and logs
+kamkatz-out/
+*.log
+
+# Secrets and local config
+.env
+
+# Editors and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Archives
+*.zip
+
+# KAMKATZ runtime directories (run stores, workspaces, data packs, caches)
+.kamkatz-*/

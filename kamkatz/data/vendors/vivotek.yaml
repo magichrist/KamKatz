@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: vivotek
+kind: manufacturer
+names:
+  canonical: Vivotek
+  aliases: [VIVOTEK, VVTK]
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - "Vendor API and ONVIF/RTSP support is model and firmware dependent; verify on the device."
+products:
+  device_roles: [camera, ptz, nvr]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, vendor_api]
+  vendor_adapters: []
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

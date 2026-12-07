@@ -1,0 +1,70 @@
+# TVT Digital - Tier A Chinese manufacturer / ODM.
+# Keep as its own family; do not merge with Xiongmai because products are rebadged.
+
+schema_version: 1
+profile_id: tvt
+kind: manufacturer
+
+names:
+  canonical: TVT Digital Technology
+  aliases:
+    - TVT
+    - TVT Digital
+    - TVT DVR
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships:
+    - "OEM/ODM customers only when model and firmware evidence identifies the platform"
+  caveats:
+    - >-
+      Maintain TVT as an independent OEM/ODM/product family; rebadged
+      products are not automatically Xiongmai or vice versa.
+    - NVMS is the management ecosystem name, not proof of a specific protocol.
+
+products:
+  device_roles: [camera, dvr, nvr, vms]
+  model_patterns:
+    - "TD-*"
+    - "TVT-*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, tvt_api, nvms, http, https]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "TVT"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:tvt_docs_to_research"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "TVT"
+    weight: 0.7
+    confidence: medium
+    source: "vendor_seed_matrix:tvt_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "TVT Digital"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:tvt_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "NVMS"
+    weight: 0.4
+    confidence: low
+    source: "vendor_seed_matrix:tvt_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

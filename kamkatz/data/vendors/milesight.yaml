@@ -1,0 +1,66 @@
+# Milesight - Tier A Chinese manufacturer.
+# Video surveillance products only; Milesight also sells unrelated IoT gear.
+
+schema_version: 1
+profile_id: milesight
+kind: manufacturer
+
+names:
+  canonical: Milesight
+  aliases:
+    - Milesight Technology
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      Distinguish Milesight video surveillance devices from unrelated
+      Milesight IoT/security products before applying camera checks.
+
+products:
+  device_roles: [camera, nvr]
+  model_patterns:
+    - "MS-C*"
+    - "MS-N*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, http, https, vendor_api]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Milesight"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:milesight_docs_to_research"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Milesight"
+    weight: 0.8
+    confidence: medium
+    source: "vendor_seed_matrix:milesight_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Milesight"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:milesight_docs_to_research"
+    last_verified: null
+  - observation_type: http_server
+    pattern: "Milesight"
+    weight: 0.7
+    confidence: medium
+    source: "vendor_seed_matrix:milesight_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

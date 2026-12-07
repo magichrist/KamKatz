@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: ipro
+kind: manufacturer
+names:
+  canonical: i-PRO
+  aliases: [iPRO, "i-PRO Co., Ltd.", "Panasonic i-PRO"]
+relationships:
+  parent_or_related_brands: [Panasonic]
+  possible_oem_relationships: []
+  caveats:
+    - "i-PRO CGI, ONVIF and RTSP availability is model and firmware branch dependent; verify on the device."
+products:
+  device_roles: [camera, ptz, recorder]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, ipro_cgi, vendor_api]
+  vendor_adapters: [ipro_cgi]
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

@@ -1,0 +1,12 @@
+# Sanitized firmware-like tree entry (text only, never executed).
+# Represents what an inventory pass sees inside a Hikvision camera image.
+vendor: Hikvision
+model_family: DS-2CD
+firmware: V5.5.0 build 170725
+web_root: /home/web
+binaries:
+  - /dav/davinci
+  - /dav/webs
+init_scripts:
+  - /etc/init.d/S90davinci
+notes: serial numbers and keys removed

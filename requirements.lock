@@ -1,0 +1,40 @@
+# Fully pinned environment for KAMKATZ (runtime + dev), resolved from .venv.
+#
+# These are exact versions, not ranges: the same versions that passed
+# 1949+ tests and `ruff check` when this lock was generated.  Hashes are
+# intentionally omitted: computing them requires downloading every artifact,
+# and this repository must stay usable without network access.
+#
+# Regenerate after changing pyproject.toml dependencies:
+#   python -m venv .venv && . .venv/bin/activate
+#   pip install -e ".[dev]"
+#   pip freeze | grep -v '^-e ' > requirements.lock    # keep this header above the pins
+#
+# Install the locked set with:
+#   pip install -c requirements.lock -e ".[dev]"
+#
+# tomli (dev, Python < 3.11 only) is not listed: this lock was resolved on a
+# newer interpreter where the backport is not installed.
+#
+# Runtime dependencies (declared in [project].dependencies)
+httpx==0.29.0
+PyYAML==6.0.4
+rich==15.0.0
+# Transitive runtime pins
+anyio==4.16.0
+certifi==2026.11.20
+h11==0.16.0
+httpcore==1.0.9
+idna==3.21
+markdown-it-py==4.3.0
+mdurl==0.1.2
+Pygments==2.21.0
+typing_extensions==4.16.0
+# Dev dependencies (declared in [project.optional-dependencies].dev)
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.6
+# Transitive dev pins
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0

@@ -1,0 +1,132 @@
+# Xiongmai / XM / Sofia - Tier A critical OEM platform.
+#
+# White-label brand names below are RESEARCH HINTS from published ecosystem
+# research, not guaranteed mappings.  An alias alone can never confirm OEM
+# identity; only fingerprint evidence can.
+
+schema_version: 1
+profile_id: xiongmai_sofia
+kind: oem_platform
+
+names:
+  canonical: Xiongmai / XM / Sofia
+  aliases:
+    # Ecosystem / platform names.
+    - Xiongmai
+    - XM
+    - XMEye
+    - NetSurveillance
+    - Sofia
+    # Historically reported white-label brands; hint only.
+    - ANRAN
+    - ASECAM
+    - AZISHN
+    - A-ZONE
+    - BESDER
+    - BESDERSEC
+    - BOAVISION
+    - DIGOO
+    - FLOUREON
+    - Hiseeu
+    - IHOMEGUARD
+    - JENNOV
+    - Jooan
+    - KERUI
+    - KKMOON
+    - LOOSAFE
+    - MISECU
+    - SANNCE
+    - SANSCO
+    - SMTSEC
+    - SUNBA
+    - TECBOX
+    - Techage
+    - TMEZON
+    - Wistino
+    - Zmodo
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships:
+    - >-
+      White-label brands historically reported as Xiongmai-based; verify
+      exact model, board and firmware before assigning any of them.
+  caveats:
+    - >-
+      TCP 34567 is a clue, not proof: DVRIP is commonly associated with that
+      port but the port alone identifies nothing.
+    - >-
+      Historically reported Xiongmai-associated brand; verify exact
+      model/firmware.  This alias is not sufficient to classify a device.
+    - >-
+      The white-label ecosystem changes over time and may only apply to
+      particular historical product families.
+    - Retail branding may obscure the platform entirely.
+
+products:
+  device_roles: [camera, dvr, nvr]
+  model_patterns:
+    - "XM*"
+
+protocols:
+  supported_candidates: [dvrip, rtsp, onvif_if_present, http, cgi, p2p]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: port
+    pattern: "34567"
+    weight: 0.25
+    confidence: low
+    source: "https://sec-consult.com/blog/detail/millions-of-xiongmai-video-surveillance-devices-can-be-hacked-via-cloud-feature-xmeye-p2p-cloud/"
+    last_verified: null
+  - observation_type: http_server
+    pattern: "uc-httpd"
+    weight: 0.3
+    confidence: low
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "NetSurveillance"
+    weight: 0.8
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Sofia"
+    weight: 0.7
+    confidence: medium
+    source: "https://opencode.terrychan.org/hametovbr/xiongmai-camera-bridge/blob/main/docs/protocol.md"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "XMEye"
+    weight: 0.6
+    confidence: medium
+    source: "https://sec-consult.com/blog/detail/millions-of-xiongmai-video-surveillance-devices-can-be-hacked-via-cloud-feature-xmeye-p2p-cloud/"
+    last_verified: null
+  - observation_type: onvif
+    pattern: "Xiongmai"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:xiongmai_dvrip_protocol_notes"
+    last_verified: null
+  - observation_type: rtsp
+    pattern: "Sofia"
+    weight: 0.4
+    confidence: low
+    source: "https://opencode.terrychan.org/hametovbr/xiongmai-camera-bridge/blob/main/docs/protocol.md"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "Sofia*"
+    - "V4.*"
+
+soc_hints:
+  - HiSilicon Hi35xx
+  - Ingenic T31
+  - Anyka AK39xx
+
+checks: []
+fixtures: []
+
+status: research

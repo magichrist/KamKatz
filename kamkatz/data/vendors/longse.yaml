@@ -1,0 +1,67 @@
+# Longse - Tier A Chinese manufacturer / ODM.
+
+schema_version: 1
+profile_id: longse
+kind: manufacturer
+
+names:
+  canonical: Longse
+  aliases:
+    - Longse Technology
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships:
+    - "OEM/ODM customers only when model, firmware and platform evidence agree"
+  caveats:
+    - >-
+      Longse markets OEM/ODM CCTV products from hardware to firmware; the
+      exact platform varies by product line, so brand alone proves nothing
+      about the protocol family.
+
+products:
+  device_roles: [camera, dvr, nvr]
+  model_patterns:
+    - "LRCP*"
+    - "LS-*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, http, https, vendor_api]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Longse"
+    weight: 0.9
+    confidence: high
+    source: "https://www.longse.com/uploadfile/longse/Catalogue/longse%202024-08%20Catalogue.pdf"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Longse"
+    weight: 0.8
+    confidence: medium
+    source: "https://www.longse.com/uploadfile/longse/Catalogue/longse%202024-08%20Catalogue.pdf"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Longse"
+    weight: 0.6
+    confidence: medium
+    source: "https://www.longse.com/uploadfile/longse/Catalogue/longse%202024-08%20Catalogue.pdf"
+    last_verified: null
+  - observation_type: http_realm
+    pattern: "Longse"
+    weight: 0.7
+    confidence: medium
+    source: "https://www.longse.com/uploadfile/longse/Catalogue/longse%202024-08%20Catalogue.pdf"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

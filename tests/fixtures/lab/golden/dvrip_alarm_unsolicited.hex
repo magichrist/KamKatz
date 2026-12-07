@@ -1,0 +1,6 @@
+# Golden unsolicited DVRIP alarm frame (msg_id 1000, no status keys).
+# A request/response channel must skip it and keep waiting for its reply.
+ff01000000000000000000000000e803
+240000007b22416c61726d5479706522
+3a226d6f74696f6e222c224368616e6e
+656c223a317d0a00

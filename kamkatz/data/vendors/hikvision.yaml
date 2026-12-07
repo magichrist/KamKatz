@@ -1,0 +1,131 @@
+# Hikvision - Tier A Chinese manufacturer.
+# Brand family, not a guarantee that every product shares one firmware or API.
+
+schema_version: 1
+profile_id: hikvision
+kind: manufacturer
+
+names:
+  canonical: Hikvision
+  aliases:
+    - HIKVISION
+    - Hikvision Digital Technology
+    - Hik
+
+relationships:
+  parent_or_related_brands:
+    - HiLook
+    - EZVIZ
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      HiLook and EZVIZ are related but distinct product lines; a shared brand
+      family does not prove identical firmware, protocols or OEM lineage.
+    - >-
+      Do not assume legacy CGI endpoints exist on recent camera firmware;
+      ISAPI and ONVIF are the documented integration surfaces.
+    - >-
+      Model and firmware evidence is required before claiming any CVE
+      applies; a brand match alone is never enough.
+
+products:
+  device_roles: [camera, ptz, encoder, dvr, nvr, vms]
+  model_patterns:
+    - "DS-2CD*"
+    - "DS-2DE*"
+    - "DS-2CE*"
+    - "DS-76*"
+    - "DS-77*"
+    - "DS-96*"
+    - "iDS-*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, isapi, hikvision_sdk, http, https]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: http_server
+    pattern: "App-webs"
+    weight: 0.9
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_server
+    pattern: "DVRDVS-Webs"
+    weight: 0.95
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_server
+    pattern: "DNVRS-Webs"
+    weight: 0.95
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_realm
+    pattern: "Hikvision"
+    weight: 0.9
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "/doc/page/login.asp"
+    weight: 0.8
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "ISAPI"
+    weight: 0.4
+    confidence: low
+    source: "https://tpp.hikvision.com/IntegrationCenter"
+    last_verified: null
+  - observation_type: onvif
+    pattern: "Hikvision"
+    weight: 0.9
+    confidence: high
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: rtsp
+    pattern: "Hikvision"
+    weight: 0.6
+    confidence: medium
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+  - observation_type: path
+    pattern: "/ISAPI/System/deviceInfo"
+    weight: 0.6
+    confidence: medium
+    source: "https://tpp.hikvision.com/IntegrationCenter"
+    last_verified: null
+  - observation_type: model_string
+    pattern: "DS-2CD"
+    weight: 0.5
+    confidence: medium
+    source: "https://tpp.hikvision.com/IntegrationCenter"
+    last_verified: null
+  - observation_type: model_string
+    pattern: "DS-2DE"
+    weight: 0.5
+    confidence: medium
+    source: "https://tpp.hikvision.com/IntegrationCenter"
+    last_verified: null
+  - observation_type: port
+    pattern: "8000"
+    weight: 0.15
+    confidence: low
+    source: "kamkatz/data/vendors.yaml"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V4.*"
+    - "V5.*"
+
+soc_hints:
+  - HiSilicon Hi35xx
+
+checks: []
+fixtures: []
+
+status: research

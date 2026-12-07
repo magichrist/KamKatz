@@ -1,0 +1,13 @@
+# Sanitized RTSP session transcript (no credentials, no media).
+C->S: OPTIONS * RTSP/1.0
+S->C: RTSP/1.0 200 OK
+      Server: H264DVR RTSP Server
+      Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN
+C->S: DESCRIBE rtsp://192.0.2.20:554/live RTSP/1.0
+S->C: RTSP/1.0 401 Unauthorized
+      WWW-Authenticate: Digest realm="IP Camera", nonce="[REDACTED]"
+C->S: DESCRIBE rtsp://192.0.2.20:554/live RTSP/1.0
+      Authorization: Digest username="admin", response="[REDACTED]"
+S->C: RTSP/1.0 200 OK
+      Content-Type: application/sdp
+      (SDP body omitted - see golden/rtsp_describe_h264.sdp)

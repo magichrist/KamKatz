@@ -1,0 +1,61 @@
+# KEDACOM - Tier A Chinese video infrastructure vendor.
+# Includes surveillance appliances beyond cameras and recorders.
+
+schema_version: 1
+profile_id: kedacom
+kind: manufacturer
+
+names:
+  canonical: KEDACOM
+  aliases:
+    - Kedacom
+    - Suzhou Keda Technology
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      KEDACOM spans IP cameras, NVRs and conferencing/surveillance
+      appliances; treat the asset role separately from the brand.
+
+products:
+  device_roles: [camera, ptz, nvr, video_appliance]
+  model_patterns:
+    - "IPC*"
+    - "NVR*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, vendor_sdk, http]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Kedacom"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:kedacom_docs_to_research"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Kedacom"
+    weight: 0.8
+    confidence: medium
+    source: "vendor_seed_matrix:kedacom_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Kedacom"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:kedacom_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

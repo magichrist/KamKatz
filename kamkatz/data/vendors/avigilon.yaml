@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: avigilon
+kind: manufacturer
+names:
+  canonical: Avigilon / Motorola Solutions
+  aliases: [Avigilon, Motorola Solutions, "Avigilon Control Center"]
+relationships:
+  parent_or_related_brands: [Motorola Solutions]
+  possible_oem_relationships: []
+  caveats:
+    - "Camera, NVR and ACC/VMS surfaces differ; vendor API and ONVIF/RTSP support is model specific."
+products:
+  device_roles: [camera, nvr, vms]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, vendor_api]
+  vendor_adapters: []
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

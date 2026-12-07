@@ -1,0 +1,89 @@
+# Uniview / UNV - Tier A Chinese manufacturer.
+
+schema_version: 1
+profile_id: uniview
+kind: manufacturer
+
+names:
+  canonical: Uniview / UNV
+  aliases:
+    - Uniview
+    - UNV
+    - Zhejiang Uniview Technologies
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      Uniview publishes a Network Device SDK for supported IPC/NVR families;
+      the private protocol is not guaranteed on every model.
+    - ONVIF and RTSP support is model- and firmware-dependent.
+
+products:
+  device_roles: [camera, ptz, dvr, nvr, vms]
+  model_patterns:
+    - "IPC2*"
+    - "IPC6*"
+    - "NVR3*"
+    - "NVR5*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, netdevsdk]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Uniview"
+    weight: 0.9
+    confidence: high
+    source: "https://www.uniview.com/Support/Download_Center/SDK/201603/788662_168459_0.htm"
+    last_verified: null
+  - observation_type: onvif
+    pattern: "UNV"
+    weight: 0.6
+    confidence: medium
+    source: "https://www.uniview.com/Support/Download_Center/SDK/201603/788662_168459_0.htm"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Uniview"
+    weight: 0.8
+    confidence: medium
+    source: "vendor_seed_matrix:uniview_sdk"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Uniview"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:uniview_sdk"
+    last_verified: null
+  - observation_type: http_realm
+    pattern: "Uniview"
+    weight: 0.7
+    confidence: medium
+    source: "vendor_seed_matrix:uniview_sdk"
+    last_verified: null
+  - observation_type: model_string
+    pattern: "IPC2"
+    weight: 0.3
+    confidence: low
+    source: "vendor_seed_matrix:uniview_sdk"
+    last_verified: null
+  - observation_type: model_string
+    pattern: "NVR3"
+    weight: 0.3
+    confidence: low
+    source: "vendor_seed_matrix:uniview_sdk"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "B*"
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

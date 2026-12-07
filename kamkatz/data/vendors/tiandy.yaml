@@ -1,0 +1,66 @@
+# Tiandy - Tier A Chinese manufacturer.
+
+schema_version: 1
+profile_id: tiandy
+kind: manufacturer
+
+names:
+  canonical: Tiandy
+  aliases:
+    - Tiandy Technologies
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      Build coverage from documented and tested model-specific interfaces;
+      Tiandy SDK/API families differ between product generations.
+    - ONVIF and RTSP support is model- and firmware-dependent.
+
+products:
+  device_roles: [camera, ptz, dvr, nvr]
+  model_patterns:
+    - "TC-*"
+    - "IPC*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, tiandy_sdk, http, https]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Tiandy"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:tiandy_docs_to_research"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Tiandy"
+    weight: 0.8
+    confidence: medium
+    source: "vendor_seed_matrix:tiandy_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Tiandy"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:tiandy_docs_to_research"
+    last_verified: null
+  - observation_type: http_realm
+    pattern: "Tiandy"
+    weight: 0.7
+    confidence: medium
+    source: "vendor_seed_matrix:tiandy_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

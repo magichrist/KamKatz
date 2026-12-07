@@ -1,0 +1,92 @@
+# False-positive / true-positive regression corpus.
+#
+# Each case describes a FindingProof: what a check would know, and how confident it may
+# therefore be.  The invariant under test is the acceptance gate from the builder plan:
+# a version-only result is never confirmed, and a banner/shared-page match (inference,
+# no observed evidence) is never confirmed either.
+#
+# Fields:
+#   id                   stable case id
+#   kind                 false-positive | true-positive
+#   check_id             hypothetical check that produced the proof
+#   proof_criteria       what the check claims to establish
+#   observed_evidence    something the device returned or negotiated (technical proof)
+#   inferred_evidence    banner / version / shared-page inference
+#   version_only         true when the whole case rests on a version comparison
+#   declared_confidence  what a careless check author might claim
+#   expected_confidence  the finding-level value the proof actually supports
+
+cases:
+  # ------------------------------------------------------------ known false positives
+  - id: version-only-firmware-in-range
+    kind: false-positive
+    check_id: demo-version-range
+    proof_criteria: "firmware version falls inside the published affected range"
+    inferred_evidence: "HTTP banner reports V5.4.0, inside 5.2.0 - 5.4.41"
+    version_only: true
+    declared_confidence: confirmed
+    expected_confidence: possible
+
+  - id: version-only-exact-cve-version
+    kind: false-positive
+    check_id: demo-version-exact
+    proof_criteria: "firmware equals a version named in a CVE advisory"
+    inferred_evidence: "firmware 2.800.0000000.10.B is the version named by the advisory"
+    version_only: true
+    declared_confidence: strongly-indicated
+    expected_confidence: possible
+
+  - id: banner-only-stack-match
+    kind: false-positive
+    check_id: demo-banner
+    proof_criteria: "the embedded web server banner matches a vulnerable stack"
+    inferred_evidence: "Server: GoAhead-Webs"
+    version_only: false
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  - id: shared-oem-login-page
+    kind: false-positive
+    check_id: demo-oem-page
+    proof_criteria: "the login page hash matches a known OEM default page"
+    inferred_evidence: "page hash equals the shared OEM login page used by 40 rebadges"
+    version_only: false
+    declared_confidence: confirmed
+    expected_confidence: likely
+
+  - id: model-name-only
+    kind: false-positive
+    check_id: demo-model
+    proof_criteria: "the model string starts with a prefix named in an advisory"
+    inferred_evidence: "model DS-2CD2042WD-I shares the DS-2CD prefix"
+    version_only: false
+    declared_confidence: possible
+    expected_confidence: likely
+
+  # --------------------------------------------------------------- known true positives
+  - id: verified-config-download
+    kind: true-positive
+    check_id: demo-config-download
+    proof_criteria: "a privileged configuration endpoint returns configuration anonymously"
+    observed_evidence: "GET /System/configurationFile returned 4096 bytes of configuration XML"
+    version_only: false
+    declared_confidence: confirmed
+    expected_confidence: confirmed
+
+  - id: verified-anonymous-snapshot
+    kind: true-positive
+    check_id: demo-snapshot
+    proof_criteria: "an anonymous request returns a decodable JPEG from the snapshot endpoint"
+    observed_evidence: "GET /onvif-http/snapshot returned 2048 bytes starting with FF D8 FF"
+    version_only: false
+    declared_confidence: confirmed
+    expected_confidence: confirmed
+
+  - id: verified-recording-metadata
+    kind: true-positive
+    check_id: demo-recording-metadata
+    proof_criteria: "recording metadata is returned without authentication"
+    observed_evidence: "GET /ISAPI/ContentMgmt/record/tracks returned two track entries"
+    version_only: false
+    declared_confidence: confirmed
+    expected_confidence: confirmed

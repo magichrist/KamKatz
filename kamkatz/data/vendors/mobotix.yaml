@@ -1,0 +1,32 @@
+schema_version: 1
+profile_id: mobotix
+kind: manufacturer
+names:
+  canonical: Mobotix
+  aliases: [MOBOTIX]
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - "Vendor API, ONVIF and RTSP support is model and firmware generation dependent; verify on the device."
+products:
+  device_roles: [camera, ptz, recorder]
+  model_patterns: []
+protocols:
+  supported_candidates: [onvif, rtsp, vendor_api]
+  vendor_adapters: []
+fingerprints: []
+firmware:
+  patterns: []
+soc_hints: []
+checks: []
+fixtures: []
+status: research
+coverage:
+  tested_models: []
+  tested_firmware: []
+  known_limitations:
+    - "No verified fixture corpus yet; precision and recall are unmeasured."
+  last_verified: null
+  precision: null
+  recall: null

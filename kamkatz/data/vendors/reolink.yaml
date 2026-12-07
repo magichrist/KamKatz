@@ -1,0 +1,71 @@
+# Reolink - Tier A consumer/prosumer manufacturer.
+# Interoperability is model-specific; battery products may need a hub or NVR.
+
+schema_version: 1
+profile_id: reolink
+kind: manufacturer
+
+names:
+  canonical: Reolink
+  aliases:
+    - Reolink Innovation
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      Official ONVIF/RTSP/CGI compatibility is model- and product-type
+      dependent; do not assume every Reolink product exposes LAN APIs.
+    - >-
+      Some battery-powered models require a hub or NVR for interoperability
+      services, and cloud/app behavior may replace local protocols entirely.
+
+products:
+  device_roles: [camera, ptz, nvr, doorbell]
+  model_patterns:
+    - "RLC-*"
+    - "RLN-*"
+    - "Argus*"
+    - "Go*"
+
+protocols:
+  supported_candidates: [onvif_if_supported, rtsp_if_supported, cgi_if_supported, proprietary_cloud]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Reolink"
+    weight: 0.9
+    confidence: high
+    source: "https://support.reolink.com/articles/900000617826-Which-Reolink-Products-Support-CGI-RTSP-ONVIF/"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Reolink"
+    weight: 0.8
+    confidence: medium
+    source: "https://support.reolink.com/articles/900000617826-Which-Reolink-Products-Support-CGI-RTSP-ONVIF/"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Reolink"
+    weight: 0.6
+    confidence: medium
+    source: "https://support.reolink.com/articles/900000617826-Which-Reolink-Products-Support-CGI-RTSP-ONVIF/"
+    last_verified: null
+  - observation_type: http_server
+    pattern: "Reolink"
+    weight: 0.7
+    confidence: medium
+    source: "https://support.reolink.com/articles/900000617826-Which-Reolink-Products-Support-CGI-RTSP-ONVIF/"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

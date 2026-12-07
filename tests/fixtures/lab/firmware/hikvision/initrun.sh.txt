@@ -1,0 +1,6 @@
+#!/bin/sh
+# Sanitized, non-executable excerpt of a firmware init script (.txt on purpose).
+# Nothing in the test suite runs this file.
+mount -t squashfs /dev/mtdblock3 /mnt/rootfs
+start_daemon /usr/sbin/davinci
+start_daemon /usr/sbin/webs

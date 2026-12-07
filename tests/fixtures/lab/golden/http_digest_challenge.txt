@@ -1,0 +1,5 @@
+# Sanitized HTTP Digest challenge (no nonce, no credentials).
+HTTP/1.1 401 Unauthorized
+Server: webs
+WWW-Authenticate: Digest realm="Login to IPC-REDACTED", nonce="[REDACTED]", algorithm=MD5
+Content-Length: 0

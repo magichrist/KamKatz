@@ -1,0 +1,59 @@
+# Sunell - Tier A Chinese manufacturer.
+
+schema_version: 1
+profile_id: sunell
+kind: manufacturer
+
+names:
+  canonical: Sunell
+  aliases:
+    - Sunell Technology
+
+relationships:
+  parent_or_related_brands: []
+  possible_oem_relationships: []
+  caveats:
+    - >-
+      Keep Sunell signatures and the model matrix separate; ONVIF/RTSP
+      support varies across camera and NVR lines.
+
+products:
+  device_roles: [camera, ptz, nvr]
+  model_patterns:
+    - "SN-IP*"
+    - "SN-NVR*"
+
+protocols:
+  supported_candidates: [onvif, rtsp, http, https, vendor_api]
+  vendor_adapters: []
+
+fingerprints:
+  - observation_type: onvif
+    pattern: "Sunell"
+    weight: 0.9
+    confidence: high
+    source: "vendor_seed_matrix:sunell_docs_to_research"
+    last_verified: null
+  - observation_type: http_title
+    pattern: "Sunell"
+    weight: 0.8
+    confidence: medium
+    source: "vendor_seed_matrix:sunell_docs_to_research"
+    last_verified: null
+  - observation_type: http_body
+    pattern: "Sunell"
+    weight: 0.6
+    confidence: medium
+    source: "vendor_seed_matrix:sunell_docs_to_research"
+    last_verified: null
+
+firmware:
+  patterns:
+    - "V*"
+
+soc_hints: []
+
+checks: []
+fixtures: []
+
+status: research

@@ -1,0 +1,9 @@
+# Sanitized firmware-like tree entry (text only, never executed).
+vendor: Axis
+model_family: P32
+firmware: AXIS OS 11.8.61
+web_root: /usr/html
+binaries:
+  - /usr/sbin/httpd
+  - /usr/sbin/sshd
+notes: credentials and certificates removed

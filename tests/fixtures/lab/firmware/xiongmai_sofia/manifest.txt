@@ -1,0 +1,10 @@
+# Sanitized firmware-like tree entry (text only, never executed).
+vendor: Xiongmai
+oem_family: Sofia
+soc: XM530
+firmware: Sofia 3.5
+web_root: /mnt/web
+binaries:
+  - /usr/bin/Sofia
+  - /usr/bin/webs
+notes: MAC addresses and P2P ids removed
