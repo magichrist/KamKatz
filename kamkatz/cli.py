@@ -3955,13 +3955,16 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
 
 def cmd_inspect(console: Console, args: argparse.Namespace) -> int:
     target = getattr(args, "target", None) or (args.targets[0] if args.targets else None)
+    if not target:
+        console.print("[red]inspect requires one target[/red]")
+        return 2
     if args.dry_run:
         console.print(f"[dim]dry run: would inspect {target}[/dim]")
         return 0
 
     scope = ScopeService()
     try:
-        meta, hosts = scope.prepare([args.target], operator=args.operator, label=args.label)
+        meta, hosts = scope.prepare([target], operator=args.operator, label=args.label)
     except TargetError as exc:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
@@ -3978,7 +3981,7 @@ def cmd_inspect(console: Console, args: argparse.Namespace) -> int:
     ctx = _ReconContext(net, options, meta, lambda stage, data: None, None, budget)
     recon_summary = _enrich_with_recon(ctx, result.devices)
 
-    if args.expert_fixture:
+    if getattr(args, "expert_fixture", False):
         device = result.devices[0] if result.devices else None
         if device is not None:
             researcher = UnknownDeviceResearcher()
