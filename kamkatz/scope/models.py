@@ -25,7 +25,13 @@ class ScopeExpiredError(ScopeError):
 
 
 class ActionClass(str, Enum):
-    """Safety classes an operation may claim, from least to most impactful."""
+    """Safety classes an operation may claim, from least to most impactful.
+
+    The first five members are the original vocabulary and remain valid for
+    existing scope documents.  The remaining members are the v3 taxonomy from
+    the safety/scope plan; they are additive so no existing scope or caller has
+    to change.
+    """
 
     PASSIVE = "passive"
     SAFE_READ_ONLY = "safe-read-only"
@@ -33,11 +39,43 @@ class ActionClass(str, Enum):
     INTRUSIVE_STATE_CHANGE = "intrusive-state-change"
     EXTERNAL_NETWORK = "external-network"
 
+    # -- v3 taxonomy (additive) ------------------------------------------------
+    PASSIVE_LOCAL = "passive-local"
+    DISCOVERY = "discovery"
+    READ_ONLY_NETWORK = "read-only-network"
+    AUTHENTICATION_TEST = "authentication-test"
+    STATE_CHANGING = "state-changing"
+    CAPTURE = "capture"
+    OFFLINE_ANALYSIS = "offline-analysis"
+    MEDIA_RECONSTRUCTION = "media-reconstruction"
+    LAB_REPLAY = "lab-replay"
+    FIRMWARE_LOCAL = "firmware-local"
+    EMULATION = "emulation"
+
 
 #: Classes that must never run on the strength of a generic scope approval alone.
 APPROVAL_REQUIRED_CLASSES = frozenset(
-    {ActionClass.INTRUSIVE_STATE_CHANGE, ActionClass.EXTERNAL_NETWORK}
+    {
+        ActionClass.INTRUSIVE_STATE_CHANGE,
+        ActionClass.EXTERNAL_NETWORK,
+        ActionClass.STATE_CHANGING,
+        ActionClass.LAB_REPLAY,
+    }
 )
+
+#: Classes that additionally need a per-operation operator confirmation.
+CONFIRMATION_REQUIRED_CLASSES = frozenset(
+    {ActionClass.STATE_CHANGING, ActionClass.LAB_REPLAY}
+)
+
+
+class PolicyOutcome(str, Enum):
+    """The four structured outcomes a policy decision may return."""
+
+    ALLOW = "allow"
+    DENY = "deny"
+    REQUIRE_CONFIRMATION = "require-confirmation"
+    REQUIRE_ADDITIONAL_APPROVAL = "require-additional-approval"
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +156,8 @@ class Scope:
     approvals: tuple[Approval, ...]
     allow_special_use: bool = False
     notes: str = ""
+    #: Version of the policy logic/data that produced decisions for this scope.
+    policy_version: str = "1"
 
     def expired(self, now: datetime | None = None) -> bool:
         """Return whether the scope time window no longer covers ``now``.

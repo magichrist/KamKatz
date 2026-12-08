@@ -1,14 +1,52 @@
-"""Vendor/OEM fingerprint profiles.
+"""Vendor/OEM fingerprint profiles and identity intelligence.
 
 Profiles are declarative YAML documents validated by
 :mod:`kamkatz.fingerprint.vendor`; matching is explainable and never
 confirms an OEM relationship from a brand alias alone.
+
+:mod:`kamkatz.fingerprint.oem_graph` adds the evidence-based identity graph,
+:mod:`kamkatz.fingerprint.onvif_conformance` distinguishes ONVIF behaviour from
+official conformance, and :mod:`kamkatz.fingerprint.pack_quality` audits data
+packs.
 """
 
+from .oem_graph import (
+    FORBIDDEN_PREDICATES,
+    IDENTITY_RELATIONSHIPS,
+    RELATIONSHIP_TYPES,
+    ConfidenceBand,
+    EvidenceItem,
+    OEMGraph,
+    OverrideRecord,
+    RelationshipHypothesis,
+    ValidityInterval,
+    assess_confidence,
+    build_graph,
+)
+from .onvif_conformance import (
+    ConformanceListing,
+    ConformanceState,
+    ONVIFConformance,
+    from_listing,
+    from_local_test,
+    from_ws_discovery,
+    resolve,
+)
+from .pack_quality import (
+    ProfileQuality,
+    QualityIssue,
+    VendorAudit,
+    audit_directory,
+    profile_quality,
+)
 from .vendor import (
     FINGERPRINT_CONFIDENCES,
+    FINGERPRINT_RULE_ID,
+    FINGERPRINT_RULE_VERSION,
+    HIGH_CONFIDENCE_WEIGHT,
     OBSERVATION_TYPES,
     PROFILE_KINDS,
+    PROFILE_REVIEW_STATUSES,
     PROFILE_STATUSES,
     SCHEMA_VERSION,
     Fingerprint,
@@ -21,6 +59,7 @@ from .vendor import (
     bundled_registry,
     bundled_schema_path,
     bundled_vendor_dir,
+    fingerprint_matches,
     load_schema,
     validate_profile_data,
     validate_profile_file,
@@ -28,21 +67,49 @@ from .vendor import (
 
 __all__ = [
     "FINGERPRINT_CONFIDENCES",
+    "FINGERPRINT_RULE_ID",
+    "FINGERPRINT_RULE_VERSION",
+    "FORBIDDEN_PREDICATES",
+    "HIGH_CONFIDENCE_WEIGHT",
+    "IDENTITY_RELATIONSHIPS",
     "OBSERVATION_TYPES",
     "PROFILE_KINDS",
+    "PROFILE_REVIEW_STATUSES",
     "PROFILE_STATUSES",
+    "RELATIONSHIP_TYPES",
     "SCHEMA_VERSION",
+    "ConfidenceBand",
+    "ConformanceListing",
+    "ConformanceState",
+    "EvidenceItem",
     "Fingerprint",
     "MatchedFingerprint",
+    "OEMGraph",
+    "ONVIFConformance",
+    "OverrideRecord",
+    "ProfileQuality",
+    "QualityIssue",
+    "RelationshipHypothesis",
+    "ValidityInterval",
+    "VendorAudit",
     "VendorHypothesis",
     "VendorObservation",
     "VendorProfile",
     "VendorProfileError",
     "VendorProfileRegistry",
+    "assess_confidence",
+    "audit_directory",
+    "build_graph",
     "bundled_registry",
     "bundled_schema_path",
     "bundled_vendor_dir",
+    "fingerprint_matches",
+    "from_listing",
+    "from_local_test",
+    "from_ws_discovery",
     "load_schema",
+    "profile_quality",
+    "resolve",
     "validate_profile_data",
     "validate_profile_file",
 ]

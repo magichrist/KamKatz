@@ -45,6 +45,7 @@ __all__ = [
     "OrderedRtpStream",
     "codec_from_media",
     "extract_rtp_packets",
+    "group_rtp_packets",
     "order_rtp_packets",
     "parse_rtp_datagram",
     "select_stream",
@@ -88,6 +89,20 @@ class OrderedRtpStream:
         return sum(gap.missing for gap in self.gaps)
 
 
+def group_rtp_packets(
+    packets: Iterable[RtpPacket],
+) -> dict[tuple[int, int], tuple[RtpPacket, ...]]:
+    """Group packets by ``(SSRC, payload type)`` in deterministic key order.
+
+    One RTP flow can multiplex several sources or codecs; grouping keeps their
+    sequence spaces and timestamps from being interleaved before ordering.
+    """
+    groups: dict[tuple[int, int], list[RtpPacket]] = {}
+    for packet in packets:
+        groups.setdefault((packet.ssrc, packet.payload_type), []).append(packet)
+    return {key: tuple(groups[key]) for key in sorted(groups)}
+
+
 def _signed_timestamp(value: int, base: int) -> int:
     """Signed 32-bit difference (wrap-aware)."""
     diff = (value - base) & _TIMESTAMP_MASK
@@ -105,13 +120,15 @@ def order_rtp_packets(packets: Iterable[RtpPacket]) -> OrderedRtpStream:
     if not arrivals:
         return OrderedRtpStream()
     extended: list[tuple[int, RtpPacket]] = []
+    duplicates: list[RtpPacket] = []
     highest: int | None = None
+    last_extended: int | None = None
     last_packet: RtpPacket | None = None
-    epoch_base = 0
+    seen: set[int] = set()
     reordered = 0
     restarts = 0
     for packet in arrivals:
-        if highest is None or last_packet is None:
+        if highest is None or last_packet is None or last_extended is None:
             value = packet.sequence
         else:
             offset = (packet.sequence - last_packet.sequence) & 0xFFFF
@@ -119,34 +136,34 @@ def order_rtp_packets(packets: Iterable[RtpPacket]) -> OrderedRtpStream:
                 # Same wire sequence: a retransmission when the timestamp agrees,
                 # otherwise the stream wrapped the whole 16-bit space.
                 value = (
-                    highest
+                    last_extended
                     if packet.timestamp == last_packet.timestamp
-                    else highest + _SEQUENCE_MODULUS
+                    else last_extended + _SEQUENCE_MODULUS
                 )
-            elif offset < _MAX_DROPOUT:
-                value = highest + offset
-            elif offset > _SEQUENCE_MODULUS - _MAX_MISORDER:
-                value = highest - (_SEQUENCE_MODULUS - offset)
             else:
-                # Forward jump beyond the RFC 3550 dropout window: the sender
-                # restarted.  Continue numbering after the previous epoch so the
-                # restart is not reported as thousands of missing packets.
-                restarts += 1
-                epoch_base = highest + 1 - packet.sequence
-                value = epoch_base + packet.sequence
+                # Shortest signed distance from the last packet, then re-based
+                # on its extended value - not on the highest value seen, which
+                # would corrupt the sequence space after an out-of-order packet.
+                signed = offset if offset < 0x8000 else offset - _SEQUENCE_MODULUS
+                value = last_extended + signed
+                if signed > _MAX_DROPOUT or -signed > _MAX_MISORDER:
+                    # RFC 3550: implausible jump - the sender restarted.  Number
+                    # the new epoch right after the highest value so a restart is
+                    # not reported as thousands of missing packets.
+                    restarts += 1
+                    value = highest + 1
+        if value in seen:
+            duplicates.append(packet)
+            continue
         if highest is not None and value < highest:
             reordered += 1
+        seen.add(value)
         highest = value if highest is None else max(highest, value)
+        last_extended = value
         last_packet = packet
         extended.append((value, packet))
     ordered = sorted(extended, key=lambda item: item[0])
-    unique: list[tuple[int, RtpPacket]] = []
-    duplicates: list[RtpPacket] = []
-    for value, packet in ordered:
-        if unique and value == unique[-1][0]:
-            duplicates.append(packet)
-        else:
-            unique.append((value, packet))
+    unique = ordered
     gaps = tuple(
         SequenceGap(
             start_sequence=previous_value + 1,

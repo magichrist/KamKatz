@@ -120,25 +120,36 @@ def _parse_mdns(data: bytes, host: str, port: int) -> list[mDNSService]:
 
 
 def _dns_name(data: bytes, offset: int) -> tuple[str, int] | None:
-    """Decode one (possibly compressed) domain name."""
+    """Decode one (possibly compressed) domain name.
+
+    Returns ``(name, next_offset)`` where ``next_offset`` is the position in the
+    original stream immediately after this name (after the 2-byte pointer when
+    compressed, after the terminating zero label otherwise).
+    """
     parts: list[str] = []
-    start = offset
+    next_offset = offset
     jumped = False
+    seen: set[int] = set()
     while True:
         if offset >= len(data):
             return None
         length = data[offset]
         if length & 0xC0 == 0xC0:
-            if not jumped:
-                start = offset
             if offset + 2 > len(data):
                 return None
-            offset = int.from_bytes(data[offset:offset + 2], "big") & 0x3FFF
+            if not jumped:
+                next_offset = offset + 2
+            pointer = int.from_bytes(data[offset:offset + 2], "big") & 0x3FFF
+            if pointer in seen:
+                return None
+            seen.add(pointer)
+            offset = pointer
             jumped = True
             continue
         if length == 0:
-            tail = start + 1 if not jumped else offset + 1
-            return ".".join(parts), tail
+            if not jumped:
+                next_offset = offset + 1
+            return ".".join(parts), next_offset
         offset += 1
         if offset + length > len(data):
             return None

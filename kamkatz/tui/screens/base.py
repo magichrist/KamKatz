@@ -57,6 +57,7 @@ class Action(str, Enum):
     QUIT = "quit"
     SEARCH = "search"
     EXPORT = "export"
+    CONFIRM = "confirm"
     NONE = "none"
 
 

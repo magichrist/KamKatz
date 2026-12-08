@@ -52,9 +52,39 @@ _WSSE_RE = re.compile(
     r"(?is)<(?P<tag>(?:wsse:|wsu:)?(?:password|passworddigest|nonce|secret|binarytoken))"
     r"(?P<attrs>[^>]*)>(?P<value>[^<]*)</(?P=tag)>"
 )
+_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----.*?-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----",
+    re.DOTALL,
+)
+_BARE_BEARER_RE = re.compile(r"(?i)\b(?P<scheme>bearer)\s+(?P<value>[A-Za-z0-9._~+/=-]{8,})")
+_QUOTED_SECRET_RE = re.compile(
+    r"(?i)(?P<prefix>['\"](?:authorization|proxy-authorization|password|passwd|token|"
+    r"api[-_]?key|secret|cookie|session)['\"]\s*:\s*)"
+    r"(?P<quote>['\"])(?P<value>.*?)(?P=quote)"
+)
 _SENSITIVE_KEY_RE = re.compile(
     r"(?i)(?:pass(word|wd)?|secret|token|api[-_ ]?key|auth(orization)?|cookie|"
     r"credential|nonce|digest|session|private[-_ ]?key)"
+)
+
+#: argv flags whose following argument is a credential and must be masked whole.
+_SENSITIVE_ARG_FLAGS: frozenset[str] = frozenset(
+    {
+        "--auth",
+        "--authorization",
+        "--api-key",
+        "--apikey",
+        "--key",
+        "--pass",
+        "--password",
+        "--passwd",
+        "--private-key",
+        "--pwd",
+        "--secret",
+        "--token",
+        "-u",
+        "--user",
+    }
 )
 
 
@@ -105,6 +135,9 @@ class Redactor:
             )
         if not text:
             return text
+        # PEM blocks are redacted before chunking so a key split across a
+        # chunk boundary cannot survive half-masked.
+        text = _PRIVATE_KEY_RE.sub(REDACTED, text)
         return "".join(
             self._redact_chunk(text[offset : offset + MAX_CHUNK_CHARS])
             for offset in range(0, len(text), MAX_CHUNK_CHARS)
@@ -113,6 +146,52 @@ class Redactor:
     # Convenient aliases used by callers that think in terms of URLs/strings.
     redact_string = redact_text
     redact_url = redact_text
+
+    def redact_exception(self, exc: BaseException) -> str:
+        """Render an exception (type, message and args) with secrets masked.
+
+        Tracebacks are not included: they can echo locals, and callers that
+        want a traceback should redact each frame's text themselves.
+        """
+        if not isinstance(exc, BaseException):
+            raise TypeError("redact_exception expects an exception")
+        args = ", ".join(repr(arg) for arg in exc.args)
+        text = f"{type(exc).__name__}: {exc}"
+        if args:
+            text = f"{text} (args: {args})"
+        return self.redact_text(text)
+
+    def redact_debug(self, value: Any) -> Any:
+        """Redact debug-style output: rendered objects, dicts and sequences.
+
+        Arbitrary objects are reduced to their ``str`` form (which is what a
+        debugger or ``repr`` dump would show) and then redacted like text.
+        """
+        return self.redact_value(value)
+
+    def redact_argv(self, argv: Iterable[str]) -> tuple[str, ...]:
+        """Redact a process argument vector, masking credentials by position.
+
+        The value after a sensitive flag (``--password``, ``-u``, ...) is
+        masked whole, ``--flag=value`` forms keep the flag, and every remaining
+        argument is still passed through :meth:`redact_text`.
+        """
+        items = [str(item) for item in argv]
+        result: list[str] = []
+        mask_next = False
+        for item in items:
+            if mask_next:
+                result.append(REDACTED)
+                mask_next = False
+                continue
+            flag, separator, _inline = item.partition("=")
+            if flag in _SENSITIVE_ARG_FLAGS and separator:
+                result.append(f"{flag}={REDACTED}")
+                continue
+            result.append(self.redact_text(item))
+            if flag in _SENSITIVE_ARG_FLAGS:
+                mask_next = True
+        return tuple(result)
 
     def redact_mapping(self, data: Mapping[Any, Any]) -> dict[Any, Any]:
         """Return a new mapping with sensitive keys and values masked."""
@@ -167,10 +246,19 @@ class Redactor:
         return self.redact_value(key, _depth=1)
 
     def _redact_chunk(self, text: str) -> str:
+        text = _PRIVATE_KEY_RE.sub(REDACTED, text)
         text = _USERINFO_RE.sub(lambda match: f"{match.group('scheme')}{REDACTED}@", text)
         text = _HEADER_RE.sub(lambda match: f"{match.group('name')}: {REDACTED}", text)
         text = _INLINE_AUTH_RE.sub(
             lambda match: f"{match.group('name')} {match.group('scheme')} {REDACTED}", text
+        )
+        text = _QUOTED_SECRET_RE.sub(
+            lambda match: f"{match.group('prefix')}{match.group('quote')}{REDACTED}"
+            f"{match.group('quote')}",
+            text,
+        )
+        text = _BARE_BEARER_RE.sub(
+            lambda match: f"{match.group('scheme')} {REDACTED}", text
         )
         text = _QUERY_RE.sub(lambda match: f"{match.group('prefix')}{REDACTED}", text)
         text = _WSSE_RE.sub(

@@ -18,6 +18,17 @@ from dataclasses import dataclass
 from typing import Any
 
 __all__ = [
+    "ACCESS_NETWORK",
+    "ACCESS_READ_ONLY",
+    "ACCESS_STATEFUL",
+    "BINARY",
+    "CAPABILITY_AVAILABLE",
+    "CAPABILITY_UNAVAILABLE",
+    "HEALTH_ABSENT",
+    "HEALTH_OK",
+    "HEALTH_PRESENT",
+    "HEALTH_UNKNOWN",
+    "MODULE",
     "ToolDiagnostic",
     "diagnose_tools",
     "diagnostics_report",
@@ -27,10 +38,34 @@ __all__ = [
 MODULE = "module"
 BINARY = "binary"
 
+#: Whether the operation a tool enables only reads, mutates state, or reaches
+#: the network.  Reported per tool so an operator knows what a capability costs.
+ACCESS_READ_ONLY = "read-only"
+ACCESS_STATEFUL = "stateful"
+ACCESS_NETWORK = "network-active"
+
+#: Coarse availability of the capability the tool provides.
+CAPABILITY_AVAILABLE = "available"
+CAPABILITY_UNAVAILABLE = "unavailable"
+
+#: Health-check outcomes.  ``absent`` is an honest statement about an optional
+#: tool that is simply not installed on this host - it is never a failure.
+HEALTH_OK = "ok"
+HEALTH_PRESENT = "present"
+HEALTH_UNKNOWN = "unknown"
+HEALTH_ABSENT = "absent"
+
 
 @dataclass(frozen=True, slots=True)
 class ToolDiagnostic:
-    """The probe result for one tool."""
+    """The probe result for one tool.
+
+    The first seven fields are the original probe result.  The remaining fields
+    are the central-registry metadata from the architecture plan (tool identity,
+    capability, platform support, tested version window, permissions, license,
+    health, access class and the version-detection result) so one object answers
+    every question an operator has about a tool.
+    """
 
     name: str
     kind: str
@@ -39,6 +74,15 @@ class ToolDiagnostic:
     path: str = ""
     required: bool = False
     note: str = ""
+    capability: str = ""
+    platforms: tuple[str, ...] = ("any",)
+    min_tested_version: str = ""
+    max_tested_version: str = ""
+    permissions: str = "none"
+    license_note: str = ""
+    health: str = ""
+    access: str = ACCESS_READ_ONLY
+    version_detection: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -49,6 +93,15 @@ class ToolDiagnostic:
             "path": self.path,
             "required": self.required,
             "note": self.note,
+            "capability": self.capability,
+            "platforms": list(self.platforms),
+            "min_tested_version": self.min_tested_version,
+            "max_tested_version": self.max_tested_version,
+            "permissions": self.permissions,
+            "license_note": self.license_note,
+            "health": self.health,
+            "access": self.access,
+            "version_detection": self.version_detection,
         }
 
 
@@ -62,31 +115,99 @@ class _ToolSpec:
     #: argv suffix used to read the version; empty means "do not execute"
     version_args: tuple[str, ...] = ()
     hint: str = ""
+    # -- registry metadata -------------------------------------------------
+    capability: str = ""
+    platforms: tuple[str, ...] = ("any",)
+    min_tested_version: str = ""
+    max_tested_version: str = ""
+    permissions: str = "none"
+    license_note: str = ""
+    access: str = ACCESS_READ_ONLY
 
 
 _SPECS: tuple[_ToolSpec, ...] = (
     # runtime libraries - KAMKATZ cannot start without these
-    _ToolSpec("httpx", MODULE, required=True, hint="pip install -e ."),
-    _ToolSpec("yaml", MODULE, required=True, distribution="PyYAML", hint="pip install -e ."),
-    _ToolSpec("rich", MODULE, required=True, hint="pip install -e ."),
+    _ToolSpec(
+        "httpx", MODULE, required=True, hint="pip install -e .",
+        capability="HTTP client", min_tested_version="0.27",
+        license_note="BSD-3-Clause",
+    ),
+    _ToolSpec(
+        "yaml", MODULE, required=True, distribution="PyYAML", hint="pip install -e .",
+        capability="YAML parsing", min_tested_version="6.0",
+        license_note="MIT",
+    ),
+    _ToolSpec(
+        "rich", MODULE, required=True, hint="pip install -e .",
+        capability="terminal rendering", min_tested_version="13.7",
+        license_note="MIT",
+    ),
     # optional external tools - each enables one capability
-    _ToolSpec("node", BINARY, version_args=("--version",),
-              hint="install Node.js to enable screenshot capture"),
-    _ToolSpec("playwright", BINARY, version_args=("--version",),
-              hint="npm install -g playwright && playwright install chromium"),
-    _ToolSpec("nmap", BINARY, version_args=("--version",),
-              hint="install nmap to enable NSE metadata workflows"),
-    _ToolSpec("binwalk", BINARY, version_args=("--version",),
-              hint="install binwalk for firmware extraction"),
-    _ToolSpec("emba", BINARY, hint="install EMBA for deeper firmware analysis"),
-    _ToolSpec("firmae", BINARY, hint="install FirmAE for firmware emulation"),
-    _ToolSpec("ghidra", BINARY, hint="install Ghidra for decompilation handoff"),
-    _ToolSpec("msfconsole", BINARY, version_args=("--version",),
-              hint="install Metasploit Framework for module discovery"),
-    _ToolSpec("tcpdump", BINARY, version_args=("--version",),
-              hint="install tcpdump (needs privileges) for packet capture"),
-    _ToolSpec("ffprobe", BINARY, version_args=("-version",),
-              hint="install ffmpeg to inspect media streams"),
+    _ToolSpec(
+        "node", BINARY, version_args=("--version",),
+        hint="install Node.js to enable screenshot capture",
+        capability="headless screenshot capture (with playwright)",
+        access=ACCESS_STATEFUL, license_note="MIT (Node.js)",
+    ),
+    _ToolSpec(
+        "playwright", BINARY, version_args=("--version",),
+        hint="npm install -g playwright && playwright install chromium",
+        capability="browser automation for screenshots",
+        access=ACCESS_NETWORK, license_note="Apache-2.0",
+    ),
+    _ToolSpec(
+        "nmap", BINARY, version_args=("--version",),
+        hint="install nmap to enable NSE metadata workflows",
+        capability="NSE metadata and service discovery",
+        access=ACCESS_NETWORK,
+        permissions="raw sockets or root for SYN/UDP scans",
+        license_note="Nmap Public Source License (not OSI-approved)",
+    ),
+    _ToolSpec(
+        "binwalk", BINARY, version_args=("--version",),
+        hint="install binwalk for firmware extraction",
+        capability="firmware extraction", license_note="MIT",
+    ),
+    _ToolSpec(
+        "emba", BINARY, hint="install EMBA for deeper firmware analysis",
+        capability="deep firmware analysis",
+        platforms=("linux",),
+        permissions="may need root to mount firmware images",
+        license_note="GPL-3.0",
+    ),
+    _ToolSpec(
+        "firmae", BINARY, hint="install FirmAE for firmware emulation",
+        capability="firmware emulation",
+        platforms=("linux",),
+        permissions="root and Docker for emulation", access=ACCESS_STATEFUL,
+        license_note="GPL-3.0",
+    ),
+    _ToolSpec(
+        "ghidra", BINARY, hint="install Ghidra for decompilation handoff",
+        capability="decompilation handoff", license_note="Apache-2.0",
+    ),
+    _ToolSpec(
+        "msfconsole", BINARY, version_args=("--version",),
+        hint="install Metasploit Framework for module discovery",
+        capability="Metasploit module discovery",
+        access=ACCESS_NETWORK, min_tested_version="6.0",
+        license_note="BSD-3-Clause",
+    ),
+    _ToolSpec(
+        "tcpdump", BINARY, version_args=("--version",),
+        hint="install tcpdump (needs privileges) for packet capture",
+        capability="packet capture",
+        platforms=("darwin", "linux"),
+        access=ACCESS_NETWORK,
+        permissions="root or CAP_NET_RAW",
+        license_note="BSD-3-Clause",
+    ),
+    _ToolSpec(
+        "ffprobe", BINARY, version_args=("-version",),
+        hint="install ffmpeg to inspect media streams",
+        capability="media stream inspection",
+        license_note="LGPL-2.1+ (FFmpeg)",
+    ),
 )
 
 
@@ -114,6 +235,30 @@ def _binary_version(path: str, version_args: tuple[str, ...]) -> str:
     return output[0].strip() if output else ""
 
 
+def _version_detection(
+    *, found: bool, probe_versions: bool, has_version_args: bool, version: str
+) -> str:
+    """Honest label for how the version field was (or was not) obtained."""
+    if not found:
+        return "unavailable"
+    if not probe_versions:
+        return "not-probed"
+    if not has_version_args:
+        return "not-supported"
+    return "reported" if version else "failed"
+
+
+def _health(*, found: bool, version: str, detection: str) -> str:
+    """Health-check result: absent is honest, never a failure for optional tools."""
+    if not found:
+        return HEALTH_ABSENT
+    if version:
+        return HEALTH_OK
+    if detection in {"failed", "not-supported"}:
+        return HEALTH_UNKNOWN
+    return HEALTH_PRESENT
+
+
 def _probe(spec: _ToolSpec, *, probe_versions: bool) -> ToolDiagnostic:
     if spec.kind == MODULE:
         found_spec = importlib.util.find_spec(spec.name)
@@ -124,6 +269,12 @@ def _probe(spec: _ToolSpec, *, probe_versions: bool) -> ToolDiagnostic:
         path = shutil.which(spec.name) or ""
         found = bool(path)
         version = _binary_version(path, spec.version_args) if found and probe_versions else ""
+    detection = _version_detection(
+        found=found,
+        probe_versions=probe_versions,
+        has_version_args=bool(spec.version_args),
+        version=version,
+    )
     return ToolDiagnostic(
         name=spec.name,
         kind=spec.kind,
@@ -132,6 +283,15 @@ def _probe(spec: _ToolSpec, *, probe_versions: bool) -> ToolDiagnostic:
         path=path,
         required=spec.required,
         note="" if found else spec.hint,
+        capability=CAPABILITY_AVAILABLE if found else CAPABILITY_UNAVAILABLE,
+        platforms=spec.platforms,
+        min_tested_version=spec.min_tested_version,
+        max_tested_version=spec.max_tested_version,
+        permissions=spec.permissions,
+        license_note=spec.license_note,
+        health=_health(found=found, version=version, detection=detection),
+        access=spec.access,
+        version_detection=detection,
     )
 
 
@@ -172,7 +332,11 @@ def diagnostics_report(diags: list[ToolDiagnostic] | None = None) -> str:
             detail = diag.version or (diag.path if diag.found else diag.note)
             if diag.found and diag.version and diag.path:
                 detail = f"{diag.version}  ({diag.path})"
-            lines.append(f"  {marker:<9} {diag.name:<12} {detail}".rstrip())
+            tags = [diag.access] if diag.access else []
+            if diag.health:
+                tags.append(f"health={diag.health}")
+            suffix = f"  [{' '.join(tags)}]" if tags else ""
+            lines.append(f"  {marker:<9} {diag.name:<12} {detail}{suffix}".rstrip())
         lines.append("")
     summary = _summary(rows)
     lines.append(

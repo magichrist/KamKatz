@@ -21,7 +21,11 @@ except ImportError:  # pragma: no cover - curses unavailable on some platforms
 from ..core.net import profile_ports
 from ..core.runmeta import default_operator
 from ..services import ScopeService
+from .palette import CommandPalette, PaletteEntry
 from .screens.base import Action, Screen
+from .screens.confirmation import ConfirmationRequest, ConfirmationScreen
+from .workspaces import WORKSPACES
+from .workspaces import workspace as lookup_workspace
 
 DEFAULT_OUTDIR = Path("kamkatz-out")
 NARROW_WIDTH = 80
@@ -84,6 +88,11 @@ class KAMKATZTUI:
         #: Workspace screens registered by the Phase 12 screen packages.
         self.status_note = ""
         self.screens: dict[str, Screen] = {}
+        #: Search-first command palette (``:``) and the review screen for
+        #: state-changing actions; both are overlays over the active screen.
+        self.palette: CommandPalette | None = None
+        self.confirmation: ConfirmationScreen | None = None
+        self._return_screen: str | None = None
         self._register_workspace()
 
     # ------------------------------------------------------------------ screen registry
@@ -149,31 +158,44 @@ class KAMKATZTUI:
         self._addstr(1, 0, f"outdir: {self.outdir}", attr=curses.A_DIM)
         self._hline(2)
 
-        # -------- body
-        if self.screen == "home":
+        # -------- body (palette and confirmation are overlays)
+        if self.palette is not None:
+            self._draw_palette(height, width)
+        elif self.screen == "confirmation" and self.confirmation is not None:
+            self._draw_confirmation(height, width)
+        elif self.screen == "home":
             self._draw_home(height, width, narrow)
         elif self.screen == "plan":
             self._draw_plan(height, width, narrow)
-        elif self.screen == "reports":
+        elif self.screen in self.screens:
+            self._draw_workspace_screen(height, width)
+        elif self.screen == "output-files":
             self._draw_reports(height, width, narrow)
-        elif self.screen == "diagnostics":
+        elif self.screen == "tool-diagnostics":
             self._draw_diagnostics(height, width, narrow)
         elif self.screen == "detail":
             self._draw_detail(height, width, narrow)
         elif self.screen == "help":
             self._draw_help(height, width, narrow)
-        elif self.screen in self.screens:
-            self._draw_workspace_screen(height, width)
 
         # -------- footer
         self._hline(height - 2)
-        if self.filtering:
+        if self.palette is not None:
+            self._footer_help(height - 1, "type to search   j/k move   Enter open   Esc close")
+        elif self.screen == "confirmation":
+            self._footer_help(
+                height - 1, "y/Enter confirm   n/Esc cancel   (review the target, scope and impact)"
+            )
+        elif self.filtering:
             self._addstr(height - 1, 0, f"/ {self.filter_text}_", attr=curses.A_BOLD)
         elif self.screen in self.screens:
             self._footer_help(height - 1, self.screens[self.screen].status_line())
         elif self.screen == "home":
-            self._footer_help(height - 1,
-                              "j/k ↑/↓ next·prev   Enter open   Esc back   q quit   ? help")
+            self._footer_help(
+                height - 1,
+                "j/k ↑/↓ Tab next   Enter open   1-9,0 jump   "
+                ": palette   / search   ? help   q quit",
+            )
         else:
             self._footer_help(height - 1,
                               "j/k ↑/↓ navigate   Enter open   Esc back   q quit   ? help")
@@ -204,28 +226,58 @@ class KAMKATZTUI:
 
     # ------------------------------------------------------------------ views
     def _home_items(self) -> list[tuple[str, str, str]]:
-        """Home menu entries as (title, action, description)."""
-        items = [
-            ("Dry-run plan", "plan", "target count · protocol set · profile · concurrency (no I/O)"),
-            ("View reports", "reports", "list files in kamkatz-out/"),
-            ("Diagnostics", "diagnostics", "dependency availability (httpx, PyYAML, rich, node, …)"),
-        ]
-        for name in self.screens:
-            items.append((f"Workspace: {name}", f"screen:{name}", "keyboard-first screen"))
+        """Home menu entries as (title, action, description).
+
+        The menu is the workspace launcher from spec 09 section 4: one row per
+        consolidated workspace, plus the command palette and quit.
+        """
+        items: list[tuple[str, str, str]] = []
+        for workspace in WORKSPACES:
+            items.append(
+                (
+                    f"[{workspace.shortcut}] {workspace.title}",
+                    f"workspace:{workspace.workspace_id}",
+                    workspace.description,
+                )
+            )
+        items.append(("Command palette", "palette", "search every workspace and action (:)"))
         items.append(("Quit", "quit", "exit the TUI"))
         return items
 
-    def _draw_home(self, height: int, width: int, narrow: bool) -> None:
+    def _filtered_home_items(self) -> list[tuple[str, str, str]]:
+        """Home entries matching the ``/`` search text (search-first navigation)."""
+        needle = self.filter_text.strip().casefold()
         items = self._home_items()
+        if not needle:
+            return items
+        return [
+            item
+            for item in items
+            if needle in f"{item[0]} {item[1]} {item[2]}".casefold()
+        ]
+
+    def _draw_home(self, height: int, width: int, narrow: bool) -> None:
+        items = self._filtered_home_items()
+        if not items:
+            self._addstr(4, 2, f"no workspace matches {self.filter_text!r}", attr=curses.A_DIM)
+            return
+        if self.selected >= len(items):
+            self.selected = len(items) - 1
         start = 4
         for i, (title, _action, desc) in enumerate(items):
             row = start + i
+            if row >= height - 2:
+                break
             attr = self._selected_attr(i)
             prefix = "▸ " if i == self.selected else "  "
             self._addstr(row, 2, prefix + title, attr | curses.A_BOLD)
-            self._addstr(row, 2 + len(prefix) + len(title) + 2, desc, attr | curses.A_DIM)
+            if not narrow:
+                column = 2 + len(prefix) + len(title) + 2
+                if column < width - 4:
+                    self._addstr(row, column, desc, attr | curses.A_DIM)
         if self.status_note:
-            self._addstr(start + len(items) + 1, 2, self.status_note, attr=curses.A_DIM)
+            row = start + min(len(items), max(0, height - start - 3))
+            self._addstr(row, 2, self.status_note, attr=curses.A_DIM)
 
     def _draw_plan(self, height: int, width: int, narrow: bool) -> None:
         #: target count via the shared ScopeService (no active network I/O)
@@ -324,19 +376,37 @@ class KAMKATZTUI:
         bindings = [
             ("j / k", "next / previous item"),
             ("↑ / ↓", "next / previous item"),
-            ("/", "filter current list"),
-            ("Enter", "open / select"),
-            ("Esc", "back / cancel filter"),
-            ("q", "quit the TUI"),
+            ("Tab / Shift-Tab", "focus next / previous control"),
+            ("h / l", "previous / next pane or tab"),
+            ("/", "search / filter the current view"),
+            (":", "command palette (every workspace)"),
+            ("1-9, 0", "jump to a workspace from home"),
+            ("Enter", "open / inspect"),
+            ("Esc", "back / cancel"),
+            ("q", "close screen / quit (confirms during an active run)"),
             ("?", "show this help"),
         ]
         start = 4
         self._addstr(start, 2, "Key bindings", attr=curses.A_BOLD)
         row = start + 1
+        key_width = 18 if not narrow else 16
         for key, desc in bindings:
+            if row >= height - 2:
+                break
             self._addstr(row, 2, key, attr=curses.A_BOLD)
-            self._addstr(row, 14, desc, attr=curses.A_DIM)
+            self._addstr(row, 2 + key_width, desc, attr=curses.A_DIM)
             row += 1
+
+    def _draw_palette(self, height: int, width: int) -> None:
+        assert self.palette is not None
+        for i, line in enumerate(self.palette.lines(width, limit=max(1, height - 7))):
+            self._addstr(3 + i, 0, line)
+
+    def _draw_confirmation(self, height: int, width: int) -> None:
+        assert self.confirmation is not None
+        lines = self.confirmation.render(width, max(1, height - 4))
+        for i, line in enumerate(lines[: max(1, height - 4)]):
+            self._addstr(3 + i, 0, line)
 
     def _draw_workspace_screen(self, height: int, width: int) -> None:
         """Render a registered workspace screen into the body area."""
@@ -378,24 +448,34 @@ class KAMKATZTUI:
     # ------------------------------------------------------------------ keys
     def _handle_key(self, key: int) -> bool:
         """Return False to quit the TUI."""
+        if self.confirmation is not None:
+            return self._confirmation_keys(key)
+        if self.palette is not None:
+            return self._palette_keys(key)
         if self.filtering:
             return self._handle_filter_key(key)
+
+        if key == ord(":"):
+            active = self.screens.get(self.screen)
+            if active is None or active.prompt is None:
+                self._open_palette()
+                return True
 
         screen = self.screen
         if screen == "home":
             return self._home_keys(key)
         if screen == "plan":
             return self._plan_keys(key)
-        if screen == "reports":
+        if screen in self.screens:
+            return self._workspace_keys(key)
+        if screen == "output-files":
             return self._reports_keys(key)
-        if screen == "diagnostics":
+        if screen == "tool-diagnostics":
             return self._diagnostics_keys(key)
         if screen == "detail":
             return self._detail_keys(key)
         if screen == "help":
             return self._help_keys(key)
-        if screen in self.screens:
-            return self._workspace_keys(key)
         return True
 
     @staticmethod
@@ -439,31 +519,130 @@ class KAMKATZTUI:
         if action is Action.NAVIGATE_BACK:
             self.screen = "home"
             self.selected = 0
+        if action is Action.CONFIRM:
+            request = getattr(screen, "pending_confirmation", None)
+            if isinstance(request, ConfirmationRequest):
+                self._push_confirmation(request)
+        # The help overlay reports closure through its own flag; leave it so
+        # the operator is never trapped on a closed overlay.
+        if self.screen == "help" and getattr(screen, "closed", False):
+            screen.closed = False
+            self.screen = "home"
+            self.selected = 0
         return True
 
-    def _home_keys(self, key: int) -> bool:
-        items = self._home_items()
-        n_items = len(items)
-        if key in (ord("j"), curses.KEY_DOWN):
-            self.selected = (self.selected + 1) % n_items
-        elif key in (ord("k"), curses.KEY_UP):
-            self.selected = (self.selected - 1) % n_items
-        elif key in (curses.KEY_ENTER, 10, 13):
-            action = items[min(self.selected, n_items - 1)][1]
-            if action == "plan":
-                self.screen = "plan"
-            elif action == "reports":
-                self.screen = "reports"
+    # ------------------------------------------------------------------ palette
+    def _open_palette(self) -> CommandPalette:
+        """Open the search-first palette over every workspace and screen."""
+        extras: list[PaletteEntry] = []
+        for item in WORKSPACES:
+            for screen in item.screens[1:]:
+                extras.append(
+                    PaletteEntry(
+                        label=f"{item.title} / {screen}",
+                        target=screen,
+                        kind="screen",
+                        hint="workspace screen",
+                    )
+                )
+        extras.extend(
+            [
+                PaletteEntry("Dry-run plan", "plan", "action",
+                             "targets, profile and concurrency (no I/O)"),
+                PaletteEntry("Dependency diagnostics", "tool-diagnostics", "action",
+                             "tool availability (no network)"),
+                PaletteEntry("Output directory listing", "output-files", "action",
+                             "files in the output directory"),
+                PaletteEntry("Quit", "quit", "action", "exit the TUI"),
+            ]
+        )
+        self.palette = CommandPalette(extras=extras)
+        return self.palette
+
+    def _palette_keys(self, key: int) -> bool:
+        palette = self.palette
+        if palette is None:
+            return True
+        key_str = self._curses_key_to_str(key)
+        if key_str is None:
+            return True
+        entry = palette.handle_key(key_str)
+        if entry is not None:
+            self.palette = None
+            return self._navigate_to(entry.target)
+        if key_str in ("\x1b", "Esc"):
+            self.palette = None
+        return True
+
+    def _navigate_to(self, target: str) -> bool:
+        """Open a workspace screen or run a shell action; False quits."""
+        if target == "quit":
+            return False
+        if target in self.screens:
+            self.screen = target
+            self.screens[target].selected = 0
+            return True
+        if target in {"home", "plan", "output-files", "tool-diagnostics", "help", "detail"}:
+            self.screen = target
+            if target == "output-files":
                 self._refresh_reports()
                 self.selected = 0
                 self.scroll = 0
-            elif action == "diagnostics":
-                self.screen = "diagnostics"
-            elif action == "quit":
-                return False
-            elif action.startswith("screen:"):
-                self.screen = action.split(":", 1)[1]
-                self.screens[self.screen].selected = 0
+            return True
+        found = lookup_workspace(target)
+        if found is not None:
+            return self._navigate_to(found.primary_screen)
+        self.status_note = f"unknown workspace or screen: {target}"
+        return True
+
+    # ------------------------------------------------------------------ confirmation
+    def _push_confirmation(self, request: ConfirmationRequest) -> None:
+        """Open the review screen for a state-changing action."""
+        self._return_screen = self.screen
+        self.confirmation = ConfirmationScreen(request)
+        self.screen = "confirmation"
+
+    def _confirmation_keys(self, key: int) -> bool:
+        screen = self.confirmation
+        if screen is None:
+            return True
+        key_str = self._curses_key_to_str(key)
+        if key_str is None:
+            return True
+        screen.handle_key(key_str)
+        if screen.decision is None:
+            return True
+        try:
+            screen.resolve()
+        except Exception as exc:  # the action failed; the TUI must survive
+            self.status_note = f"action failed: {type(exc).__name__}: {exc}"
+        previous = self._return_screen or "home"
+        active = self.screens.get(previous)
+        if active is not None:
+            active.pending_confirmation = None
+        self.confirmation = None
+        self._return_screen = None
+        self.screen = previous
+        return True
+
+    def _home_keys(self, key: int) -> bool:
+        items = self._filtered_home_items()
+        n_items = len(items)
+        backtab = getattr(curses, "KEY_BTAB", -999)
+        if key in (ord("j"), curses.KEY_DOWN, 9):  # Tab also moves down
+            if n_items:
+                self.selected = (self.selected + 1) % n_items
+        elif key in (ord("k"), curses.KEY_UP, backtab):
+            if n_items:
+                self.selected = (self.selected - 1) % n_items
+        elif ord("1") <= key <= ord("9") or key == ord("0"):
+            index = 9 if key == ord("0") else key - ord("1")
+            if index < n_items:
+                self.selected = index
+                return self._activate_home(items[index])
+        elif key in (curses.KEY_ENTER, 10, 13):
+            if n_items:
+                return self._activate_home(items[min(self.selected, n_items - 1)])
         elif key == ord("q"):
             return False
         elif key == ord("?"):
@@ -471,7 +650,26 @@ class KAMKATZTUI:
         elif key == ord("/"):
             self.filtering = True
             self.filter_text = ""
+            self.selected = 0
+        elif key == ord(":"):
+            self._open_palette()
         return True
+
+    def _activate_home(self, item: tuple[str, str, str]) -> bool:
+        _title, action, _description = item
+        if action == "quit":
+            return False
+        if action == "palette":
+            self._open_palette()
+            return True
+        if action.startswith("workspace:"):
+            found = lookup_workspace(action.split(":", 1)[1])
+            if found is not None:
+                return self._navigate_to(found.primary_screen)
+            return True
+        if action.startswith("screen:"):
+            return self._navigate_to(action.split(":", 1)[1])
+        return self._navigate_to(action)
 
     def _plan_keys(self, key: int) -> bool:
         if key in (27, curses.KEY_EXIT):  # Esc
@@ -531,7 +729,7 @@ class KAMKATZTUI:
         elif key in (curses.KEY_NPAGE,):
             self.detail_scroll = min(self.detail_scroll + visible, max(0, len(lines) - visible))
         elif key in (27, curses.KEY_EXIT):
-            self.screen = "reports"
+            self.screen = "output-files"
         elif key == ord("q"):
             return False
         elif key == ord("?"):

@@ -482,6 +482,7 @@ _PROFILE_KEYS = frozenset(
         "egress_deny_required",
         "egress_deny_evidence",
         "budgets",
+        "allowed_interfaces",
         "receiver_identity",
         "receiver_observation_point",
         "created_at",
@@ -510,6 +511,7 @@ class LabProfile:
     egress_deny_required: bool
     egress_deny_evidence: tuple[str, ...]
     budgets: ReplayBudgets
+    allowed_interfaces: tuple[str, ...] = ()
     receiver_identity: str = ""
     receiver_observation_point: str = ""
     created_at: str = field(default_factory=utc_now)
@@ -548,6 +550,13 @@ class LabProfile:
         if not isinstance(self.budgets, ReplayBudgets):
             raise ReplayValidationError("budgets must be ReplayBudgets")
         object.__setattr__(
+            self,
+            "allowed_interfaces",
+            tuple(
+                dict.fromkeys(_string_tuple(self.allowed_interfaces, "allowed_interfaces"))
+            ),
+        )
+        object.__setattr__(
             self, "receiver_identity", _text(self.receiver_identity, "receiver_identity", required=False)
         )
         object.__setattr__(
@@ -576,6 +585,16 @@ class LabProfile:
                 )
         object.__setattr__(self, "profile_hash", computed)
 
+    @property
+    def interface_allowlist(self) -> tuple[str, ...]:
+        """Every approved interface selector: the stable id plus explicit extras.
+
+        The primary ``interface_stable_id`` is always approved; extra entries
+        let one lab profile cover several known lab NICs without ever falling
+        back to "any interface".
+        """
+        return tuple(dict.fromkeys((self.interface_stable_id, *self.allowed_interfaces)))
+
     def content_dict(self) -> dict[str, Any]:
         """Canonical content, excluding the hash that covers it."""
         return {
@@ -591,6 +610,7 @@ class LabProfile:
             "egress_deny_required": self.egress_deny_required,
             "egress_deny_evidence": list(self.egress_deny_evidence),
             "budgets": self.budgets.to_dict(),
+            "allowed_interfaces": list(self.allowed_interfaces),
             "receiver_identity": self.receiver_identity,
             "receiver_observation_point": self.receiver_observation_point,
             "created_at": self.created_at,
@@ -636,6 +656,7 @@ class LabProfile:
             egress_deny_required=mapping["egress_deny_required"],
             egress_deny_evidence=tuple(mapping["egress_deny_evidence"]),
             budgets=ReplayBudgets.from_dict(mapping["budgets"]),
+            allowed_interfaces=tuple(mapping.get("allowed_interfaces", ())),
             receiver_identity=mapping.get("receiver_identity", ""),
             receiver_observation_point=mapping.get("receiver_observation_point", ""),
             created_at=mapping["created_at"],

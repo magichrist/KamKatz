@@ -268,6 +268,7 @@ class HardwareScreen(Screen):
         if prompt is not None and prompt.mode == "confirm":
             return (
                 "take a state snapshot of every readable control? "
+                "scope: read-only state read; no device setting is changed. "
                 f"type yes or press y (n cancels): {prompt.text}_"
             )
         return super().prompt_line()

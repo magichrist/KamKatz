@@ -56,6 +56,7 @@ class TVTAdapter(HttpVendorAdapter):
         "TVT remains a separate OEM/ODM family; rebadging alone proves nothing.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = ("ptz-move", "config-write", "recording-control")
+    UNSUPPORTED_OPERATIONS = ("firmware-update", "reboot-device", "user-create")
     fixture_ids = ("tvt_query_devinfo",)
     notes = (
         "Maintain TVT as an independent OEM/ODM/product family; do not merge it with Xiongmai.",

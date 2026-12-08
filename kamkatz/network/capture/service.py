@@ -42,7 +42,7 @@ from .backends import (
     DumpcapBackend,
     ImportedFileBackend,
 )
-from .filters import BROAD_CAPTURE_EXPRESSION, compile_filter
+from .filters import BROAD_CAPTURE_EXPRESSION, compile_filter, validate_filter
 from .interfaces import InterfaceInfo, resolve_interface
 from .jobs import TERMINAL_STATUSES, CaptureJob, CaptureJobManager
 from .manifest import (
@@ -94,6 +94,11 @@ SENSITIVE_TRAFFIC_WARNING = (
 )
 
 _PCAP_MIME_TYPE = "application/vnd.tcpdump.pcap"
+#: Where manifest timestamps come from: wall clock UTC for absolute times,
+#: monotonic time for durations (never mixed silently).
+_CLOCK_SOURCE = (
+    "system wall clock (UTC) for start/end timestamps; monotonic clock for durations"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,6 +271,11 @@ class CaptureService:
             errors.append(
                 "display filters cannot be used for capture; compile a BPF capture filter"
             )
+        else:
+            try:
+                validate_filter(effective_filter.expression)
+            except CaptureValidationError as exc:
+                errors.append(f"invalid capture filter: {exc}")
         if effective_filter.normalized == " ".join(BROAD_CAPTURE_EXPRESSION.split()):
             warnings.append(
                 "broad capture: no asset addresses, MACs or subnets selected - "
@@ -314,13 +324,14 @@ class CaptureService:
                 f"insufficient free disk space: {free_bytes} bytes available, "
                 f"{effective_limits.min_free_bytes} required"
             )
-        elif (
-            effective_limits.max_bytes is not None
-            and free_bytes < effective_limits.max_bytes + effective_limits.min_free_bytes
-        ):
-            warnings.append(
-                "requested capture size limit may exhaust free disk space before it is reached"
-            )
+        else:
+            projected = effective_limits.max_bytes
+            if projected is None and effective_limits.ring_enabled:
+                projected = effective_limits.ring_max_bytes * effective_limits.ring_files
+            if projected is not None and free_bytes < projected + effective_limits.min_free_bytes:
+                warnings.append(
+                    "requested capture size limit may exhaust free disk space before it is reached"
+                )
 
         privileged, privilege_note = self._privilege_status()
         if privileged is False and source is not CaptureSourceType.IMPORT:
@@ -417,14 +428,19 @@ class CaptureService:
             capture_id=capture_id,
             asset_ids=tuple(asset_ids),
             scope_id=scope_id,
+            operator=self._operator,
             source=CaptureManifestSource(
                 type=source.type,
                 interface_id=source.interface_id,
                 interface_name_at_capture=source.interface_name,
                 link_type=link_type_name(source.link_type),
+                addresses=source.addresses,
                 visibility_note=source.visibility_note,
             ),
-            timing=CaptureManifestTiming(started_at=utc_now()),
+            timing=CaptureManifestTiming(
+                started_at=utc_now(),
+                clock_source=_CLOCK_SOURCE,
+            ),
             capture=CaptureManifestCounters(
                 format="pcapng",
                 filter=report.filter.expression,
@@ -536,7 +552,10 @@ class CaptureService:
             dropped_packets=observed.dropped_packets,
             rotation_segments=observed.rotation_segments,
         )
-        self._jobs.transition(capture_id, "finalizing", note=result.message)
+        finalizing_note = result.message
+        if observed.metrics_note:
+            finalizing_note = f"{finalizing_note}; {observed.metrics_note}"
+        self._jobs.transition(capture_id, "finalizing", note=finalizing_note)
         finalized = self._finalize(capture_id, stopped=result.stopped)
         with self._lock:
             self._active.pop(capture_id, None)
@@ -571,12 +590,18 @@ class CaptureService:
         manifest = CaptureManifest(
             capture_id=capture_id,
             asset_ids=tuple(asset_ids),
+            operator=self._operator,
             source=CaptureManifestSource(
                 type=CaptureSourceType.IMPORT,
                 link_type="unknown",
                 visibility_note=advise(CaptureSourceType.IMPORT).note,
             ),
-            timing=CaptureManifestTiming(started_at=utc_now(), ended_at=utc_now()),
+            timing=CaptureManifestTiming(
+                started_at=utc_now(),
+                ended_at=utc_now(),
+                timestamp_precision="original-capture",
+                clock_source="imported: original capture timestamps are preserved",
+            ),
             capture=CaptureManifestCounters(
                 format=imported.format,
                 filter="",
@@ -669,6 +694,38 @@ class CaptureService:
             truncated=reader.truncated,
             sha256=digest,
         )
+
+    # ------------------------------------------------------------------ derived exports
+    def export_derived(self, source: str | Path, destination: str | Path) -> Path:
+        """Copy a capture to a new derived artifact without touching the original.
+
+        The source is only ever opened for reading and the destination must not
+        already exist, so an export can never overwrite evidence (directly or
+        through a symlink).  Packet payloads are copied verbatim: text redaction
+        would corrupt binary capture bytes, so redaction applies only to derived
+        *text* exports, never to the original capture file.
+        """
+        src = Path(source)
+        dst = Path(destination)
+        if not src.is_file():
+            raise CaptureValidationError(f"capture file not found: {src}")
+        try:
+            same_target = src.resolve() == dst.resolve()
+        except OSError as exc:
+            raise CaptureValidationError(f"cannot resolve capture paths: {exc}") from exc
+        if same_target:
+            raise CaptureValidationError("derived export must not target the source capture")
+        if dst.exists() or dst.is_symlink():
+            raise CaptureValidationError(f"derived export destination already exists: {dst}")
+        _ensure_private_dir(dst.parent)
+        try:
+            shutil.copyfile(src, dst)
+        except OSError as exc:
+            raise CaptureValidationError(f"cannot write derived export {dst}: {exc}") from exc
+        if os.name == "posix":
+            with suppress(OSError):
+                os.chmod(dst, 0o600)
+        return dst
 
     # ------------------------------------------------------------------ evidence hook
     def register_evidence(

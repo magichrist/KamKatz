@@ -25,7 +25,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from kamkatz.fingerprint.onvif_conformance import (
+    ConformanceListing,
+    from_ws_discovery,
+    resolve,
+)
+
 from . import models
+from .adapters.base import AdapterUnsupportedOperation
 from .onvif_device_mgmt import DeviceInfo, DeviceManagementClient
 from .onvif_discovery import WSDiscovery
 from .onvif_media import MediaClient, MediaProfile
@@ -66,6 +73,107 @@ ONVIF_PATHS = ("/onvif/device_service", "/onvif/services", "/onvif/device", "/on
 # Profile letters: S = core/media/PTZ, T = streaming/media2,
 # G = recording/replay, M = metadata/events.
 PROFILE_LETTERS = ("S", "T", "G", "M")
+
+#: What each ONVIF service is allowed to do.  ``supported`` operations are
+#: read-only; ``unsupported`` operations are refused explicitly (many of them are
+#: state-changing and are never issued).  "Unknown" service support is not
+#: claimed: a service only appears here when the adapter has a client for it.
+SERVICE_CAPABILITIES: dict[str, dict[str, tuple[str, ...]]] = {
+    "device": {
+        "supported": (
+            "get_device_information",
+            "get_services",
+            "get_capabilities",
+            "get_scopes",
+            "get_network_interfaces",
+            "get_system_date_and_time",
+        ),
+        "unsupported": (
+            "reboot",
+            "factory_default",
+            "set_system_date_and_time",
+            "upgrade_firmware",
+            "set_network_interfaces",
+        ),
+    },
+    "media": {
+        "supported": (
+            "get_profiles",
+            "get_stream_uri",
+            "get_snapshot_uri",
+            "get_video_encoder_configurations",
+        ),
+        "unsupported": (
+            "set_video_encoder_configuration",
+            "create_profile",
+            "delete_profile",
+        ),
+    },
+    "ptz": {
+        "supported": (
+            "get_nodes",
+            "get_node_spaces",
+            "get_status",
+            "get_presets",
+            "get_service_capabilities",
+        ),
+        "unsupported": (
+            "continuous_move",
+            "relative_move",
+            "absolute_move",
+            "goto_preset",
+            "set_preset",
+            "remove_preset",
+            "stop",
+        ),
+    },
+    "imaging": {
+        "supported": ("get_imaging_options", "get_service_capabilities"),
+        "unsupported": ("set_imaging_settings", "focus_move"),
+    },
+    "events": {
+        "supported": ("get_event_properties", "get_service_capabilities"),
+        "unsupported": (
+            "create_pullpoint_subscription",
+            "renew_subscription",
+            "unsubscribe",
+        ),
+    },
+    "analytics": {
+        "supported": ("get_supported_analytics_modules", "get_service_capabilities"),
+        "unsupported": (
+            "create_analytics_rule",
+            "delete_analytics_rule",
+            "modify_analytics_rule",
+        ),
+    },
+    "recording": {
+        "supported": ("get_recording_service_capabilities",),
+        "unsupported": (
+            "start_recording",
+            "stop_recording",
+            "create_recording_job",
+            "delete_recording_job",
+        ),
+    },
+    "replay": {
+        "supported": ("get_replay_service_capabilities",),
+        "unsupported": ("start_replay", "stop_replay"),
+    },
+    "deviceio": {
+        "supported": ("get_deviceio_service_capabilities",),
+        "unsupported": ("set_relay_output_settings", "set_auxiliary_command"),
+    },
+}
+
+#: Every read-only operation the adapter may issue, across services.
+SUPPORTED_OPERATIONS: tuple[str, ...] = tuple(
+    sorted({op for entry in SERVICE_CAPABILITIES.values() for op in entry["supported"]})
+)
+#: Every operation the adapter explicitly refuses.
+UNSUPPORTED_OPERATIONS: tuple[str, ...] = tuple(
+    sorted({op for entry in SERVICE_CAPABILITIES.values() for op in entry["unsupported"]})
+)
 
 
 def _local(tag: str) -> str:
@@ -132,6 +240,7 @@ class ONVIFDeviceResult:
     profiles_claimed: list[str] = field(default_factory=list)
     profiles_observed: list[str] = field(default_factory=list)
     soap_fault_classes: list[str] = field(default_factory=list)
+    conformance: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -160,6 +269,7 @@ class ONVIFDeviceResult:
             "profiles_claimed": list(self.profiles_claimed),
             "profiles_observed": list(self.profiles_observed),
             "soap_fault_classes": list(self.soap_fault_classes),
+            "conformance": dict(self.conformance),
         }
 
 
@@ -208,34 +318,143 @@ class ONVIFAdapter:
     # ------------------------------------------------------------------ contract
 
     @classmethod
+    def supported_services(cls) -> list[str]:
+        return list(SERVICE_CAPABILITIES)
+
+    @classmethod
+    def supported_operations(cls) -> list[str]:
+        return list(SUPPORTED_OPERATIONS)
+
+    @classmethod
+    def unsupported_operations(cls) -> list[str]:
+        return list(UNSUPPORTED_OPERATIONS)
+
+    @classmethod
+    def service_capabilities(cls) -> dict[str, dict[str, list[str]]]:
+        return {
+            service: {
+                "supported": list(entry["supported"]),
+                "unsupported": list(entry["unsupported"]),
+            }
+            for service, entry in SERVICE_CAPABILITIES.items()
+        }
+
+    @classmethod
+    def require_supported_operation(cls, operation: str) -> None:
+        """Raise unless ``operation`` is a declared read-only ONVIF operation."""
+        if operation in UNSUPPORTED_OPERATIONS:
+            raise AdapterUnsupportedOperation(
+                f"{cls.protocol_id}: operation {operation!r} is explicitly unsupported"
+            )
+        if operation not in SUPPORTED_OPERATIONS:
+            raise AdapterUnsupportedOperation(
+                f"{cls.protocol_id}: operation {operation!r} is not declared"
+            )
+
+    @classmethod
+    def discovery_conformance(cls, responded: bool, *, xaddr: str = "") -> dict[str, Any]:
+        """Conformance implied by WS-Discovery - at most compatible behaviour.
+
+        A responding device is never reported as ONVIF conformant; official
+        conformance requires an exact model/firmware listing.
+        """
+        return from_ws_discovery(responded, xaddr=xaddr).to_dict()
+
+    @classmethod
+    def conformance(
+        cls,
+        *,
+        discovery_responded: bool = False,
+        discovery_xaddr: str = "",
+        local_test_passed: bool | None = None,
+        listing: ConformanceListing | None = None,
+        device_manufacturer: str = "",
+        device_model: str = "",
+        device_firmware: str = "",
+        software_version: str = "",
+    ) -> dict[str, Any]:
+        """Full conformance record combining every honest signal."""
+        return resolve(
+            discovery_responded=discovery_responded,
+            discovery_xaddr=discovery_xaddr,
+            local_test_passed=local_test_passed,
+            listing=listing,
+            device_manufacturer=device_manufacturer,
+            device_model=device_model,
+            device_firmware=device_firmware,
+            software_version=software_version,
+        ).to_dict()
+
+    @classmethod
     def contract(cls) -> dict[str, Any]:
         """The protocol adapter contract (spec/07 module contract)."""
         return {
             "protocol_id": cls.protocol_id,
             "schema_version": cls.schema_version,
+            "oem_family": "onvif",
+            "vendors": ["ONVIF"],
             "device_roles": [r.value for r in DEVICE_ROLES],
             "transports": list(TRANSPORTS),
             "discovery": "ws-discovery-udp",
-            "operations": [
-                "get_device_information",
-                "get_services",
-                "get_capabilities",
-                "get_scopes",
-                "get_network_interfaces",
-                "get_system_date_and_time",
-                "get_profiles",
-                "get_stream_uri",
-                "get_snapshot_uri",
-                "ptz_nodes_spaces_status",
-                "imaging_options",
-                "event_properties_topics",
-                "analytics_modules_rules",
-                "recording_replay_presence",
-                "deviceio_capability",
+            "operations": list(SUPPORTED_OPERATIONS),
+            "services": cls.service_capabilities(),
+            "unsupported_operations": cls.unsupported_operations(),
+            "auth_modes": ["none", "basic", "digest", "ws-username-token"],
+            "capability_map": {
+                "device_info": "device service GetDeviceInformation",
+                "services": "device service GetServices",
+                "capabilities": "device service GetCapabilities",
+                "profiles": "media service GetProfiles",
+                "stream_uri": "media service GetStreamUri (credentials required)",
+                "snapshot_uri": "media service GetSnapshotUri (credentials required)",
+                "ptz": "PTZ service GetNodes/GetStatus (read-only)",
+                "imaging": "imaging service GetOptions",
+                "events": "events service GetEventProperties",
+                "analytics": "analytics service supported modules",
+                "recording_replay": "recording/replay service capabilities",
+                "deviceio": "deviceIO service capabilities",
+            },
+            "evidence_emitted": [
+                "services",
+                "profiles_claimed",
+                "profiles_observed",
+                "soap_fault_classes",
+                "conformance",
             ],
+            "rate_timeout_requirements": {
+                "request_timeout_seconds": 4.0,
+                "connect_timeout_seconds": 2.0,
+                "max_requests_per_host": 24,
+                "min_delay_between_requests": 0.0,
+                "credential_lockout_aware": True,
+                "retry_policy": "anonymous-first; authenticated retry only with operator credentials",
+            },
+            "fixtures": [
+                "onvif_probe_match",
+                "onvif_device_information",
+                "onvif_services",
+                "onvif_capabilities",
+                "onvif_media_profiles",
+                "onvif_ptz_nodes",
+                "onvif_imaging_options",
+            ],
+            "physical_devices_tested": [],
+            "model_families": [],
+            "firmware_families": [],
+            "unknowns": [
+                "A WS-Discovery reply proves compatible behaviour, not conformance.",
+                "Profile claims from scopes are weaker evidence than observed profiles.",
+                "Media2, replay and deviceIO behaviour varies by firmware.",
+            ],
+            "conformance": {
+                "ws_discovery_implies": "compatible-behavior-observed",
+                "officially_conformant": False,
+                "official_requires": "ONVIF conformant-product listing for the exact model and firmware",
+            },
             "read_only": True,
             "safe_by_default": True,
             "multicast_default": False,
+            "intrusive_enabled": False,
         }
 
     # ------------------------------------------------------------------ discovery
@@ -349,6 +568,11 @@ class ONVIFAdapter:
             )
 
         model = (info.model or "").lower()
+        # SOAP answers prove ONVIF-compatible behaviour, never official
+        # conformance: only an exact model/firmware listing can do that.
+        result.conformance = type(self).conformance(
+            device_model=info.model, device_firmware=info.firmware
+        )
 
         # --- GetServices: namespaces, XAddrs, versions ---
         svc_result = await mgmt.get_services()

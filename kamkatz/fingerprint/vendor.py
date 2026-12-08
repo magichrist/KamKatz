@@ -51,6 +51,23 @@ PROFILE_STATUSES: tuple[str, ...] = ("research", "experimental", "verified", "de
 #: Confidence labels attached to a single fingerprint.
 FINGERPRINT_CONFIDENCES: tuple[str, ...] = ("low", "medium", "high")
 
+#: Review lifecycle of a data pack (independent of its research ``status``).
+PROFILE_REVIEW_STATUSES: tuple[str, ...] = (
+    "unreviewed",
+    "provisional",
+    "reviewed",
+    "rejected",
+    "deprecated",
+)
+
+#: Rule id/version attached to hypotheses produced by the fingerprint matcher.
+FINGERPRINT_RULE_ID = "vendor.fingerprint"
+FINGERPRINT_RULE_VERSION = 1
+
+#: A fingerprint at or above this weight is a "high-confidence rule" and needs
+#: both a positive and a negative fixture before it can be trusted.
+HIGH_CONFIDENCE_WEIGHT = 0.8
+
 #: Observation types understood by :meth:`VendorProfileRegistry.match_fingerprints`.
 OBSERVATION_TYPES: tuple[str, ...] = (
     "http_server",
@@ -186,6 +203,7 @@ class VendorObservation:
 
     observation_type: str
     value: str
+    observed_at: str | None = None
 
     @classmethod
     def coerce(cls, item: Any) -> VendorObservation | None:
@@ -201,8 +219,13 @@ class VendorObservation:
         if isinstance(item, Mapping):
             observation_type = item.get("observation_type") or item.get("kind") or item.get("type")
             value = item.get("value", item.get("pattern"))
+            observed_at = item.get("observed_at", item.get("timestamp"))
             if observation_type and value is not None:
-                return cls(str(observation_type), str(value))
+                return cls(
+                    str(observation_type),
+                    str(value),
+                    str(observed_at) if observed_at is not None else None,
+                )
             return None
         observation_type = (
             getattr(item, "observation_type", None)
@@ -212,8 +235,13 @@ class VendorObservation:
         value = getattr(item, "value", None)
         if value is None:
             value = getattr(item, "pattern", None)
+        observed_at = getattr(item, "observed_at", None) or getattr(item, "timestamp", None)
         if observation_type and value is not None:
-            return cls(str(observation_type), str(value))
+            return cls(
+                str(observation_type),
+                str(value),
+                str(observed_at) if observed_at is not None else None,
+            )
         return None
 
 
@@ -227,6 +255,7 @@ class MatchedFingerprint:
     weight: float
     confidence: str
     matched_value: str
+    observed_at: str | None = None
 
     @property
     def evidence_ref(self) -> str:
@@ -239,6 +268,7 @@ class MatchedFingerprint:
             "weight": self.weight,
             "confidence": self.confidence,
             "matched_value": self.matched_value,
+            "observed_at": self.observed_at,
             "evidence_ref": self.evidence_ref,
         }
 
@@ -258,11 +288,35 @@ class VendorHypothesis:
     confidence: Confidence = Confidence.POSSIBLE
     evidence_refs: list[str] = field(default_factory=list)
     matched_fingerprints: list[MatchedFingerprint] = field(default_factory=list)
+    #: Evidence that argues against this hypothesis (conflicting indicators).
+    contradictory_evidence: list[str] = field(default_factory=list)
+    #: Rule that produced the hypothesis and the version of its logic.
+    rule_id: str = FINGERPRINT_RULE_ID
+    rule_version: int = FINGERPRINT_RULE_VERSION
+    #: Most recent observation timestamp seen for the matched fingerprints.
+    last_observed: str | None = None
+    #: Other plausible candidates when the evidence is ambiguous.
+    alternatives: list[str] = field(default_factory=list)
+    #: Manual corrections, oldest first (``"<actor>@<at>: <from>-><to> (<reason>)"``).
+    override_history: list[str] = field(default_factory=list)
 
     @property
     def score(self) -> float:
         """Sum of the matched fingerprint weights (a ranking aid, not a probability)."""
         return round(sum(match.weight for match in self.matched_fingerprints), 3)
+
+    @property
+    def confidence_band(self) -> str:
+        """Calibrated band label; never a false-precision percentage."""
+        if self.contradictory_evidence:
+            return "unknown"
+        if self.confidence is Confidence.CONFIRMED:
+            return "confirmed"
+        if self.confidence is Confidence.LIKELY:
+            return "high"
+        if self.score > 0:
+            return "low"
+        return "unknown"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -270,9 +324,17 @@ class VendorHypothesis:
             "brand": self.brand,
             "oem": self.oem,
             "confidence": self.confidence.value,
+            "confidence_band": self.confidence_band,
             "score": self.score,
+            "score_is_probability": False,
             "evidence_refs": list(self.evidence_refs),
             "matched_fingerprints": [match.to_dict() for match in self.matched_fingerprints],
+            "contradictory_evidence": list(self.contradictory_evidence),
+            "rule_id": self.rule_id,
+            "rule_version": self.rule_version,
+            "last_observed": self.last_observed,
+            "alternatives": list(self.alternatives),
+            "override_history": list(self.override_history),
         }
 
 
@@ -297,7 +359,18 @@ def _match_fingerprint(
         weight=fingerprint.weight,
         confidence=fingerprint.confidence,
         matched_value=observation.value,
+        observed_at=observation.observed_at,
     )
+
+
+def fingerprint_matches(fingerprint: Fingerprint, observation: VendorObservation) -> bool:
+    """Public wrapper over the matching semantics used by the registry.
+
+    Substring (case-insensitive) for every observation type except ``port``,
+    which requires exact equality.  Fixtures in data packs are checked with
+    this so they cannot drift from the real matcher.
+    """
+    return _match_fingerprint("", fingerprint, observation) is not None
 
 
 def _confidence_for(matched: list[MatchedFingerprint]) -> Confidence:
@@ -335,10 +408,26 @@ class VendorProfileRegistry:
         return profile
 
     def load_directory(self, directory: str | Path) -> int:
-        """Load every ``*.yaml``/``*.yml`` profile in ``directory``; returns the count."""
+        """Load every ``*.yaml``/``*.yml`` profile in ``directory``; returns the count.
+
+        Profile ids must be unique across the directory: two files declaring the
+        same id are rejected instead of silently overwriting one another.
+        """
         loaded = 0
+        seen: dict[str, Path] = {}
         for path in sorted(Path(directory).glob("*.y*ml")):
-            self.load_profile(path)
+            data = _read_profile(path)
+            errors = validate_profile_data(data)
+            if errors:
+                raise VendorProfileError(path, errors)
+            profile_id = str(data["profile_id"])
+            if profile_id in seen:
+                raise VendorProfileError(
+                    path,
+                    [f"duplicate profile_id {profile_id!r} (already loaded from {seen[profile_id].name})"],
+                )
+            seen[profile_id] = path
+            self._profiles[profile_id] = _build_profile(data, path)
             loaded += 1
         return loaded
 
@@ -406,6 +495,14 @@ class VendorProfileRegistry:
                 )
             )
         hypotheses.sort(key=lambda h: (-h.score, -len(h.matched_fingerprints), h.vendor_id))
+        for hypothesis in hypotheses:
+            observed = [
+                match.observed_at for match in hypothesis.matched_fingerprints if match.observed_at
+            ]
+            hypothesis.last_observed = max(observed) if observed else None
+            hypothesis.alternatives = [
+                other.vendor_id for other in hypotheses if other is not hypothesis
+            ][:4]
         return hypotheses
 
 
@@ -478,9 +575,109 @@ def validate_profile_data(data: Any) -> list[str]:
     for key in ("soc_hints", "checks", "fixtures"):
         _check_str_list(data, key, key, errors)
 
+    _validate_rule_fixtures(data, errors)
+    _validate_review(data, errors)
+    _validate_version_history(data, errors)
+
     if data.get("status") not in PROFILE_STATUSES:
         errors.append(f"status must be one of: {', '.join(PROFILE_STATUSES)}")
     return errors
+
+
+def _validate_rule_fixtures(data: Mapping[str, Any], errors: list[str]) -> None:
+    """Validate the per-rule positive/negative fixture matrix."""
+    entries = data.get("rule_fixtures")
+    if entries is None:
+        return
+    if not isinstance(entries, list):
+        errors.append("rule_fixtures must be a list")
+        return
+    declared: set[tuple[Any, Any]] = set()
+    for fingerprint in data.get("fingerprints") or []:
+        if isinstance(fingerprint, Mapping):
+            declared.add((fingerprint.get("observation_type"), fingerprint.get("pattern")))
+    seen: set[tuple[Any, Any]] = set()
+    for index, entry in enumerate(entries):
+        where = f"rule_fixtures[{index}]"
+        if not isinstance(entry, Mapping):
+            errors.append(f"{where} must be a mapping")
+            continue
+        key = (entry.get("observation_type"), entry.get("pattern"))
+        if not all(isinstance(part, str) and part for part in key):
+            errors.append(f"{where} requires observation_type and pattern")
+            continue
+        if key not in declared:
+            errors.append(f"{where} references an undeclared fingerprint {key[0]}:{key[1]}")
+        if key in seen:
+            errors.append(f"{where} duplicates a fixture for {key[0]}:{key[1]}")
+        seen.add(key)
+        for side in ("positive", "negative"):
+            value = entry.get(side)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"{where}.{side} must be a non-empty string")
+
+
+def _validate_review(data: Mapping[str, Any], errors: list[str]) -> None:
+    review = data.get("review")
+    if review is None:
+        return
+    if not isinstance(review, Mapping):
+        errors.append("review must be a mapping")
+        return
+    if review.get("status") not in PROFILE_REVIEW_STATUSES:
+        errors.append(f"review.status must be one of: {', '.join(PROFILE_REVIEW_STATUSES)}")
+    reviewer = review.get("reviewer")
+    if reviewer is not None and not isinstance(reviewer, str):
+        errors.append("review.reviewer must be a string")
+    reviewed_at = review.get("reviewed_at")
+    if reviewed_at is not None and not _is_date_value(reviewed_at):
+        errors.append("review.reviewed_at must be YYYY-MM-DD or null")
+    rationale = review.get("rationale")
+    if rationale is not None and not isinstance(rationale, str):
+        errors.append("review.rationale must be a string")
+
+
+def _validate_version_history(data: Mapping[str, Any], errors: list[str]) -> None:
+    history = data.get("version_history")
+    if history is None:
+        return
+    if not isinstance(history, list):
+        errors.append("version_history must be a list")
+        return
+    for index, entry in enumerate(history):
+        where = f"version_history[{index}]"
+        if not isinstance(entry, Mapping):
+            errors.append(f"{where} must be a mapping")
+            continue
+        version = entry.get("version")
+        if not isinstance(version, (str, int)) or isinstance(version, bool) or not str(version):
+            errors.append(f"{where}.version is required")
+        change = entry.get("change")
+        if not isinstance(change, str) or not change.strip():
+            errors.append(f"{where}.change must be a non-empty string")
+        entry_date = entry.get("date")
+        if entry_date is not None and not _is_date_value(entry_date):
+            errors.append(f"{where}.date must be YYYY-MM-DD")
+        source = entry.get("source")
+        if source is not None and not isinstance(source, str):
+            errors.append(f"{where}.source must be a string")
+
+
+def _is_date_value(value: Any) -> bool:
+    """True for a real ``date``/``datetime`` or an ISO ``YYYY-MM-DD`` string.
+
+    YAML parses an unquoted ``2026-12-08`` into :class:`datetime.date`, so both
+    the string and the parsed form are accepted.
+    """
+    if isinstance(value, date):
+        return True
+    if not isinstance(value, str) or not _DATE_RE.match(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _validate_fingerprint(entry: Any, index: int, errors: list[str]) -> None:

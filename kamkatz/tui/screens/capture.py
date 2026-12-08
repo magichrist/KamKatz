@@ -344,6 +344,8 @@ class CaptureScreen(Screen):
             interface = self.pending[1] if self.pending else "?"
             return (
                 f"start a live capture on {interface}? "
+                f"scope: this interface only; "
+                f"impact: writes a PCAPNG and manifest to the capture store. "
                 f"type yes or press y (n cancels): {prompt.text}_"
             )
         return super().prompt_line()

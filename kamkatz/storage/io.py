@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,63 @@ def read_json_document(path: str | Path) -> Any:
         return json.loads(text)
     except ValueError as exc:
         raise ValueError(f"{path}: invalid JSON: {exc}") from exc
+
+
+def is_safe_relative_path(value: str) -> bool:
+    """True when ``value`` is a relative path that cannot escape a root.
+
+    Absolute paths, Windows drive paths, backslash-encoded traversal, NUL bytes
+    and any ``..`` segment are rejected.  An empty string is allowed because it
+    means "no stored path".
+    """
+    if not isinstance(value, str):
+        return False
+    if value == "":
+        return True
+    if "\x00" in value:
+        return False
+    text = value.replace("\\", "/")
+    if text.startswith("/"):
+        return False
+    if len(text) >= 2 and text[1] == ":" and text[0].isalpha():
+        return False
+    parts = [part for part in text.split("/") if part not in ("", ".")]
+    return ".." not in parts
+
+
+#: Field names whose string values must be safe relative paths in imported data.
+PATH_FIELD_NAMES: frozenset[str] = frozenset(
+    {
+        "object_key",
+        "storage_location",
+        "path",
+        "file_path",
+        "relative_path",
+        "source_path",
+        "output_path",
+        "extracted_tree_ref",
+        "inventory_ref",
+        "sbom_ref",
+    }
+)
+
+
+def iter_unsafe_paths(value: Any, *, _field: str = "") -> list[str]:
+    """Return path-like values nested in ``value`` that are unsafe.
+
+    Only fields named in :data:`PATH_FIELD_NAMES` are treated as paths, so a
+    document's other strings are never mistaken for filesystem references.
+    """
+    unsafe: list[str] = []
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            unsafe.extend(iter_unsafe_paths(item, _field=str(key)))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            unsafe.extend(iter_unsafe_paths(item, _field=_field))
+    elif isinstance(value, str) and _field in PATH_FIELD_NAMES and not is_safe_relative_path(value):
+        unsafe.append(value)
+    return unsafe
 
 
 def _secure_parent(directory: Path) -> None:

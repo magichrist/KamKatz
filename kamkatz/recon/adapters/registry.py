@@ -325,6 +325,9 @@ class HttpVendorAdapter(VendorAdapter):
     known_unknowns: ClassVar[tuple[str, ...]] = ()
     #: State-changing operations that are declared for planning only.
     DECLARED_INTRUSIVE_OPERATIONS: ClassVar[tuple[str, ...]] = ()
+    #: Operations this adapter explicitly refuses; rejected at runtime by
+    #: ``require_supported_operation`` rather than silently ignored.
+    UNSUPPORTED_OPERATIONS: ClassVar[tuple[str, ...]] = ()
     #: Hard cap on requests per inspected host.
     request_budget: ClassVar[int] = 8
     #: Fixture ids the adapter is tested with.
@@ -353,11 +356,14 @@ class HttpVendorAdapter(VendorAdapter):
 
     @classmethod
     def capability_extraction(cls) -> list[str]:
-        return [
-            _operation_slug(f"extract-{endpoint.purpose}")
-            for endpoint in cls.endpoints
-            if endpoint.documented and endpoint.purpose != "fingerprint"
-        ]
+        operations: list[str] = []
+        for endpoint in cls.endpoints:
+            if not endpoint.documented or endpoint.purpose == "fingerprint":
+                continue
+            operation = _operation_slug(f"extract-{endpoint.purpose}")
+            if operation not in operations:
+                operations.append(operation)
+        return operations
 
     @classmethod
     def safe_read_only_operations(cls) -> list[str]:
@@ -374,15 +380,55 @@ class HttpVendorAdapter(VendorAdapter):
 
     @classmethod
     def authenticated_operations(cls) -> list[str]:
-        return [
-            _operation_slug(f"get-{endpoint.purpose}-authenticated")
-            for endpoint in cls.endpoints
-            if endpoint.documented and endpoint.auth not in ("none", "unknown")
-        ]
+        operations: list[str] = []
+        for endpoint in cls.endpoints:
+            if not endpoint.documented or endpoint.auth in ("none", "unknown"):
+                continue
+            operation = _operation_slug(f"get-{endpoint.purpose}-authenticated")
+            if operation not in operations:
+                operations.append(operation)
+        return operations
 
     @classmethod
     def intrusive_operations(cls) -> list[str]:
         return list(cls.DECLARED_INTRUSIVE_OPERATIONS)
+
+    @classmethod
+    def unsupported_operations(cls) -> list[str]:
+        return list(cls.UNSUPPORTED_OPERATIONS)
+
+    @classmethod
+    def auth_modes(cls) -> list[str]:
+        # Anonymous first; a 401 may be retried with basic or digest credentials.
+        return ["none", "basic", "digest"]
+
+    @classmethod
+    def capability_map(cls) -> dict[str, Any]:
+        return {
+            "device_identity": "declared endpoints",
+            "auth_challenge": "WWW-Authenticate header",
+            "fingerprint": "weighted vendor markers",
+            "endpoints": {
+                endpoint.purpose: endpoint.path
+                for endpoint in cls.endpoints
+                if endpoint.documented
+            },
+            "stream_uri": "unknown",
+            "snapshot_uri": "unknown",
+            "ptz_control": "unknown",
+        }
+
+    @classmethod
+    def evidence_emitted(cls) -> list[str]:
+        return [
+            "paths",
+            "fingerprint",
+            "auth_challenge",
+            "auth_failures",
+            "identity",
+            "unknowns",
+            "skipped_endpoints",
+        ]
 
     @classmethod
     def rate_timeout_requirements(cls) -> dict[str, Any]:
@@ -398,6 +444,10 @@ class HttpVendorAdapter(VendorAdapter):
     @classmethod
     def fixtures(cls) -> list[str]:
         return list(cls.fixture_ids)
+
+    @classmethod
+    def unknowns(cls) -> list[str]:
+        return list(cls.known_unknowns)
 
     # ------------------------------------------------------------------ fingerprint
     def evaluate_fingerprint(

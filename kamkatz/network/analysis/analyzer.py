@@ -172,6 +172,7 @@ class TrafficAnalyzer:
         )
         grouper = UdpGrouper(idle_window=self.options.udp_idle_window)
         flows: dict[FlowKey, Flow] = {}
+        tcp_resets: dict[FlowKey, int] = {}
         datagrams: list[UdpDatagram] = []
         packets = 0
         byte_count = 0
@@ -188,6 +189,14 @@ class TrafficAnalyzer:
                 if not effective.includes_flow(key):
                     continue
             self._track_flow(frame, flows)
+            if (
+                frame.tcp is not None
+                and "RST" in frame.tcp.flag_names
+                and frame.source is not None
+                and frame.destination is not None
+            ):
+                reset_key = FlowKey(frame.source, frame.destination, 6, frame.vlan)
+                tcp_resets[reset_key] = tcp_resets.get(reset_key, 0) + 1
             reassembler.feed(frame)
             datagrams.extend(grouper.feed(frame))
             if first_timestamp is None:
@@ -197,7 +206,9 @@ class TrafficAnalyzer:
         streams = reassembler.streams()
         for key, stream in streams.items():
             if key in flows:
-                flows[key].reassembly = _reassembly_summary(stream)
+                summary = _reassembly_summary(stream)
+                summary["tcp_resets"] = tcp_resets.get(key, 0)
+                flows[key].reassembly = summary
         observations: list[ProtocolObservation] = []
         for key in sorted(streams, key=_flow_sort_key):
             stream = streams[key]

@@ -422,7 +422,11 @@ class LiveViewScreen(Screen):
             return "confirm?"
         kind, payload = self.pending
         if kind == "stop-session":
-            return f"stop playback session {payload}?"
+            return (
+                f"stop playback session {payload}? "
+                f"scope: local playback session; "
+                f"impact: the stream stops, already-recorded evidence is retained."
+            )
         return f"confirm {kind}?"
 
     def prompt_line(self) -> str:

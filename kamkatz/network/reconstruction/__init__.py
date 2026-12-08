@@ -24,7 +24,9 @@ from .annexb import (
 from .container import MpegTsInfo, MuxingError, MuxResult, mux_mpegts, parse_mpegts
 from .depacketize.h264 import depacketize as depacketize_h264
 from .depacketize.h265 import depacketize as depacketize_h265
+from .ffmpeg import FfmpegResult, find_ffmpeg, mux_with_ffmpeg
 from .models import (
+    QUALITY_STATUSES,
     AccessUnit,
     Codec,
     DepacketizationIssue,
@@ -32,6 +34,7 @@ from .models import (
     MediaArtifact,
     NalUnit,
     PrivacyClass,
+    QualityReport,
     ReconstructionError,
     ReconstructionReport,
     ReconstructionState,
@@ -40,11 +43,13 @@ from .models import (
     StreamSelectionError,
     TimestampDiscontinuity,
     content_artifact,
+    quality_status,
 )
 from .rtp import (
     OrderedRtpStream,
     codec_from_media,
     extract_rtp_packets,
+    group_rtp_packets,
     order_rtp_packets,
     parse_rtp_datagram,
     select_stream,
@@ -53,11 +58,13 @@ from .rtp import (
 
 __all__ = [
     "ANNEX_B_START_CODE",
+    "QUALITY_STATUSES",
     "AccessUnit",
     "AnnexBResult",
     "Codec",
     "DepacketizationIssue",
     "DepacketizedStream",
+    "FfmpegResult",
     "MediaArtifact",
     "MpegTsInfo",
     "MuxResult",
@@ -66,6 +73,7 @@ __all__ = [
     "OrderedRtpStream",
     "PipelineOptions",
     "PrivacyClass",
+    "QualityReport",
     "ReconstructionError",
     "ReconstructionPipeline",
     "ReconstructionReport",
@@ -82,10 +90,14 @@ __all__ = [
     "depacketize_h264",
     "depacketize_h265",
     "extract_rtp_packets",
+    "find_ffmpeg",
+    "group_rtp_packets",
     "mux_mpegts",
+    "mux_with_ffmpeg",
     "order_rtp_packets",
     "parse_mpegts",
     "parse_rtp_datagram",
+    "quality_status",
     "required_parameter_set_types",
     "select_stream",
     "stream_matches_packet",

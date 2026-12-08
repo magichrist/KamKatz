@@ -63,6 +63,7 @@ class UniviewAdapter(HttpVendorAdapter):
         "LAPI authentication scheme is firmware dependent and is not asserted.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = ("ptz-move", "config-write", "stream-start")
+    UNSUPPORTED_OPERATIONS = ("firmware-update", "reboot-device", "user-create")
     fixture_ids = ("uniview_lapi_deviceinfo",)
     notes = (
         "Uniview is its own manufacturer/OEM family; it is not a generic Dahua or Hikvision device.",

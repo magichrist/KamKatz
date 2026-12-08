@@ -24,6 +24,7 @@ from kamkatz.evidence.models import (
 )
 from kamkatz.evidence.storage import EvidenceStore
 from kamkatz.scope.models import ActionClass
+from kamkatz.scope.policy import ScopePolicy
 
 from .backends.base import MediaBackend
 from .backends.embedded import EmbeddedBackend
@@ -38,6 +39,7 @@ from .models import (
     PlaybackState,
     PlaybackStatus,
     ProfileConfidence,
+    ScopeDeniedError,
     SecretRef,
     SessionNotFoundError,
     StreamDescriptor,
@@ -55,6 +57,9 @@ __all__ = [
 ]
 
 _log = logging.getLogger(__name__)
+
+#: Default ceiling on concurrently active playback sessions per manager.
+MAX_ACTIVE_STREAMS = 4
 
 
 def default_backends() -> list[MediaBackend]:
@@ -115,6 +120,7 @@ class PlaybackController:
                 raise ValueError("a backend cannot have kind AUTO")
             self._backends[backend.kind] = backend
         self._session_backends: dict[str, BackendKind] = {}
+        self._explanations: dict[str, str] = {}
 
     @property
     def backends(self) -> dict[BackendKind, MediaBackend]:
@@ -128,6 +134,13 @@ class PlaybackController:
 
     async def select(self, requested: BackendKind = BackendKind.AUTO) -> MediaBackend:
         """Resolve an explicit backend or auto-select in preference order."""
+        backend, _reason = await self.select_explained(requested)
+        return backend
+
+    async def select_explained(
+        self, requested: BackendKind = BackendKind.AUTO
+    ) -> tuple[MediaBackend, str]:
+        """Like :meth:`select` but also returns why this backend was chosen."""
         kind = requested if isinstance(requested, BackendKind) else BackendKind(requested)
         capabilities = await self.capabilities()
         if kind != BackendKind.AUTO:
@@ -140,19 +153,26 @@ class PlaybackController:
             capability = capabilities[kind]
             if not capability.available:
                 raise BackendUnavailableError(f"backend {kind.value!r} is unavailable: {capability.reason}")
-            return backend
+            return backend, f"explicit backend {kind.value!r} requested and available"
+        skipped: list[str] = []
         for candidate in BackendKind.explicit():
             backend = self._backends.get(candidate)
             if backend is not None and capabilities[candidate].available:
-                return backend
-        reasons = []
-        for candidate in BackendKind.explicit():
+                order = " > ".join(kind.value for kind in BackendKind.explicit())
+                reason = f"auto-selected {candidate.value!r} (preference order {order})"
+                if skipped:
+                    reason += "; skipped " + ", ".join(skipped)
+                return backend, reason
             capability = capabilities.get(candidate)
-            if capability is None:
-                reasons.append(f"{candidate.value}: not configured")
-            else:
-                reasons.append(f"{candidate.value}: {capability.reason or 'unavailable'}")
-        raise BackendUnavailableError("no playback backend is available (" + "; ".join(reasons) + ")")
+            skipped.append(
+                f"{candidate.value}: "
+                + (
+                    "not configured"
+                    if capability is None
+                    else (capability.reason or "unavailable")
+                )
+            )
+        raise BackendUnavailableError("no playback backend is available (" + "; ".join(skipped) + ")")
 
     async def open(
         self,
@@ -160,12 +180,44 @@ class PlaybackController:
         *,
         backend: BackendKind = BackendKind.AUTO,
         credentials: SecretRef | None = None,
+        fallback: bool = False,
     ) -> PlaybackStatus:
-        """Open ``stream`` on the selected backend and return its first status."""
-        selected = await self.select(backend)
-        session_id = await selected.open(stream, credentials)
-        self._session_backends[session_id] = selected.kind
-        return await selected.status(session_id)
+        """Open ``stream`` on the selected backend and return its first status.
+
+        ``fallback`` retries the remaining available backends in preference
+        order when the first choice cannot open the stream, so a live stream
+        that VLC refuses can still degrade to the embedded player and finally
+        to a snapshot.  It only applies to automatic selection.
+        """
+        selected, reason = await self.select_explained(backend)
+        self._explanations[selected.kind.value] = reason
+        attempts = [selected]
+        if fallback and BackendKind(backend) is BackendKind.AUTO:
+            capabilities = await self.capabilities()
+            for candidate in BackendKind.explicit():
+                other = self._backends.get(candidate)
+                if other is not None and other is not selected and capabilities[candidate].available:
+                    attempts.append(other)
+        last_error: Exception | None = None
+        for attempt in attempts:
+            try:
+                session_id = await attempt.open(stream, credentials)
+            except MediaError as exc:
+                last_error = exc
+                _log.warning("backend %s could not open the stream: %s", attempt.kind.value, exc)
+                continue
+            self._session_backends[session_id] = attempt.kind
+            self._explanations[session_id] = (
+                reason if attempt is selected else f"fallback to {attempt.kind.value!r} after a failed open"
+            )
+            return await attempt.status(session_id)
+        if last_error is not None:
+            raise last_error
+        raise StreamOpenError("no backend could open the stream")
+
+    def explanation(self, key: str) -> str:
+        """Why a backend was chosen for a session id or backend kind."""
+        return self._explanations.get(key, "")
 
     async def status(self, session_id: str) -> PlaybackStatus:
         backend = self._backend_for(session_id)
@@ -258,6 +310,8 @@ class CameraStreamManager:
         run_id: str = "",
         operator: str = "",
         recorder: StreamEvidenceRecorder | None = None,
+        policy: ScopePolicy | None = None,
+        max_streams: int = MAX_ACTIVE_STREAMS,
     ) -> None:
         self._discovery = discovery
         self._negotiator = negotiator if negotiator is not None else StreamNegotiator()
@@ -268,6 +322,10 @@ class CameraStreamManager:
             else None
         )
         self._recorder = recorder
+        self._policy = policy
+        if isinstance(max_streams, bool) or not isinstance(max_streams, int) or max_streams < 1:
+            raise ValueError("max_streams must be a positive integer")
+        self._max_streams = max_streams
         self._sessions: dict[str, MediaSession] = {}
 
     # ---------------------------------------------------------------- discovery
@@ -295,15 +353,39 @@ class CameraStreamManager:
         backend: BackendKind = BackendKind.AUTO,
         credentials: SecretRef | None = None,
         asset: str = "",
+        action: str = "view",
     ) -> PlaybackStatus:
         """Open one descriptor on the selected backend and track the session."""
         target = asset or stream.profile.profile_id
         authenticated = credentials is not None or stream.secret_ref is not None
+        self._authorize(
+            target, authenticated=authenticated, stream=stream, backend=backend, action=action
+        )
+        if self._active_count() >= self._max_streams:
+            reason = (
+                f"stream limit reached ({self._max_streams} active); "
+                "stop a session before opening another"
+            )
+            self._record_audit(
+                action=action,
+                target=target,
+                decision=AuditDecision.DENY,
+                reason=reason,
+                stream=stream,
+                backend=backend,
+                authenticated=authenticated,
+            )
+            raise StreamOpenError(reason)
         try:
-            status = await self._controller.open(stream, backend=backend, credentials=credentials)
+            status = await self._controller.open(
+                stream,
+                backend=backend,
+                credentials=credentials,
+                fallback=BackendKind(backend) is BackendKind.AUTO,
+            )
         except MediaError as exc:
             self._record_audit(
-                action="view",
+                action=action,
                 target=target,
                 decision=AuditDecision.DENY,
                 reason=str(exc),
@@ -321,18 +403,56 @@ class CameraStreamManager:
             detail=status.detail,
         )
         self._sessions[session.session_id] = session
+        explanation = self._controller.explanation(status.session_id)
         self._record_audit(
-            action="view",
+            action=action,
             target=target,
             decision=AuditDecision.ALLOW,
-            reason="playback started",
+            reason="playback started" if action == "view" else f"{action} captured",
             stream=stream,
             backend=status.backend,
             session_id=session.session_id,
             authenticated=authenticated,
+            backend_reason=explanation,
         )
         self._record_evidence("opened", session)
         return status
+
+    def _authorize(
+        self,
+        target: str,
+        *,
+        authenticated: bool,
+        stream: StreamDescriptor,
+        backend: BackendKind,
+        action: str = "view",
+    ) -> None:
+        """Ask the central policy before any backend opens a connection."""
+        if self._policy is None:
+            return
+        action_class = (
+            ActionClass.AUTHENTICATED_READ_ONLY if authenticated else ActionClass.SAFE_READ_ONLY
+        )
+        decision = self._policy.authorize(target, action_class)
+        if decision.allowed:
+            return
+        reason = f"scope denied: {decision.reason}"
+        self._record_audit(
+            action=action,
+            target=target,
+            decision=AuditDecision.DENY,
+            reason=reason,
+            stream=stream,
+            backend=backend,
+            authenticated=authenticated,
+        )
+        raise ScopeDeniedError(reason)
+
+    def _active_count(self) -> int:
+        return sum(1 for session in self._sessions.values() if session.state in (
+            PlaybackState.STARTING,
+            PlaybackState.RUNNING,
+        ))
 
     async def view(
         self,
@@ -356,6 +476,33 @@ class CameraStreamManager:
             )
             raise StreamOpenError(f"no {profile} stream profile matched the discovered streams")
         return await self.open(stream, backend=backend, credentials=credentials, asset=asset)
+
+    async def snapshot(
+        self,
+        streams: Sequence[StreamDescriptor],
+        *,
+        credentials: SecretRef | None = None,
+        asset: str = "",
+    ) -> PlaybackStatus:
+        """Capture a still through the snapshot backend, audited as ``snapshot``."""
+        stream = self.select(streams, profile="main")
+        if stream is None:
+            self._record_audit(
+                action="snapshot",
+                target=asset,
+                decision=AuditDecision.DENY,
+                reason="no stream profile matched for a snapshot",
+                stream=None,
+                backend=BackendKind.SNAPSHOT,
+            )
+            raise StreamOpenError("no stream profile matched for a snapshot")
+        return await self.open(
+            stream,
+            backend=BackendKind.SNAPSHOT,
+            credentials=credentials,
+            asset=asset,
+            action="snapshot",
+        )
 
     async def status(self, session_id: str) -> PlaybackStatus:
         """Refresh and return one session's status."""
@@ -409,12 +556,14 @@ class CameraStreamManager:
         backend: BackendKind,
         session_id: str = "",
         authenticated: bool = False,
+        backend_reason: str = "",
     ) -> None:
         if self._audit is None:
             return
         metadata = {
             "action": action,
             "backend": backend.value,
+            "backend_reason": backend_reason,
             "session_id": session_id,
             "profile_id": stream.profile.profile_id if stream is not None else "",
             "uri": stream.display_uri if stream is not None else "",

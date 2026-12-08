@@ -6,6 +6,7 @@ used.
 
 from __future__ import annotations
 
+import fnmatch
 import subprocess
 import sys
 from pathlib import Path
@@ -20,9 +21,13 @@ else:  # pragma: no cover - Python 3.10 uses the tomli backport from the dev ext
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _project() -> dict:
+def _pyproject() -> dict:
     with (ROOT / "pyproject.toml").open("rb") as handle:
-        return tomllib.load(handle)["project"]
+        return tomllib.load(handle)
+
+
+def _project() -> dict:
+    return _pyproject()["project"]
 
 
 def test_pyproject_parses_and_declares_the_project() -> None:
@@ -66,6 +71,27 @@ def test_version_subcommand_runs() -> None:
 
     assert main(["version"]) == 0
     assert main(["version", "--json"]) == 0
+
+
+def test_every_bundled_data_file_matches_a_package_data_pattern() -> None:
+    """Wheel/sdist data inclusion is driven by package-data: nothing may be left out."""
+    patterns = _pyproject()["tool"]["setuptools"]["package-data"]["kamkatz"]
+    root = ROOT / "kamkatz"
+    uncovered: list[str] = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        if path.suffix in {".py", ".pyc"}:
+            continue
+        relative = path.relative_to(root).as_posix()
+        if not any(fnmatch.fnmatch(relative, pattern) for pattern in patterns):
+            uncovered.append(relative)
+    assert uncovered == [], f"not covered by package-data: {uncovered}"
+
+
+def test_setuptools_discovers_the_kamkatz_packages() -> None:
+    include = _pyproject()["tool"]["setuptools"]["packages"]["find"]["include"]
+    assert include == ["kamkatz*"]
 
 
 def test_requirements_lock_is_fully_pinned() -> None:

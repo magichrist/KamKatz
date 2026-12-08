@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import time
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,10 @@ PRIVATE_IDENTIFIERS: tuple[str, ...] = ("mac", "serial", "ip")
 CHANGE_TYPES: tuple[str, ...] = ("appeared", "disappeared", "firmware", "services", "identity", "risk")
 #: Allowed lifecycle states.
 LIFECYCLES: tuple[str, ...] = ("new", "known", "changed", "moved", "retired", "unknown")
+#: Identifiers strong enough to prove two asset ids are the same device.
+STRONG_IDENTIFIERS: tuple[str, ...] = ("mac", "serial")
+#: Identifiers that are only hints: matching them never proves continuity.
+WEAK_IDENTIFIERS: tuple[str, ...] = ("vendor", "model", "ip", "firmware", "soc", "stack")
 
 _RETIRED_STATES = frozenset({"retired", "gone", "offline", "decommissioned"})
 _WEB_PORTS = frozenset({80, 443, 8000, 8080, 8443, 8888})
@@ -279,6 +284,52 @@ class DuplicateMatch:
         return {"kind": self.kind, "fingerprint": self.fingerprint, "asset_ids": list(self.asset_ids)}
 
 
+class IdentityVerdict(str, Enum):
+    """Whether two observations describe the same physical device.
+
+    ``SAME`` requires a strong hardware identifier (MAC or serial) to agree;
+    ``AMBIGUOUS`` means only weak hints (vendor/model/address) agree and the
+    assets must *not* be merged automatically; ``DISTINCT`` means the evidence
+    conflicts or is absent.
+    """
+
+    SAME = "same"
+    AMBIGUOUS = "ambiguous"
+    DISTINCT = "distinct"
+
+
+def identity_verdict(left: AssetSnapshot, right: AssetSnapshot) -> IdentityVerdict:
+    """Classify two snapshots using strong identifiers before weak hints.
+
+    An address change alone can never split an asset whose MAC/serial is
+    unchanged, and a shared address can never merge two devices with different
+    hardware identifiers.
+    """
+    if not isinstance(left, AssetSnapshot) or not isinstance(right, AssetSnapshot):
+        raise TypeError("identity_verdict expects two AssetSnapshot objects")
+    if left.asset_id == right.asset_id:
+        return IdentityVerdict.SAME
+    left_id = {key: str(value) for key, value in left.identity.items() if str(value)}
+    right_id = {key: str(value) for key, value in right.identity.items() if str(value)}
+
+    for name in STRONG_IDENTIFIERS:
+        before, after = left_id.get(name), right_id.get(name)
+        if before and after and before != after:
+            return IdentityVerdict.DISTINCT
+    if any(
+        left_id.get(name) and left_id.get(name) == right_id.get(name)
+        for name in STRONG_IDENTIFIERS
+    ):
+        return IdentityVerdict.SAME
+    if any(
+        left_id.get(name) and left_id.get(name) == right_id.get(name)
+        for name in WEAK_IDENTIFIERS
+    ):
+        return IdentityVerdict.AMBIGUOUS
+    return IdentityVerdict.DISTINCT
+
+
+
 def _snapshot_content(snapshot: AssetSnapshot) -> dict[str, Any]:
     content = snapshot.to_dict()
     content.pop("timestamp", None)
@@ -463,6 +514,42 @@ class AssetHistory:
             aliases.update(match.asset_ids)
         aliases.discard(asset_id)
         return sorted(aliases)
+
+    def latest(self, asset_id: str) -> AssetSnapshot | None:
+        """Most recent non-retired snapshot of ``asset_id``, or ``None``."""
+        snapshots = [snapshot for snapshot in self.timeline(asset_id) if not snapshot.is_retired]
+        return snapshots[-1] if snapshots else None
+
+    def identity_verdict(self, asset_a: str, asset_b: str) -> IdentityVerdict:
+        """Classify two recorded asset ids as same/ambiguous/distinct."""
+        left, right = self.latest(asset_a), self.latest(asset_b)
+        if left is None or right is None:
+            return IdentityVerdict.DISTINCT
+        return identity_verdict(left, right)
+
+    def canonical_id(self, asset_id: str) -> str:
+        """Resolve ``asset_id`` to one canonical id when identity is unambiguous.
+
+        Only ``SAME`` verdicts (a matching MAC or serial) are merged, and the
+        result is the lexicographically smallest id in the connected component
+        so it is deterministic.  An ``AMBIGUOUS`` identity is returned unchanged:
+        weak hints never silently merge two assets.
+        """
+        wanted = str(asset_id).strip()
+        if wanted not in self.assets():
+            return wanted
+        component = {wanted}
+        frontier = [wanted]
+        while frontier:
+            current = frontier.pop()
+            for other in self.assets():
+                if other in component:
+                    continue
+                if self.identity_verdict(current, other) is IdentityVerdict.SAME:
+                    component.add(other)
+                    frontier.append(other)
+        return min(component)
+
 
     # ------------------------------------------------------------------ persistence
     def to_document(self) -> dict[str, Any]:

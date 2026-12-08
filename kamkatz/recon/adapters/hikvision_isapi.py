@@ -449,6 +449,7 @@ class HikvisionISAPIAdapter(VendorAdapter):
 
     protocol_id = PROTOCOL_ID
     schema_version = SCHEMA_VERSION
+    oem_family = "hikvision"
     device_roles: ClassVar[tuple[str, ...]] = ("camera", "ptz", "nvr", "dvr", "encoder")
     transport_requirements: ClassVar[tuple[str, ...]] = ("http", "https")
     vendors: ClassVar[tuple[str, ...]] = ("Hikvision", "HiLook", "HiWatch")
@@ -506,6 +507,47 @@ class HikvisionISAPIAdapter(VendorAdapter):
         return []
 
     @classmethod
+    def unsupported_operations(cls) -> list[str]:
+        # Explicit refusals: no silent fallback if a caller asks for these.
+        return [
+            "ptz_move",
+            "set_config",
+            "io_toggle",
+            "reboot_device",
+            "firmware_upgrade",
+        ]
+
+    @classmethod
+    def auth_modes(cls) -> list[str]:
+        return ["none", "basic", "digest"]
+
+    @classmethod
+    def capability_map(cls) -> dict[str, Any]:
+        return {
+            "device_info": ISAPI_DEVICE_INFO,
+            "device_status": ISAPI_STATUS,
+            "input_channels": ISAPI_INPUT_PROXY_CHANNELS,
+            "streaming_channels": ISAPI_STREAMING_CHANNELS,
+            "fingerprint": "server header + ISAPI XML schema",
+            "stream_uri": "unknown",
+            "snapshot_uri": "unknown",
+            "ptz_control": "unknown",
+        }
+
+    @classmethod
+    def evidence_emitted(cls) -> list[str]:
+        return [
+            "paths",
+            "fingerprint",
+            "auth_challenge",
+            "device_info",
+            "status",
+            "input_channels",
+            "streaming_channels",
+            "capabilities",
+        ]
+
+    @classmethod
     def rate_timeout_requirements(cls) -> dict[str, Any]:
         return {
             "request_timeout_seconds": 4.0,
@@ -543,6 +585,14 @@ class HikvisionISAPIAdapter(VendorAdapter):
             "hikvision_streaming_channels_xml",
             "hikvision_basic_challenge",
             "hikvision_isapi_404",
+        ]
+
+    @classmethod
+    def unknowns(cls) -> list[str]:
+        return [
+            "PTZ control is never attempted; presence is inferred from channel data only.",
+            "Legacy CGI paths are not assumed to exist on recent firmware.",
+            "RTSP stream and snapshot URIs are not derived from ISAPI here.",
         ]
 
     # ------------------------------------------------------------------ inspection

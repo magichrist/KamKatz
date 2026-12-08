@@ -28,6 +28,7 @@ __all__ = [
     "PlaybackStatus",
     "ProfileConfidence",
     "ResolvedCredential",
+    "ScopeDeniedError",
     "SecretRef",
     "SecretResolver",
     "SessionNotFoundError",
@@ -154,6 +155,10 @@ class CredentialHandlingError(MediaBackendError):
 
 class StreamOpenError(MediaBackendError):
     """A stream could not be opened."""
+
+
+class ScopeDeniedError(MediaError):
+    """The central scope policy refused the media action."""
 
 
 class SnapshotError(MediaBackendError):

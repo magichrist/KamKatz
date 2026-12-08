@@ -16,8 +16,14 @@ Supported mappings include:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
+
+
+def _utc_now_iso() -> str:
+    """Current UTC time as an ISO-8601 string (``Z`` suffix, second precision)."""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class NodeKind(str, Enum):
@@ -39,6 +45,16 @@ class RelationshipType(str, Enum):
     SOC_FAMILY_OF = "soc-family-of"
     IDENTIFIED_AS = "identified-as"
 
+    # -- CCTV topology vocabulary (v3 plan 07 section 3) ----------------------
+    STREAMS_TO = "streams-to"
+    MANAGED_BY = "managed-by"
+    RECORDS_TO = "records-to"
+    CONNECTED_VIA = "connected-via"
+    SAME_FIRMWARE_FAMILY = "same-firmware-family"
+    SAME_OEM_PLATFORM = "same-oem-platform"
+    MEMBER_OF_SITE = "member-of-site"
+    DEPENDS_ON = "depends-on"
+
 
 @dataclass(slots=True)
 class Node:
@@ -52,13 +68,31 @@ class Node:
 
 @dataclass(slots=True)
 class Edge:
-    """One typed, directed relationship between two nodes."""
+    """One typed, directed relationship between two nodes.
+
+    ``evidence`` explains *why* the edge exists, ``confidence`` is a calibrated
+    band in ``[0, 1]`` and ``observed_at`` records when the observation was
+    made.  The topology layer refuses to add an edge unless all three are
+    present; legacy callers keep the zero/empty defaults.
+    """
 
     source: str
     target: str
     relationship: RelationshipType
     evidence: str = ""
     attributes: dict[str, Any] = field(default_factory=dict)
+    confidence: float = 0.0
+    observed_at: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.relationship, RelationshipType):
+            object.__setattr__(self, "relationship", RelationshipType(self.relationship))
+        confidence = float(self.confidence)
+        if not 0.0 <= confidence <= 1.0:
+            raise ValueError(f"confidence must be between 0 and 1, got {self.confidence!r}")
+        object.__setattr__(self, "confidence", confidence)
+        if not isinstance(self.observed_at, str):
+            raise ValueError("observed_at must be an ISO-8601 string")
 
 
 @dataclass(slots=True)
@@ -92,6 +126,8 @@ class Relationship:
     relationship: RelationshipType
     evidence: str = ""
     attributes: dict[str, Any] = field(default_factory=dict)
+    confidence: float = 0.0
+    observed_at: str = ""
 
 
 class ServiceGraph:
@@ -127,8 +163,14 @@ class ServiceGraph:
         return node
 
     def add_relationship(self, relationship: Relationship | dict[str, Any]) -> Edge:
-        """Add a typed, directed edge and return it."""
+        """Add a typed, directed edge and return it.
+
+        An edge without an observation time is stamped with the current UTC
+        time so every recorded relationship is temporally traceable.
+        """
         edge = self._as_edge(relationship)
+        if not edge.observed_at:
+            edge.observed_at = _utc_now_iso()
         self.edges.append(edge)
         self._outgoing.setdefault(edge.source, []).append(edge)
         self._incoming.setdefault(edge.target, []).append(edge)
@@ -219,6 +261,8 @@ class ServiceGraph:
             "target": edge.target,
             "relationship": edge.relationship.value,
             "evidence": edge.evidence,
+            "confidence": edge.confidence,
+            "observed_at": edge.observed_at,
             "attributes": dict(edge.attributes),
         }
 
@@ -269,6 +313,8 @@ class ServiceGraph:
                 relationship=item.relationship,
                 evidence=item.evidence,
                 attributes=dict(item.attributes),
+                confidence=item.confidence,
+                observed_at=item.observed_at,
             )
         if isinstance(item, dict):
             relationship = item.get("relationship") or item.get("type")
@@ -278,5 +324,7 @@ class ServiceGraph:
                 relationship=RelationshipType(relationship),
                 evidence=item.get("evidence", ""),
                 attributes=dict(item.get("attributes", {})),
+                confidence=item.get("confidence", 0.0),
+                observed_at=item.get("observed_at", ""),
             )
         raise TypeError(f"cannot convert {type(item)!r} to a graph edge")

@@ -129,3 +129,45 @@ checks: []
 fixtures: []
 
 status: research
+
+rule_fixtures:
+  - observation_type: http_server
+    pattern: 'App-webs'
+    positive: 'App-webs/1.0'
+    negative: 'GoAhead-Webs'
+  - observation_type: http_server
+    pattern: 'DVRDVS-Webs'
+    positive: 'DVRDVS-Webs'
+    negative: 'GoAhead-Webs'
+  - observation_type: http_server
+    pattern: 'DNVRS-Webs'
+    positive: 'DNVRS-Webs'
+    negative: 'GoAhead-Webs'
+  - observation_type: http_realm
+    pattern: 'Hikvision'
+    positive: 'Hikvision'
+    negative: 'Dahua'
+  - observation_type: http_body
+    pattern: '/doc/page/login.asp'
+    positive: '/doc/page/login.asp'
+    negative: '/doc/page/login.html'
+  - observation_type: onvif
+    pattern: 'Hikvision'
+    positive: 'Manufacturer>Hikvision</Manufacturer>'
+    negative: 'Manufacturer>Dahua</Manufacturer>'
+
+review:
+  status: provisional
+  reviewer: "automated-pack-audit"
+  reviewed_at: 2026-12-08
+  rationale: >-
+    Schema, unique-id, provenance and fixture checks pass in code; no human
+    review or physical device validation has been recorded yet.
+
+version_history:
+  - version: 1
+    date: 2026-12-08
+    change: >-
+      Recorded automated quality metadata; added positive/negative fixtures for
+      every high-confidence rule where rules exist.
+    source: "kamkatz/data/vendors"

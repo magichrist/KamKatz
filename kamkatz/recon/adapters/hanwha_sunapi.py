@@ -86,6 +86,12 @@ class HanwhaSUNAPIAdapter(HttpVendorAdapter):
         "Event, analytics and PTZ surfaces are never triggered by this adapter.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = DISABLED_INTRUSIVE_OPERATIONS
+    UNSUPPORTED_OPERATIONS = (
+        "reboot-device",
+        "firmware-upgrade",
+        "user-create",
+        "factory-reset",
+    )
     fixture_ids = ("hanwha_sunapi_version", "hanwha_sunapi_deviceinfo", "hanwha_sunapi_profile")
     notes = (
         "SUNAPI supports HTTP Basic/Digest; the strongest offered scheme is used "

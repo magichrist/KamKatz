@@ -169,6 +169,24 @@ def test_looks_like_camera_is_only_a_hint() -> None:
     assert mdns.looks_like_camera(not_cam) is False
 
 
+def test_dns_name_uncompressed_returns_offset_after_name() -> None:
+    data = b"\x05local\x00"
+    assert mdns._dns_name(data, 0) == ("local", 7)
+    # Starting mid-buffer must return the position after the name, not offset+1.
+    data = b"\x03cam\x05local\x00"
+    assert mdns._dns_name(data, 4) == ("local", 11)
+
+
+def test_dns_name_compressed_returns_offset_after_pointer() -> None:
+    # "local" at offset 0, then "cam" + pointer to it at offset 7.
+    data = b"\x05local\x00\x03cam\xc0\x00"
+    assert mdns._dns_name(data, 7) == ("cam.local", 13)
+
+
+def test_dns_name_pointer_loop_returns_none() -> None:
+    assert mdns._dns_name(b"\xc0\x00", 0) is None
+
+
 @pytest.mark.asyncio
 async def test_mdns_browse_safe_default_sends_no_multicast() -> None:
     assert await mdns.browse(allow_multicast=False) == []

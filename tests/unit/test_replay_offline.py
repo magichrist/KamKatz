@@ -8,6 +8,7 @@ import socket
 
 import pytest
 
+from kamkatz.app.audit import AuditLog
 from kamkatz.network.capture.pcapng import write_pcapng
 from kamkatz.network.flows.models import Endpoint
 from kamkatz.network.replay import offline as offline_module
@@ -167,6 +168,32 @@ def test_offline_replay_opens_no_sockets(tmp_path, monkeypatch):
     monkeypatch.setattr(socket, "create_connection", explode)
     result = OfflineReplay().run(_capture(tmp_path))
     assert result.packet_count == 2
+
+
+def test_offline_replay_never_connects_or_resolves(tmp_path, monkeypatch):
+    def explode(*args, **kwargs):
+        raise AssertionError("offline replay must never open, connect or resolve")
+
+    monkeypatch.setattr(socket, "socket", explode)
+    monkeypatch.setattr(socket, "create_connection", explode)
+    monkeypatch.setattr(socket, "getaddrinfo", explode)
+    result = OfflineReplay().run(_capture(tmp_path))
+    assert result.packet_count == 2
+
+
+def test_offline_replay_is_audited_as_passive(tmp_path):
+    audit = AuditLog()
+    result = OfflineReplay(audit=audit, operator="alice").run(_capture(tmp_path))
+    assert len(audit.events) == 1
+    event = audit.events[0]
+    assert event.action_class == "passive"
+    assert event.operator == "alice"
+    metadata = dict(event.metadata)
+    assert metadata["capture_sha256"] == result.capture_sha256
+    assert metadata["parameters"]["replay_id"] == result.replay_id
+    assert metadata["parameters"]["parser_versions"] == dict(result.parser_versions)
+    assert metadata["outcome"]
+    assert audit.verify() is True
 
 
 def test_result_store_roundtrip(tmp_path):

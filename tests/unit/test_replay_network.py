@@ -31,10 +31,12 @@ from kamkatz.network.replay.models import (
     utc_now,
 )
 from kamkatz.network.replay.network import (
+    RAW_REPLAY_SESSION_CAVEATS,
     BackendAvailability,
     RawNetworkReplayService,
     ReceiverMismatchReason,
     SocketTransmitBackend,
+    TcpreplayBackend,
     compare_receiver,
 )
 
@@ -271,6 +273,16 @@ def test_preflight_rejection_prevents_transmission(tmp_path):
     assert backend.sent == []
     assert backend.opened is None
     assert any("default-route" in item or "default route" in item for item in job.errors)
+
+
+def test_unapproved_destination_is_refused(tmp_path):
+    capture = _capture(tmp_path, [_udp_packet(dst="10.99.0.5")])
+    backend = _RecordingBackend()
+    service = _service(tmp_path, backend=backend)
+    job = _run(service, capture)
+    assert job.state is ReplayState.PREFLIGHT_REJECTED
+    assert backend.sent == []
+    assert backend.opened is None
 
 
 def test_unverifiable_capture_hash_fails_closed(tmp_path):
@@ -556,3 +568,72 @@ def test_jobs_are_persisted_and_listed(tmp_path):
     store = ReplayJobStore(tmp_path)
     assert [item.job_id for item in store.list()] == [job.job_id]
     assert store.get(job.job_id).state is ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED
+
+
+# ---------------------------------------------------------------------- tcpreplay backend
+
+
+def test_tcpreplay_backend_degrades_when_absent():
+    backend = TcpreplayBackend(which=lambda name: None)
+    availability = backend.available()
+    assert availability.available is False
+    assert "not installed" in availability.reason
+    with pytest.raises(ReplayBackendError):
+        backend.open("en7")
+    assert backend.delivery is None
+
+
+def test_tcpreplay_backend_is_bounded_and_never_passes_evasion_flags():
+    calls = []
+
+    class _Done:
+        returncode = 0
+        stdout = "sent"
+        stderr = ""
+
+    def runner(argv, timeout=None):
+        calls.append((argv, timeout))
+        return _Done()
+
+    backend = TcpreplayBackend(
+        executable="/usr/bin/tcpreplay", runner=runner, pps=5, duration_seconds=2
+    )
+    assert backend.available().available is True
+    backend.open("en7", link_type=1)
+    backend.send(_udp_packet())
+    backend.close()
+    assert len(calls) == 1
+    argv, timeout = calls[0]
+    assert argv[0] == "/usr/bin/tcpreplay"
+    assert "--intf1=en7" in argv
+    assert "--pps=5" in argv
+    assert timeout == 2
+    joined = " ".join(argv)
+    for forbidden in ("--fuzz", "--preload", "--loop", "--mtu", "--seed", "--multiplier"):
+        assert forbidden not in joined
+    assert backend.delivery is not None
+    assert backend.delivery.returncode == 0
+
+
+def test_tcpreplay_backend_records_a_nonzero_exit_as_failure():
+    class _Done:
+        returncode = 3
+        stdout = ""
+        stderr = "interface down"
+
+    backend = TcpreplayBackend(
+        executable="/usr/bin/tcpreplay", runner=lambda argv, timeout=None: _Done()
+    )
+    backend.open("en7")
+    backend.send(_udp_packet())
+    with pytest.raises(ReplayBackendError, match="exited with 3"):
+        backend.close()
+    assert backend.delivery is not None
+    assert backend.delivery.returncode == 3
+
+
+def test_raw_replay_session_caveats_are_explicit():
+    text = " ".join(RAW_REPLAY_SESSION_CAVEATS).lower()
+    for token in ("tcp", "tls", "authentication", "session"):
+        assert token in text
+    assert any("not application-session success" in line.lower() for line in RAW_REPLAY_SESSION_CAVEATS)

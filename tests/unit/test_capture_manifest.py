@@ -71,6 +71,7 @@ def test_manifest_shape_matches_blueprint(tmp_path):
         "capture_id",
         "asset_ids",
         "scope_id",
+        "operator",
         "source",
         "timing",
         "capture",

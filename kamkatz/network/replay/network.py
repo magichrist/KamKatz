@@ -18,8 +18,11 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import socket
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -30,12 +33,12 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from kamkatz.app.audit import AuditDecision, AuditLog
-from kamkatz.network.capture.manifest import CaptureManifest
-from kamkatz.network.capture.pcapng import PcapReader, PcapRecord
+from kamkatz.network.capture.manifest import CaptureManifest, hash_capture_file
+from kamkatz.network.capture.pcapng import PcapReader, PcapRecord, write_pcap
 from kamkatz.storage.io import write_private_json
 
 from .environment import LabEnvironment, LabEnvironmentProvider, SystemEnvironmentProvider
-from .jobs import ReplayJobStore, new_replay_job_id, record_replay_audit
+from .jobs import ReplayJobStore, audit_replay_operation, new_replay_job_id, record_replay_audit
 from .lab import LabProfileStore
 from .models import (
     REPLAY_SCHEMA_VERSION,
@@ -56,6 +59,7 @@ from .models import (
 from .preflight import PreflightReport, ReplayPreflight, capture_inventory
 
 __all__ = [
+    "RAW_REPLAY_SESSION_CAVEATS",
     "BackendAvailability",
     "ExtraPacket",
     "RawNetworkReplayService",
@@ -63,10 +67,24 @@ __all__ = [
     "ReceiverMismatchReason",
     "ReplayPlan",
     "SocketTransmitBackend",
+    "TcpreplayBackend",
+    "TcpreplayDelivery",
     "TransmitBackend",
     "UnmatchedPacket",
     "compare_receiver",
 ]
+
+#: Why delivered packets are not a working camera session.  Raw replay copies
+#: frames from a capture; it cannot recreate the live TCP/TLS/application state
+#: the original parties shared.
+RAW_REPLAY_SESSION_CAVEATS = (
+    "Raw replay retransmits captured frames; it does not recreate the session.",
+    "TCP sequence/ack numbers and window state are stale: receivers may RST or drop segments.",
+    "TLS and other encrypted transports cannot be resumed: no session keys are present.",
+    "Authentication state, cookies, nonces and timestamps are from the capture and are usually rejected.",
+    "Application protocols that depend on live state may fail even when packets are delivered.",
+    "Packet delivery is not application-session success; receiver/simulator evidence is required.",
+)
 
 
 # ---------------------------------------------------------------------- backend
@@ -167,6 +185,181 @@ class SocketTransmitBackend:
         if self._socket is not None:
             self._socket.close()
             self._socket = None
+
+
+@dataclass(frozen=True, slots=True)
+class TcpreplayDelivery:
+    """What one bounded ``tcpreplay`` invocation reported.
+
+    ``returncode`` and the captured output describe packet *delivery* by the
+    backend, never application-session success.
+    """
+
+    argv: tuple[str, ...]
+    returncode: int | None
+    stdout: str = ""
+    stderr: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "argv": list(self.argv),
+            "returncode": self.returncode,
+            "stdout": self.stdout,
+            "stderr": self.stderr,
+        }
+
+
+class TcpreplayBackend:
+    """Optional ``tcpreplay`` backend that degrades gracefully when absent.
+
+    ``tcpreplay`` sends whole capture files, so this backend buffers the frames
+    the service submits and runs a single, bounded ``tcpreplay`` process on
+    :meth:`close`.  ``send`` returns the number of bytes buffered - it is NOT
+    proof of delivery; delivery is whatever ``tcpreplay`` reports and still
+    needs receiver-side evidence before any success claim.
+
+    When the executable is missing, :meth:`available` reports that explicitly
+    and :meth:`open` refuses, while every other replay mode keeps working.  The
+    argv is a fixed allowlist: no stealth, evasion, fuzzing or loop options are
+    ever passed, and the subprocess is bounded by a timeout.
+    """
+
+    name = "tcpreplay"
+
+    def __init__(
+        self,
+        *,
+        executable: str | None = None,
+        runner: Callable[..., Any] | None = None,
+        pps: float = 100.0,
+        duration_seconds: float = 60.0,
+        which: Callable[[str], str | None] | None = None,
+    ) -> None:
+        if not (0 < float(pps) < float("inf")):
+            raise ReplayBackendError("tcpreplay pps must be a finite positive number")
+        if not (0 < float(duration_seconds) < float("inf")):
+            raise ReplayBackendError("tcpreplay duration must be a finite positive number")
+        self._executable = executable
+        self._runner = runner if runner is not None else subprocess.run
+        self._pps = float(pps)
+        self._duration_seconds = float(duration_seconds)
+        self._which = which if which is not None else shutil.which
+        self._interface: str | None = None
+        self._link_type = 1
+        self._buffer: list[bytes] = []
+        self._delivery: TcpreplayDelivery | None = None
+
+    @property
+    def delivery(self) -> TcpreplayDelivery | None:
+        """The last completed invocation's report, if any."""
+        return self._delivery
+
+    @classmethod
+    def from_profile(
+        cls,
+        profile: LabProfile,
+        *,
+        executable: str | None = None,
+        runner: Callable[..., Any] | None = None,
+        which: Callable[[str], str | None] | None = None,
+    ) -> TcpreplayBackend:
+        """Build a backend whose rate and duration come from the lab profile.
+
+        The profile's budgets are the upper bound for both the service loop and
+        the ``tcpreplay`` process, so the optional backend can never run faster
+        or longer than the approved lab profile allows.
+        """
+        if not isinstance(profile, LabProfile):
+            raise ReplayBackendError("from_profile requires an approved LabProfile")
+        return cls(
+            executable=executable,
+            runner=runner,
+            which=which,
+            pps=profile.budgets.max_rate_pps,
+            duration_seconds=profile.budgets.max_duration_seconds,
+        )
+
+    def _binary(self) -> str | None:
+        if self._executable:
+            return self._executable
+        try:
+            return self._which("tcpreplay")
+        except OSError:
+            return None
+
+    def available(self) -> BackendAvailability:
+        """Report whether ``tcpreplay`` exists; never runs or opens anything."""
+        binary = self._binary()
+        if not binary:
+            return BackendAvailability(
+                False,
+                "tcpreplay is not installed; raw network replay has no transmit "
+                "backend on this host (offline and semantic replay still work)",
+            )
+        return BackendAvailability(True, f"tcpreplay backend at {binary}")
+
+    def open(self, interface: str, *, link_type: int = 1) -> None:
+        """Start buffering for one bounded replay on ``interface``."""
+        availability = self.available()
+        if not availability.available:
+            raise ReplayBackendError(availability.reason)
+        if self._interface is not None:
+            raise ReplayBackendError("tcpreplay backend is already open")
+        self._interface = interface
+        self._link_type = link_type
+        self._buffer = []
+
+    def send(self, packet: bytes) -> int:
+        """Buffer one frame; the return value is bytes buffered, not delivered."""
+        if self._interface is None:
+            raise ReplayBackendError("tcpreplay backend is not open")
+        if not isinstance(packet, (bytes, bytearray, memoryview)):
+            raise ReplayBackendError("packets must be bytes-like")
+        data = bytes(packet)
+        self._buffer.append(data)
+        return len(data)
+
+    def close(self) -> None:
+        """Run one bounded, allowlisted ``tcpreplay`` on the buffered frames."""
+        interface = self._interface
+        packets = list(self._buffer)
+        link_type = self._link_type
+        self._interface = None
+        self._buffer = []
+        if interface is None or not packets:
+            return
+        binary = self._binary()
+        if not binary:
+            raise ReplayBackendError("tcpreplay disappeared before transmission")
+        workdir = Path(tempfile.mkdtemp(prefix="kamkatz-tcpreplay-"))
+        try:
+            capture = write_pcap(workdir / "replay.pcap", packets, link_type=link_type)
+            argv = [
+                binary,
+                f"--intf1={interface}",
+                f"--pps={self._pps:g}",
+                str(capture),
+            ]
+            try:
+                completed = self._runner(argv, timeout=self._duration_seconds)
+            except subprocess.TimeoutExpired as exc:
+                raise ReplayBackendError(
+                    "tcpreplay exceeded the bounded replay duration"
+                ) from exc
+            except OSError as exc:
+                raise ReplayBackendError(f"tcpreplay could not be executed: {exc}") from exc
+            self._delivery = TcpreplayDelivery(
+                argv=tuple(argv),
+                returncode=getattr(completed, "returncode", None),
+                stdout=str(getattr(completed, "stdout", "") or ""),
+                stderr=str(getattr(completed, "stderr", "") or ""),
+            )
+            if self._delivery.returncode not in (0, None):
+                raise ReplayBackendError(
+                    f"tcpreplay exited with {self._delivery.returncode}"
+                )
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------- receiver comparison
@@ -496,6 +689,23 @@ class RawNetworkReplayService:
         :class:`ReplayConfirmationError` is raised.
         """
         if not (confirm_isolated_lab and confirm):
+            audit_replay_operation(
+                self.audit,
+                mode=ReplayMode.RAW_NETWORK,
+                action="confirmations",
+                outcome=(
+                    "denied: raw network replay requires confirm_isolated_lab=True "
+                    "and confirm=True"
+                ),
+                profile_id=profile_id,
+                operator=operator,
+                target=profile_id,
+                decision=AuditDecision.DENY,
+                parameters={
+                    "confirm_isolated_lab": bool(confirm_isolated_lab),
+                    "confirm": bool(confirm),
+                },
+            )
             raise ReplayConfirmationError(
                 "raw network replay is disabled by default: pass confirm_isolated_lab=True "
                 "and a second confirm=True after reviewing the preflight report"
@@ -619,6 +829,7 @@ class RawNetworkReplayService:
                 final_state = ReplayState.STOPPED_BY_TOPOLOGY_CHANGE
                 note = "interface facts unavailable before transmission; failing closed"
             else:
+                self._enforce_transmit_guard(job, profile, initial, capture_path)
                 interval = 1.0 / profile.budgets.max_rate_pps
                 start = self.clock()
                 last_send = start
@@ -690,6 +901,39 @@ class RawNetworkReplayService:
             with self._lock:
                 self._stop_events.pop(job.job_id, None)
         return self._finish(job, final_state, metrics, note, errors)
+
+    def _enforce_transmit_guard(
+        self,
+        job: ReplayJob,
+        profile: LabProfile,
+        initial: LabEnvironment,
+        capture_path: Path,
+    ) -> None:
+        """Fail closed unless the capture and interface are still approved.
+
+        Preflight ran before the confirmations were recorded; this re-checks
+        the exact bytes about to be sent (capture hash) and the live interface
+        facts (allowlist, production/default-route, VPN, Wi-Fi, management,
+        bridge, topology) immediately before any transmit handle opens.
+        """
+        if job.source_capture_hash:
+            try:
+                actual_hash, _size = hash_capture_file(capture_path)
+            except OSError as exc:
+                raise ReplayBackendError(
+                    f"cannot re-verify the capture hash before transmission: {exc}"
+                ) from exc
+            if actual_hash != job.source_capture_hash:
+                raise ReplayBackendError(
+                    "capture changed after preflight; refusing to transmit different bytes"
+                )
+        checks = ReplayPreflight(self.profiles, self.environment).transmit_checks(
+            profile, initial
+        )
+        failed = [check for check in checks if not check.passed]
+        if failed:
+            summary = "; ".join(f"{check.name}: {check.reason}" for check in failed)
+            raise ReplayBackendError(f"isolation re-check failed before transmission: {summary}")
 
     def _finish(
         self,
@@ -763,6 +1007,8 @@ class RawNetworkReplayService:
             f"Packets reported transmitted: {job.metrics.transmitted}",
             f"Packets observed by receiver capture: {job.metrics.receiver_observed}",
             f"Application acceptance: {application}",
+            "Note: packet delivery is not application-session success; stale TCP/TLS/"
+            "auth state usually prevents a working session.",
             f"Started: {job.started_at or '-'}",
             f"Ended: {job.ended_at or '-'}",
             f"Report: {job.report_path or '-'}",

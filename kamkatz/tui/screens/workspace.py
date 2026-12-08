@@ -12,14 +12,17 @@ from typing import Any
 from .base import NARROW_WIDTH, Action, Screen
 from .capture import CaptureScreen
 from .catalogue import CatalogueScreen
+from .dashboard import DashboardScreen
 from .firmware import FirmwareScreen
 from .hardware import HardwareScreen
+from .integrations import IntegrationsScreen
 from .live_view import LiveViewScreen
 from .replay_lab import ReplayLabScreen
 from .reports import ReportsScreen
 from .run_monitor import RunMonitorScreen
 from .scope_editor import ScopeEditorScreen
 from .traffic import TrafficScreen
+from .vendor_intel import VendorIntelScreen
 
 __all__ = [
     "SCREEN_NAMES",
@@ -40,6 +43,9 @@ SCREEN_NAMES: tuple[str, ...] = (
     "capture",
     "traffic",
     "replay-lab",
+    "dashboard",
+    "vendor-intel",
+    "integrations",
 )
 
 
@@ -109,6 +115,9 @@ def register_workspace_screens(
     capture: Screen | None = None,
     traffic: Screen | None = None,
     replay_lab: Screen | None = None,
+    dashboard: Screen | None = None,
+    vendor_intel: Screen | None = None,
+    integrations: Screen | None = None,
     help_overlay: Screen | None = None,
 ) -> None:
     """Register the Phase 12b screens on ``app``.
@@ -131,6 +140,9 @@ def register_workspace_screens(
         "capture": capture if capture is not None else CaptureScreen(),
         "traffic": traffic if traffic is not None else TrafficScreen(),
         "replay-lab": replay_lab if replay_lab is not None else ReplayLabScreen(),
+        "dashboard": dashboard if dashboard is not None else DashboardScreen(),
+        "vendor-intel": vendor_intel if vendor_intel is not None else VendorIntelScreen(),
+        "integrations": integrations if integrations is not None else IntegrationsScreen(),
         "help": help_overlay if help_overlay is not None else HelpOverlay(),
     }
     for name, screen in screens.items():

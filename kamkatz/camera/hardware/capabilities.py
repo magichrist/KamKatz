@@ -38,6 +38,9 @@ __all__ = [
 class CapabilityCategory(str, Enum):
     """Hardware groups KAMKATZ models, mirroring the blueprint table."""
 
+    DEVICE_INFORMATION = "device-information"
+    MEDIA = "media"
+    SNAPSHOT = "snapshot"
     PTZ = "ptz"
     PRESET = "preset"
     IR_ILLUMINATOR = "ir-illuminator"
@@ -51,26 +54,41 @@ class CapabilityCategory(str, Enum):
     FAN = "fan"
     AUDIO = "audio"
     ALARM_IO = "alarm-io"
+    EVENTS = "events"
     ANALYTICS = "analytics"
     RECORDING_STORAGE = "recording-storage"
+    STORAGE = "storage"
+    FIRMWARE = "firmware"
+    REBOOT_RESET = "reboot-reset"
 
 
 class DiscoveryStatus(str, Enum):
-    """How strong the evidence for a declared capability is."""
+    """How strong the evidence for a declared capability is.
+
+    ``DISCOVERED`` is the plan-level synonym for a capability the device
+    advertised (``ADVERTISED`` is kept for existing callers), and ``FAILED``
+    records a probe that errored.  Readability and writability are independent
+    booleans on :class:`Capability`, not statuses, because a device can expose a
+    value without advertising the feature and vice versa.
+    """
 
     ADVERTISED = "advertised"
+    DISCOVERED = "discovered"
     OBSERVED = "observed"
     VERIFIED = "verified"
     UNSUPPORTED = "unsupported"
+    FAILED = "failed"
     UNKNOWN = "unknown"
 
     @property
     def evidence_rank(self) -> int:
-        """Monotone evidence ladder; ``UNKNOWN``/``UNSUPPORTED`` sit at zero."""
+        """Monotone evidence ladder; unknown/unsupported/failed sit at zero."""
         return {
             "unknown": 0,
             "unsupported": 0,
+            "failed": 0,
             "advertised": 1,
+            "discovered": 1,
             "observed": 2,
             "verified": 3,
         }[self.value]
@@ -227,8 +245,40 @@ class Capability:
 
     @property
     def supported(self) -> bool:
-        """Whether any evidence says the feature exists on the device."""
-        return self.discovery_status is not DiscoveryStatus.UNSUPPORTED
+        """Whether evidence says the feature exists and is usable.
+
+        A probe that failed (``FAILED``) is not support: operations against it
+        fail closed until a later discovery brings readable evidence.
+        """
+        return self.discovery_status not in (
+            DiscoveryStatus.UNSUPPORTED,
+            DiscoveryStatus.FAILED,
+        )
+
+    @property
+    def state(self) -> str:
+        """Best single-word summary in the plan's capability-state vocabulary.
+
+        It is a *reporting* view only: ``readable``/``writable`` remain the
+        authoritative independent facts.
+        """
+        if self.discovery_status is DiscoveryStatus.UNSUPPORTED:
+            return "unsupported"
+        if self.discovery_status is DiscoveryStatus.FAILED:
+            return "failed"
+        if self.discovery_status is DiscoveryStatus.VERIFIED:
+            return "verified"
+        if self.writable:
+            return "writable"
+        if self.readable:
+            return "readable"
+        if self.discovery_status in (
+            DiscoveryStatus.DISCOVERED,
+            DiscoveryStatus.ADVERTISED,
+            DiscoveryStatus.OBSERVED,
+        ):
+            return "discovered"
+        return "unknown"
 
     def with_state(self, value: Any, observed_at: str) -> Capability:
         """A copy carrying a freshly observed value (status is not promoted)."""
@@ -381,7 +431,7 @@ class CapabilityRegistry:
             ref for ref in incoming.evidence_refs if ref not in existing.evidence_refs
         )
         status = self._merge_status(existing, incoming, has_new_evidence=bool(new_evidence))
-        supported = status is not DiscoveryStatus.UNSUPPORTED
+        supported = status not in (DiscoveryStatus.UNSUPPORTED, DiscoveryStatus.FAILED)
         readable = (existing.readable or incoming.readable) and supported
         writable = (existing.writable or incoming.writable) and supported
 
@@ -452,6 +502,12 @@ class CapabilityRegistry:
             return DiscoveryStatus.UNSUPPORTED if has_new_evidence else current
         if current is DiscoveryStatus.UNSUPPORTED:
             return candidate if has_new_evidence else current
+        if candidate is DiscoveryStatus.FAILED:
+            # A later probe that errored never erases earlier positive evidence,
+            # but it is recorded when it is all we have.
+            if current in (DiscoveryStatus.UNKNOWN, DiscoveryStatus.FAILED):
+                return DiscoveryStatus.FAILED if has_new_evidence else current
+            return current
         if candidate.evidence_rank > current.evidence_rank:
             # Promotion requires new evidence: a repeated advertisement is not proof.
             return candidate if has_new_evidence else current

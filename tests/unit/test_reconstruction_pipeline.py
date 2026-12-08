@@ -213,7 +213,7 @@ def complete_capture(tmp_path: Path) -> Path:
 
 
 def test_complete_reconstruction_links_derivatives(complete_capture: Path, tmp_path: Path):
-    store = EvidenceStore(tmp_path / "evidence")
+    store = EvidenceStore(tmp_path / "evidence", allow_media=True)
     pipeline = ReconstructionPipeline(
         PipelineOptions(output_dir=tmp_path / "derived", evidence=store)
     )

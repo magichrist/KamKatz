@@ -192,7 +192,11 @@ class PtzController:
         return result
 
     async def goto_preset(self, token: str, *, confirm: bool = False) -> OperationResult:
-        """Move to one preset through the audited operation layer."""
+        """Move to one preset through the audited operation layer.
+
+        A preset move physically moves the camera, so it is a state-changing
+        operation: without ``confirm=True`` the operation layer rejects it.
+        """
         if not token or not token.strip():
             raise PtzMoveRejectedError("a preset token is required")
         if self._capability(CAPABILITY_PTZ_PRESETS) is None:
@@ -217,6 +221,20 @@ class PtzController:
         if not result.ok:
             await self._safety_stop()
         return result
+
+    async def emergency_stop(self, reason: str = "operator PTZ emergency stop") -> OperationResult:
+        """Latch the emergency stop and command the provider to halt motion.
+
+        This bypasses capability negotiation on purpose: an emergency stop must
+        try to stop the camera even when a normal stop write would be refused.
+        """
+        self._manager.emergency.latch(reason)
+        await self._safety_stop()
+        return OperationResult(
+            outcome=OperationOutcome.STOPPED,
+            capability_id=CAPABILITY_PTZ,
+            reason=f"emergency stop latched: {self._manager.emergency.reason}",
+        )
 
     async def _safety_stop(self) -> None:
         try:

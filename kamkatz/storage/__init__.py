@@ -7,6 +7,47 @@ finalization and files are private to the operator.
 
 from __future__ import annotations
 
+from .backup import (
+    BACKUP_FORMAT,
+    BACKUP_SCHEMA_VERSION,
+    BackupError,
+    BackupIntegrityError,
+    backup_directory,
+    restore_backup,
+)
+from .canonical import (
+    CANONICAL_BUNDLE_FORMAT,
+    Artifact,
+    Asset,
+    CanonicalBundle,
+    CanonicalBundleError,
+    CanonicalError,
+    CanonicalIntegrityError,
+    CanonicalSchemaError,
+    CanonicalValidationError,
+    Capture,
+    Endpoint,
+    Engagement,
+    Finding,
+    FirmwareImage,
+    IdentityHypothesis,
+    MediaArtifact,
+    Relationship,
+    Run,
+    ToolExecution,
+    VulnerabilityReference,
+    content_hash,
+    derive_identity_key,
+    export_canonical_bundle,
+    import_canonical_bundle,
+    new_id,
+)
+from .canonical import (
+    SCHEMA_VERSION as CANONICAL_SCHEMA_VERSION,
+)
+from .canonical import (
+    Evidence as CanonicalEvidence,
+)
 from .database import (
     DEFAULT_RUN_STORE,
     RUN_SCHEMA_VERSION,
@@ -25,10 +66,34 @@ from .database import (
 )
 
 __all__ = [
+    "BACKUP_FORMAT",
+    "BACKUP_SCHEMA_VERSION",
+    "CANONICAL_BUNDLE_FORMAT",
+    "CANONICAL_SCHEMA_VERSION",
     "DEFAULT_RUN_STORE",
     "RUN_SCHEMA_VERSION",
     "RUN_STATUSES",
     "TERMINAL_RUN_STATUSES",
+    "Artifact",
+    "Asset",
+    "BackupError",
+    "BackupIntegrityError",
+    "CanonicalBundle",
+    "CanonicalBundleError",
+    "CanonicalError",
+    "CanonicalEvidence",
+    "CanonicalIntegrityError",
+    "CanonicalSchemaError",
+    "CanonicalValidationError",
+    "Capture",
+    "Endpoint",
+    "Engagement",
+    "Finding",
+    "FirmwareImage",
+    "IdentityHypothesis",
+    "MediaArtifact",
+    "Relationship",
+    "Run",
     "RunConflictError",
     "RunDiff",
     "RunImmutableError",
@@ -39,4 +104,13 @@ __all__ = [
     "RunStoreError",
     "RunStoreIntegrityError",
     "RunValidationError",
+    "ToolExecution",
+    "VulnerabilityReference",
+    "backup_directory",
+    "content_hash",
+    "derive_identity_key",
+    "export_canonical_bundle",
+    "import_canonical_bundle",
+    "new_id",
+    "restore_backup",
 ]

@@ -69,6 +69,7 @@ class VivotekAdapter(HttpVendorAdapter):
         "Vendor API and ONVIF/RTSP availability is model dependent.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = ("ptz-move", "config-write", "io-toggle")
+    UNSUPPORTED_OPERATIONS = ("firmware-update", "reboot-device", "factory-reset")
     fixture_ids = ("vivotek_getparam",)
     notes = (
         "Only getparam.cgi is requested; no parameter is ever written.",

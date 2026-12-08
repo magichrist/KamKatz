@@ -15,6 +15,8 @@ from typing import Any
 
 import httpx
 
+from ..scope.models import ActionClass
+
 #: ports that matter on camera / NVR / DVR gear, in roughly descending usefulness
 CAMERA_PORTS: tuple[int, ...] = (
     80, 443, 554, 8000, 8080, 8443, 37777, 34567, 8899, 81, 82, 83, 88, 8081, 8090,
@@ -111,6 +113,9 @@ class NetConfig:
     user_agent: str = "Mozilla/5.0 (compatible; KAMKATZ/0.1; authorized-assessment)"
     proxy: str | None = None
     verify_tls: bool = False             # camera certs are self-signed essentially always
+    #: Optional central policy gateway (kamkatz.network.NetworkPolicy).  When set,
+    #: probes routed through this config must obtain a decision before connecting.
+    policy: Any = None
 
 
 def permissive_ssl_context() -> ssl.SSLContext:
@@ -132,64 +137,137 @@ def permissive_ssl_context() -> ssl.SSLContext:
     return ctx
 
 
-async def tcp_connect(host: str, port: int, timeout: float) -> bool:
-    """True when the TCP handshake completes."""
+async def _run_if_allowed(
+    policy: Any,
+    host: str,
+    port: int | None,
+    action_class: str | ActionClass,
+    protocol: str | None,
+    operation: Callable[[], Any],
+    default: Any,
+) -> Any:
+    """Run ``operation`` only after the central policy admits the request.
+
+    Without a policy the operation runs unchanged (legacy behavior).  With a
+    policy the operation - which is what actually opens the socket - is never
+    even called when the decision is a denial, so a denied operation opens no
+    socket.  Cancellation is never converted into a denial.
+    """
+    if policy is None:
+        return await operation()
+    from ..network.policy import PolicyDenied  # local import avoids an import cycle
+
     try:
-        _, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port), timeout=timeout
-        )
-    except (OSError, asyncio.TimeoutError):
-        return False
-    writer.close()
-    with contextlib.suppress(Exception):
-        await writer.wait_closed()
-    return True
+        async with policy.guard(host, action_class, protocol=protocol, port=port):
+            return await operation()
+    except PolicyDenied:
+        return default
+
+
+async def tcp_connect(
+    host: str,
+    port: int,
+    timeout: float,
+    *,
+    policy: Any = None,
+    action_class: str | ActionClass = ActionClass.SAFE_READ_ONLY,
+    protocol: str | None = None,
+) -> bool:
+    """True when the TCP handshake completes.
+
+    When ``policy`` is supplied the connection is authorized first and no
+    socket is opened on a denial.
+    """
+
+    async def _connect() -> bool:
+        try:
+            _, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port), timeout=timeout
+            )
+        except (OSError, asyncio.TimeoutError):
+            return False
+        writer.close()
+        with contextlib.suppress(Exception):
+            await writer.wait_closed()
+        return True
+
+    return await _run_if_allowed(
+        policy, host, port, action_class, protocol, _connect, False
+    )
 
 
 async def grab_banner(
-    host: str, port: int, timeout: float, probe: bytes = b"", read_bytes: int = 1024
+    host: str,
+    port: int,
+    timeout: float,
+    probe: bytes = b"",
+    read_bytes: int = 1024,
+    *,
+    policy: Any = None,
+    action_class: str | ActionClass = ActionClass.SAFE_READ_ONLY,
+    protocol: str | None = None,
 ) -> str:
     """Connect, optionally send a probe, and return whatever text comes back."""
-    try:
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port), timeout=timeout
-        )
-    except (OSError, asyncio.TimeoutError):
-        return ""
-    try:
-        if probe:
-            writer.write(probe)
-            await asyncio.wait_for(writer.drain(), timeout=timeout)
-        data = await asyncio.wait_for(reader.read(read_bytes), timeout=timeout)
-        return data.decode("utf-8", errors="replace")
-    except (OSError, asyncio.TimeoutError):
-        return ""
-    finally:
-        writer.close()
-        with contextlib.suppress(Exception):
-            await writer.wait_closed()
+
+    async def _grab() -> str:
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port), timeout=timeout
+            )
+        except (OSError, asyncio.TimeoutError):
+            return ""
+        try:
+            if probe:
+                writer.write(probe)
+                await asyncio.wait_for(writer.drain(), timeout=timeout)
+            data = await asyncio.wait_for(reader.read(read_bytes), timeout=timeout)
+            return data.decode("utf-8", errors="replace")
+        except (OSError, asyncio.TimeoutError):
+            return ""
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+
+    return await _run_if_allowed(
+        policy, host, port, action_class, protocol, _grab, ""
+    )
 
 
 async def raw_exchange(
-    host: str, port: int, payload: bytes, timeout: float, read_bytes: int = 4096
+    host: str,
+    port: int,
+    payload: bytes,
+    timeout: float,
+    read_bytes: int = 4096,
+    *,
+    policy: Any = None,
+    action_class: str | ActionClass = ActionClass.SAFE_READ_ONLY,
+    protocol: str | None = None,
 ) -> bytes:
     """Send bytes on a fresh socket and return the raw reply (binary protocols)."""
-    try:
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port), timeout=timeout
-        )
-    except (OSError, asyncio.TimeoutError):
-        return b""
-    try:
-        writer.write(payload)
-        await asyncio.wait_for(writer.drain(), timeout=timeout)
-        return await asyncio.wait_for(reader.read(read_bytes), timeout=timeout)
-    except (OSError, asyncio.TimeoutError):
-        return b""
-    finally:
-        writer.close()
-        with contextlib.suppress(Exception):
-            await writer.wait_closed()
+
+    async def _exchange() -> bytes:
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port), timeout=timeout
+            )
+        except (OSError, asyncio.TimeoutError):
+            return b""
+        try:
+            writer.write(payload)
+            await asyncio.wait_for(writer.drain(), timeout=timeout)
+            return await asyncio.wait_for(reader.read(read_bytes), timeout=timeout)
+        except (OSError, asyncio.TimeoutError):
+            return b""
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+
+    return await _run_if_allowed(
+        policy, host, port, action_class, protocol, _exchange, b""
+    )
 
 
 def build_client(cfg: NetConfig, **kwargs: Any) -> httpx.AsyncClient:
@@ -226,6 +304,17 @@ def _endpoint_of(url: str) -> tuple[str, int] | None:
         if port is None:
             port = 443 if parts.scheme == "https" else 80
         return parts.hostname, int(port)
+    except Exception:
+        return None
+
+
+def _scheme_of(url: str) -> str | None:
+    """Lower-case URL scheme for policy protocol checks, or ``None``."""
+    try:
+        from urllib.parse import urlsplit
+
+        scheme = urlsplit(str(url)).scheme.lower()
+        return scheme or None
     except Exception:
         return None
 
@@ -288,9 +377,18 @@ class HttpProbe:
     cancellation is propagated instead of swallowed.
     """
 
-    def __init__(self, client: httpx.AsyncClient, cfg: NetConfig) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        cfg: NetConfig,
+        *,
+        policy: Any = None,
+        action_class: str | ActionClass = ActionClass.SAFE_READ_ONLY,
+    ) -> None:
         self.client = client
         self.cfg = cfg
+        self.policy = policy if policy is not None else getattr(cfg, "policy", None)
+        self.action_class = action_class
         self._sem = asyncio.Semaphore(cfg.host_concurrency)
         self._global_sem = (
             asyncio.Semaphore(cfg.concurrency_global)
@@ -321,6 +419,20 @@ class HttpProbe:
         if not addresses_in_scope(addresses, self.cfg.allowed_hosts):
             # DNS rebinding: not every resolved address is in scope.
             return None
+        if self.policy is not None:
+            from ..network.policy import PolicyDenied  # local import avoids a cycle
+
+            scheme = _scheme_of(url)
+            try:
+                async with self.policy.guard(
+                    host, self.action_class, protocol=scheme, port=port
+                ):
+                    if self._global_sem is not None:
+                        async with self._global_sem:
+                            return await self._send_once(method, url, **kwargs)
+                    return await self._send_once(method, url, **kwargs)
+            except PolicyDenied:
+                return None
         if self._global_sem is not None:
             async with self._global_sem:
                 return await self._send_once(method, url, **kwargs)

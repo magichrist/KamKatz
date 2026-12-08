@@ -42,6 +42,7 @@ _VLAN = 0x8100
 #: Every gate that depends on host environment facts, in report order.
 _ENVIRONMENT_GATES = (
     "interface-identity",
+    "interface-allowlist",
     "interface-addresses",
     "platform",
     "production",
@@ -271,6 +272,22 @@ class ReplayPreflight:
             return None
 
     # ------------------------------------------------------------------ public
+    def transmit_checks(
+        self, profile: LabProfile, environment: LabEnvironment
+    ) -> tuple[PreflightCheck, ...]:
+        """Interface and isolation gates re-evaluated immediately before sending.
+
+        The transmit service calls this with the *fresh* environment facts it
+        just read, closing the gap between the preflight report and the moment
+        a transmit handle could be opened.
+        """
+        return tuple(
+            [
+                *self._interface_checks(profile, environment),
+                *self._isolation_checks(profile, environment),
+            ]
+        )
+
     def run(
         self,
         capture_path: str | Path,
@@ -463,6 +480,25 @@ class ReplayPreflight:
                 "; ".join(problems) if problems else "stable id and expected properties match",
             )
         )
+        allowlist = profile.interface_allowlist
+        resolved = {environment.interface_name, environment.interface_stable_id}
+        if resolved & set(allowlist):
+            checks.append(
+                PreflightCheck(
+                    "interface-allowlist",
+                    True,
+                    f"{environment.interface_name} ({environment.interface_stable_id}) is approved",
+                )
+            )
+        else:
+            checks.append(
+                PreflightCheck(
+                    "interface-allowlist",
+                    False,
+                    f"interface {environment.interface_name} ({environment.interface_stable_id}) "
+                    f"is not in the approved allowlist: {', '.join(allowlist) or '<empty>'}",
+                )
+            )
         valid_addresses = []
         for address in environment.addresses:
             try:

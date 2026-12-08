@@ -170,25 +170,51 @@ def validate_request(
     policy gate so that a scope that does not allow the passive class denies it,
     but no packet is sent on the strength of this call alone - callers must not
     treat a successful validation as permission to open a socket under PASSIVE.
+
+    Use :func:`authorize_request` when the structured :class:`Decision` is
+    wanted instead of the ``(ok, reason)`` pair.
     """
+    decision = authorize_request(
+        policy_class,
+        host,
+        port,
+        protocol,
+        action_class,
+        policy=policy,
+    )
+    return decision.allowed, decision.reason
+
+
+def authorize_request(
+    policy_class: str,
+    host: str,
+    port: int,
+    protocol: str | None = None,
+    action_class: str | ActionClass = ActionClass.SAFE_READ_ONLY,
+    *,
+    policy: NetworkPolicy | None = None,
+) -> Decision:
+    """Return the structured :class:`Decision` for one prospective request."""
     preset = PolicyClasses.preset(policy_class)
     if preset is None:
-        return False, f"unknown policy class: {policy_class!r}"
+        return Decision.deny(
+            f"unknown policy class: {policy_class!r}", rule="policy_class.unknown"
+        )
 
     gateway = policy if policy is not None else NetworkPolicy()  # deny-all without a scope
     klass = coerce_action_class(action_class)
     if klass is None:
-        return False, f"unknown action class: {action_class!r}"
-    if klass not in preset.action_classes:
-        return (
-            False,
-            f"action class {klass.value} not permitted by policy class {policy_class}",
+        return Decision.deny(
+            f"unknown action class: {action_class!r}", rule="action_class.unknown"
         )
-
-    decision = gateway.authorize(host, klass, protocol=protocol, port=port)
-    if not decision.allowed:
-        return False, decision.reason
-    return True, "allowed"
+    if klass not in preset.action_classes:
+        return Decision.deny(
+            f"action class {klass.value} not permitted by policy class {policy_class}",
+            rule="policy_class.action_not_permitted",
+            target=host,
+            action_class=klass.value,
+        )
+    return gateway.authorize(host, klass, protocol=protocol, port=port)
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,6 +383,11 @@ class NetworkPolicy:
     def cancelled(self) -> bool:
         return self.cancel_token is not None and self.cancel_token.cancelled
 
+    @property
+    def policy_version(self) -> str:
+        scope = getattr(self.scope_policy, "scope", None)
+        return str(getattr(scope, "policy_version", ""))
+
     def authorize(
         self,
         target: str | TargetRef,
@@ -367,27 +398,59 @@ class NetworkPolicy:
     ) -> Decision:
         """Return the wrapped scope decision, or a denial without side effects."""
         if self._config_error is not None:
-            return Decision(False, self._config_error)
+            return Decision.deny(
+                self._config_error,
+                rule="network.config_invalid",
+                policy_version=self.policy_version,
+            )
         if self.cancelled:
-            return Decision(False, f"cancelled: {self.cancel_token.reason}")
+            return Decision.deny(
+                f"cancelled: {self.cancel_token.reason}",
+                rule="network.cancelled",
+                policy_version=self.policy_version,
+            )
         if self.scope_policy is None:
-            return Decision(False, "no scope policy supplied")
+            return Decision.deny(
+                "no scope policy supplied",
+                rule="network.no_scope_policy",
+                policy_version=self.policy_version,
+            )
         if self.stopped:
-            return Decision(False, f"stopped: {self.stop_reason}")
+            return Decision.deny(
+                f"stopped: {self.stop_reason}",
+                rule="network.stopped",
+                policy_version=self.policy_version,
+            )
         try:
             decision = self.scope_policy.authorize(
                 target, action_class, protocol=protocol, port=port
             )
         except Exception:
-            return Decision(False, "authorization error")
+            return Decision.deny(
+                "authorization error",
+                rule="network.authorization_error",
+                policy_version=self.policy_version,
+            )
         if not isinstance(decision, Decision):
-            return Decision(False, "authorization error")
+            return Decision.deny(
+                "authorization error",
+                rule="network.authorization_error",
+                policy_version=self.policy_version,
+            )
         if not decision.allowed:
             return decision
         if self.stopped:  # a stop may have fired during authorization
-            return Decision(False, f"stopped: {self.stop_reason}")
+            return Decision.deny(
+                f"stopped: {self.stop_reason}",
+                rule="network.stopped",
+                policy_version=self.policy_version,
+            )
         if self.cancelled:  # a cancel may have fired during authorization
-            return Decision(False, f"cancelled: {self.cancel_token.reason}")
+            return Decision.deny(
+                f"cancelled: {self.cancel_token.reason}",
+                rule="network.cancelled",
+                policy_version=self.policy_version,
+            )
         return decision
 
     def consume(self, count: int = 1) -> bool:

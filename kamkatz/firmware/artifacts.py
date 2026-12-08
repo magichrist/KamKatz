@@ -113,6 +113,15 @@ class FirmwareArtifact:
     version_hint: str = ""
     imported_at: str = ""
     permissions_mode: str = ""
+    original_filename: str = ""
+    operator: str = ""
+    claimed_vendor: str = ""
+    claimed_model: str = ""
+    claimed_version: str = ""
+    acquired_at: str = ""
+    license_notes: str = ""
+    scope_ref: str = ""
+    read_only: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -129,6 +138,15 @@ class FirmwareArtifact:
             "version_hint": self.version_hint,
             "imported_at": self.imported_at,
             "permissions_mode": self.permissions_mode,
+            "original_filename": self.original_filename,
+            "operator": self.operator,
+            "claimed_vendor": self.claimed_vendor,
+            "claimed_model": self.claimed_model,
+            "claimed_version": self.claimed_version,
+            "acquired_at": self.acquired_at,
+            "license_notes": self.license_notes,
+            "scope_ref": self.scope_ref,
+            "read_only": self.read_only,
         }
 
     @classmethod
@@ -145,8 +163,20 @@ def inspect_artifact(
     source: str | None = None,
     *,
     max_size_bytes: int = DEFAULT_MAX_ARTIFACT_SIZE,
+    operator: str = "",
+    claimed_vendor: str = "",
+    claimed_model: str = "",
+    claimed_version: str = "",
+    acquired_at: str = "",
+    license_notes: str = "",
+    scope_ref: str = "",
 ) -> FirmwareArtifact:
-    """Hash and describe one firmware file without storing or extracting it."""
+    """Hash and describe one firmware file without storing or extracting it.
+
+    Provenance supplied by the operator (``operator``, claimed identity,
+    acquisition time, licence notes, engagement reference) is carried on the
+    record verbatim.  The input file is only ever read.
+    """
     path = Path(path)
     _reject_escaping_symlink(path)
     if not path.exists():
@@ -174,6 +204,15 @@ def inspect_artifact(
         model_hint=model_hint(path.name),
         version_hint=version_hint(path.name),
         imported_at=utc_now(),
+        original_filename=path.name,
+        operator=operator,
+        claimed_vendor=claimed_vendor,
+        claimed_model=claimed_model,
+        claimed_version=claimed_version,
+        acquired_at=acquired_at,
+        license_notes=license_notes,
+        scope_ref=scope_ref,
+        read_only=True,
     )
 
 
@@ -189,19 +228,37 @@ def import_artifact(
     *,
     store_dir: str | Path = DEFAULT_WORKSPACE,
     max_size_bytes: int = DEFAULT_MAX_ARTIFACT_SIZE,
+    operator: str = "",
+    claimed_vendor: str = "",
+    claimed_model: str = "",
+    claimed_version: str = "",
+    acquired_at: str = "",
+    license_notes: str = "",
+    scope_ref: str = "",
 ) -> FirmwareArtifact:
-    """Inspect ``path`` and keep a private copy plus its metadata in ``store_dir``.
+    """Inspect ``path`` and keep a private, read-only copy plus metadata.
 
-    The copy is written with ``0600`` inside a ``0700`` directory.  No
-    extraction or execution happens, and re-importing the same content is
-    idempotent (same artifact id, same metadata document).
+    The copy is written ``0400`` inside a ``0700`` directory so the retained
+    original (and its hash) cannot be altered afterwards.  No extraction or
+    execution happens, and re-importing the same content is idempotent.
     """
     path = Path(path)
-    artifact = inspect_artifact(path, source=source, max_size_bytes=max_size_bytes)
+    artifact = inspect_artifact(
+        path,
+        source=source,
+        max_size_bytes=max_size_bytes,
+        operator=operator,
+        claimed_vendor=claimed_vendor,
+        claimed_model=claimed_model,
+        claimed_version=claimed_version,
+        acquired_at=acquired_at,
+        license_notes=license_notes,
+        scope_ref=scope_ref,
+    )
     artifact_dir = secure_dir(Path(store_dir) / ARTIFACTS_SUBDIR / artifact.artifact_id)
     stored_name = _safe_filename(path.name)
-    copy_private(path.resolve(), artifact_dir / stored_name)
-    artifact = replace(artifact, permissions_mode="0600")
+    _store_read_only(path, artifact_dir / stored_name, sha256=artifact.sha256)
+    artifact = replace(artifact, permissions_mode="0400", read_only=True)
     secure_write_text(
         artifact_dir / METADATA_NAME,
         json.dumps(artifact.to_dict(), indent=2) + "\n",
@@ -347,6 +404,33 @@ def _hash_file(path: Path) -> tuple[str, str]:
             sha256.update(chunk)
             sha512.update(chunk)
     return sha256.hexdigest(), sha512.hexdigest()
+
+
+def _store_read_only(source: Path, destination: Path, *, sha256: str) -> Path:
+    """Copy ``source`` to ``destination`` once and leave it ``0400``.
+
+    Re-imports of identical content reuse the existing copy instead of
+    rewriting it, so the retained read-only original is never modified.
+    """
+    destination = Path(destination)
+    secure_dir(destination.parent)
+    if destination.is_symlink():
+        destination.unlink()
+    elif destination.exists():
+        if not destination.is_file():
+            raise FirmwareArtifactError(f"stored artifact path is not a file: {destination}")
+        if _hash_file(destination)[0] == sha256:
+            _make_read_only(destination)
+            return destination
+        os.chmod(destination, 0o600)
+    copy_private(source.resolve(), destination)
+    _make_read_only(destination)
+    return destination
+
+
+def _make_read_only(path: Path) -> None:
+    if os.name == "posix":
+        os.chmod(path, 0o400)
 
 
 def _elf_architecture(head: bytes) -> str:

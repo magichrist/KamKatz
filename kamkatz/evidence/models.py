@@ -103,6 +103,42 @@ def _freeze_mapping(value: Any, label: str) -> Mapping[str, Any]:
     return MappingProxyType(dict(value))
 
 
+def _normalize_ids(values: Any, label: str) -> tuple[str, ...]:
+    if values is None:
+        return ()
+    if isinstance(values, str):
+        values = (values,)
+    try:
+        items = list(values)
+    except TypeError as exc:
+        raise EvidenceValidationError(f"{label} must be a sequence of strings") from exc
+    seen: dict[str, None] = {}
+    for item in items:
+        if not isinstance(item, str) or not item:
+            raise EvidenceValidationError(f"{label} entries must be non-empty strings")
+        seen.setdefault(item, None)
+    return tuple(seen)
+
+
+def _freeze_events(values: Any, label: str) -> tuple[Mapping[str, Any], ...]:
+    if values is None:
+        return ()
+    if isinstance(values, Mapping):
+        values = (values,)
+    if isinstance(values, (str, bytes)):
+        raise EvidenceValidationError(f"{label} must be a sequence of mappings")
+    try:
+        items = list(values)
+    except TypeError as exc:
+        raise EvidenceValidationError(f"{label} must be a sequence of mappings") from exc
+    events: list[Mapping[str, Any]] = []
+    for item in items:
+        if not isinstance(item, Mapping):
+            raise EvidenceValidationError(f"{label} entries must be mappings")
+        events.append(MappingProxyType(dict(item)))
+    return tuple(events)
+
+
 @dataclass(frozen=True, slots=True)
 class EvidenceArtifact:
     """One immutable evidence record pointing at a stored blob.
@@ -128,6 +164,18 @@ class EvidenceArtifact:
     retention_metadata: Mapping[str, Any] = field(default_factory=dict)
     secret_reference: str = ""
     path: str = ""
+    # Lineage and provenance (all optional so older records stay readable).
+    evidence_type: str = ""
+    source_artifact_id: str = ""
+    source_artifact_sha256: str = ""
+    finding_ids: tuple[str, ...] = ()
+    tool_name: str = ""
+    tool_version: str = ""
+    tool_config_hash: str = ""
+    original_sha256: str = ""
+    access_classification: str = "internal"
+    clock_source: str = ""
+    custody_events: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         _require_text(self.evidence_id, "evidence_id", allow_empty=False)
@@ -142,11 +190,24 @@ class EvidenceArtifact:
             "timestamp",
             "secret_reference",
             "path",
+            "evidence_type",
+            "source_artifact_id",
+            "tool_name",
+            "tool_version",
+            "access_classification",
+            "clock_source",
         ):
             _require_text(getattr(self, label), label)
         sha = _require_text(self.sha256, "sha256").strip().lower()
         if sha and not _SHA256_RE.fullmatch(sha):
             raise EvidenceValidationError("sha256 must be 64 lowercase hexadecimal characters")
+        for label in ("source_artifact_sha256", "tool_config_hash", "original_sha256"):
+            value = _require_text(getattr(self, label), label).strip().lower()
+            if value and not _SHA256_RE.fullmatch(value):
+                raise EvidenceValidationError(
+                    f"{label} must be empty or 64 lowercase hexadecimal characters"
+                )
+            object.__setattr__(self, label, value)
         if isinstance(self.size, bool) or not isinstance(self.size, int) or self.size < 0:
             raise EvidenceValidationError("size must be a non-negative integer")
         object.__setattr__(self, "sha256", sha)
@@ -154,6 +215,25 @@ class EvidenceArtifact:
         object.__setattr__(
             self, "retention_metadata", _freeze_mapping(self.retention_metadata, "retention_metadata")
         )
+        object.__setattr__(self, "finding_ids", _normalize_ids(self.finding_ids, "finding_ids"))
+        object.__setattr__(self, "custody_events", _freeze_events(self.custody_events, "custody_events"))
+
+    #: Aliases that make the §6 evidence-model vocabulary explicit without
+    #: duplicating stored state (the canonical field is the source of truth).
+    @property
+    def collection_timestamp(self) -> str:
+        """When the evidence was collected (the ``timestamp`` field)."""
+        return self.timestamp
+
+    @property
+    def derived_sha256(self) -> str:
+        """Hash of the derived/stored bytes (the ``sha256`` field)."""
+        return self.sha256
+
+    @property
+    def storage_location(self) -> str:
+        """Store-relative location of the blob (the ``path`` field)."""
+        return self.path
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-ready copy including the schema version."""
@@ -174,6 +254,17 @@ class EvidenceArtifact:
             "retention_metadata": dict(self.retention_metadata),
             "secret_reference": self.secret_reference,
             "path": self.path,
+            "evidence_type": self.evidence_type,
+            "source_artifact_id": self.source_artifact_id,
+            "source_artifact_sha256": self.source_artifact_sha256,
+            "finding_ids": list(self.finding_ids),
+            "tool_name": self.tool_name,
+            "tool_version": self.tool_version,
+            "tool_config_hash": self.tool_config_hash,
+            "original_sha256": self.original_sha256,
+            "access_classification": self.access_classification,
+            "clock_source": self.clock_source,
+            "custody_events": [dict(event) for event in self.custody_events],
         }
 
     @classmethod
@@ -204,6 +295,17 @@ class EvidenceArtifact:
                 retention_metadata=data.get("retention_metadata", {}),
                 secret_reference=data.get("secret_reference", ""),
                 path=data.get("path", ""),
+                evidence_type=data.get("evidence_type", ""),
+                source_artifact_id=data.get("source_artifact_id", ""),
+                source_artifact_sha256=data.get("source_artifact_sha256", ""),
+                finding_ids=data.get("finding_ids", ()),
+                tool_name=data.get("tool_name", ""),
+                tool_version=data.get("tool_version", ""),
+                tool_config_hash=data.get("tool_config_hash", ""),
+                original_sha256=data.get("original_sha256", ""),
+                access_classification=data.get("access_classification", "internal"),
+                clock_source=data.get("clock_source", ""),
+                custody_events=data.get("custody_events", ()),
             )
         except KeyError as exc:
             raise EvidenceValidationError(f"evidence artifact is missing field {exc.args[0]!r}") from exc

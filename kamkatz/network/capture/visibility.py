@@ -13,12 +13,17 @@ from typing import Any
 
 from .models import CaptureSourceType
 
-__all__ = ["VisibilityAdvice", "advise"]
+__all__ = ["PROMISCUOUS_MODE_NOTE", "VisibilityAdvice", "advise"]
 
-_PROMISCUOUS_NOTE = (
+#: The single most important visibility fact, reused verbatim in manifests and
+#: reports.  Promiscuous mode makes a NIC accept frames it would otherwise
+#: discard; it cannot make a switch deliver frames the switch never sends to
+#: that port.
+PROMISCUOUS_MODE_NOTE = (
     "Promiscuous mode is not a SPAN port: on a switched network a host NIC only "
-    "receives its own unicast, broadcast and multicast traffic. Capturing on the "
-    "host is not the same as capturing all camera traffic."
+    "receives its own unicast, broadcast and multicast traffic (plus flooded "
+    "unknown-unicast). Capturing on the host is not the same as capturing all "
+    "camera traffic."
 )
 
 
@@ -55,7 +60,7 @@ _ADVICE: dict[CaptureSourceType, VisibilityAdvice] = {
             "payload contents of encrypted streams (TLS, SRTP) even when packets are visible",
         ),
         note=(
-            f"{_PROMISCUOUS_NOTE} Use a SPAN/mirror port or a network TAP to observe "
+            f"{PROMISCUOUS_MODE_NOTE} Use a SPAN/mirror port or a network TAP to observe "
             "camera-to-NVR traffic that does not involve this host."
         ),
         requires_mirror_or_tap=True,

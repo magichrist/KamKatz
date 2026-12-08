@@ -110,6 +110,78 @@ def test_probe_failure_degrades_to_empty_version(monkeypatch) -> None:
     assert diags["nmap"].version == ""
 
 
+_REGISTRY_FIELDS = {
+    "name", "kind", "found", "version", "path", "required", "note",
+    "capability", "platforms", "min_tested_version", "max_tested_version",
+    "permissions", "license_note", "health", "access", "version_detection",
+}
+
+
+def test_registry_reports_the_full_field_set_for_a_missing_optional_tool(monkeypatch) -> None:
+    _no_binaries(monkeypatch)
+    diags = {d.name: d for d in diagnose_tools(probe_versions=False)}
+    nmap = diags["nmap"]
+    assert nmap.found is False
+    assert nmap.required is False
+    assert nmap.capability == "unavailable"
+    assert nmap.health == "absent"
+    assert nmap.version_detection == "unavailable"
+    assert nmap.note                      # an honest install hint, never empty
+    assert nmap.platforms
+    assert nmap.permissions
+    assert nmap.license_note
+    assert nmap.access in {"read-only", "stateful", "network-active"}
+    assert set(nmap.to_dict()) == _REGISTRY_FIELDS
+
+
+def test_registry_reports_detected_module_with_metadata() -> None:
+    diags = {d.name: d for d in diagnose_tools(probe_versions=False)}
+    httpx = diags["httpx"]
+    assert httpx.found is True
+    assert httpx.required is True
+    assert httpx.capability == "available"
+    assert httpx.health == "present"
+    assert httpx.version_detection == "not-probed"
+    assert httpx.access == "read-only"
+    assert httpx.min_tested_version
+    assert httpx.license_note
+
+
+def test_registry_marks_network_active_tools(monkeypatch) -> None:
+    _no_binaries(monkeypatch)
+    diags = {d.name: d for d in diagnose_tools(probe_versions=False)}
+    for name in ("nmap", "tcpdump", "playwright", "msfconsole"):
+        assert diags[name].access == "network-active"
+    assert diags["binwalk"].access == "read-only"
+
+
+def test_registry_detects_a_version_when_probing(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}"
+    )
+
+    class _Done:
+        returncode = 0
+        stdout = "nmap version 7.95\n"
+        stderr = ""
+
+    monkeypatch.setattr(
+        "kamkatz.app.diagnostics.subprocess.run", lambda *a, **k: _Done()
+    )
+    diags = {d.name: d for d in diagnose_tools(probe_versions=True)}
+    assert diags["nmap"].version_detection == "reported"
+    assert diags["nmap"].health == "ok"
+    assert diags["ghidra"].version_detection == "not-supported"
+
+
+def test_diagnostic_payload_keeps_registry_fields(monkeypatch) -> None:
+    _no_binaries(monkeypatch)
+    payload = diagnostics_to_dict(diagnose_tools(probe_versions=False))
+    for row in payload["tools"]:
+        assert set(row) == _REGISTRY_FIELDS
+    assert json.loads(json.dumps(payload)) == payload
+
+
 def _diag(name: str, found: bool, required: bool = False) -> ToolDiagnostic:
     return ToolDiagnostic(
         name=name,

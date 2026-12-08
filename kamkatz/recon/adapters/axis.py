@@ -98,6 +98,12 @@ class AxisVAPIXAdapter(HttpVendorAdapter):
         "Basic may be answered with a Digest challenge; the adapter never retries blindly.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = DISABLED_INTRUSIVE_OPERATIONS
+    UNSUPPORTED_OPERATIONS = (
+        "reboot-device",
+        "factory-reset",
+        "user-create",
+        "firmware-rollback",
+    )
     fixture_ids = ("axis_basicdeviceinfo", "axis_param_system", "axis_streamstatus")
     notes = (
         "Only read-only VAPIX calls: basic device info, parameter listing and stream status.",

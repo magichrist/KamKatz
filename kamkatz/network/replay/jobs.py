@@ -34,7 +34,12 @@ from .models import (
     utc_now,
 )
 
-__all__ = ["ReplayJobStore", "new_replay_job_id", "record_replay_audit"]
+__all__ = [
+    "ReplayJobStore",
+    "audit_replay_operation",
+    "new_replay_job_id",
+    "record_replay_audit",
+]
 
 
 def new_replay_job_id(mode: ReplayMode) -> str:
@@ -187,4 +192,50 @@ def record_replay_audit(
         decision=decision,
         reason=outcome,
         metadata=metadata,
+    )
+
+
+def audit_replay_operation(
+    audit: AuditLog | None,
+    *,
+    mode: ReplayMode,
+    action: str,
+    outcome: str,
+    source_capture_hash: str = "",
+    profile_id: str = "",
+    operator: str = "",
+    target: str = "",
+    interface: str = "",
+    decision: AuditDecision | str = AuditDecision.ALLOW,
+    parameters: Mapping[str, Any] | None = None,
+) -> AuditEvent | None:
+    """Audit a replay operation that has no persisted job record.
+
+    Offline analysis and semantic simulator replay do not create job files, but
+    every replay operation must still leave an audit trail.  This builds a
+    transient in-memory :class:`ReplayJob` (never saved) and records it, so the
+    same required context - capture hash, profile, operator, parameters and
+    outcome - is attached as for a persisted raw-network job.  Returns ``None``
+    when no audit log is supplied.
+    """
+    if audit is None:
+        return None
+    job = ReplayJob(
+        job_id=new_replay_job_id(mode),
+        mode=mode,
+        source_capture_hash=source_capture_hash,
+        profile_id=profile_id,
+        operator=operator,
+        state=ReplayState.RUNNING,
+        params={},
+    )
+    return record_replay_audit(
+        audit,
+        job=job,
+        action=action,
+        outcome=outcome,
+        target=target,
+        interface=interface,
+        decision=decision,
+        parameters=parameters,
     )

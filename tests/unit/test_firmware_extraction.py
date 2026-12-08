@@ -6,16 +6,23 @@ tests behave the same on a host with or without binwalk installed.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from kamkatz.firmware.extraction import (
+    WORKSPACE_MARKER,
     BinwalkRunner,
     BinwalkUnavailable,
     ExtractionResult,
     FirmwareExtractionError,
+    UnblobRunner,
+    dispose_workspace,
+    extract_with_fallback,
+    make_disposable_workspace,
     parse_signature_output,
     safe_extraction_member,
 )
@@ -46,6 +53,10 @@ def _fake_run(builder):
     calls: list[tuple[list[str], dict]] = []
 
     def run(argv, **kwargs):
+        if "--version" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="Binwalk v3.0.0\n", stderr="")
+        if "--help" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="usage: binwalk [-e] ...", stderr="")
         calls.append((list(argv), dict(kwargs)))
         if "-C" in argv:
             builder(Path(argv[argv.index("-C") + 1]))
@@ -237,3 +248,165 @@ def test_member_names_reject_traversal_and_absolute(name: str) -> None:
 def test_member_names_are_normalized() -> None:
     assert safe_extraction_member("./a//b/./c") == "a/b/c"
     assert safe_extraction_member("etc/passwd") == "etc/passwd"
+
+
+# ------------------------------------------------------------------ hardening
+def test_extract_links_every_file_to_the_source_hash(
+    tmp_path: Path, binwalk: None, monkeypatch
+) -> None:
+    def builder(target: Path) -> None:
+        (target / "a.bin").write_bytes(b"a" * 100)
+
+    run, _calls = _fake_run(builder)
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    firmware = _firmware(tmp_path)
+    original = firmware.read_bytes()
+    expected = hashlib.sha256(original).hexdigest()
+    result = BinwalkRunner().extract(firmware, tmp_path / "out")
+    assert result.source_sha256 == expected
+    assert result.files
+    assert {entry.source_sha256 for entry in result.files} == {expected}
+    assert result.files[0].sha256 == hashlib.sha256(b"a" * 100).hexdigest()
+    # The original image is never modified.
+    assert firmware.read_bytes() == original
+
+
+def test_extraction_records_tool_version_and_options(
+    tmp_path: Path, binwalk: None, monkeypatch
+) -> None:
+    run, _calls = _fake_run(lambda target: (target / "a.bin").write_bytes(b"a"))
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    result = BinwalkRunner().extract(_firmware(tmp_path), tmp_path / "out")
+    assert result.tools and result.tools[0].version == "3.0.0"
+    assert result.tools[0].supports("extract")
+    extraction_calls = [call for call in result.tool_invocations if "-e" in call.options]
+    assert extraction_calls
+    assert extraction_calls[0].version == "3.0.0"
+    assert extraction_calls[0].status == "ok"
+
+
+def test_missing_tool_state_is_explicit(tmp_path: Path) -> None:
+    result = BinwalkRunner(binary="definitely-no-binwalk-xyz").extract(
+        _firmware(tmp_path), tmp_path / "out"
+    )
+    assert result.tools and result.tools[0].available is False
+    assert result.tools[0].version == ""
+    assert result.tool_invocations[0].status == "unavailable"
+
+
+def test_offsets_are_preserved_from_offset_named_directories(
+    tmp_path: Path, binwalk: None, monkeypatch
+) -> None:
+    def builder(target: Path) -> None:
+        (target / "0").mkdir()
+        (target / "0" / "a.bin").write_bytes(b"a")
+        (target / "400").mkdir()  # binwalk names directories in hex: 0x400 == 1024
+        (target / "400" / "b.bin").write_bytes(b"b")
+
+    run, _calls = _fake_run(builder)
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    result = BinwalkRunner().extract(_firmware(tmp_path), tmp_path / "out")
+    offsets = {entry.path: entry.offset for entry in result.files}
+    assert offsets["0/a.bin"] == 0
+    assert offsets["400/b.bin"] == 1024
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX rlimits")
+def test_resource_limits_are_applied_to_the_child(
+    tmp_path: Path, binwalk: None, monkeypatch
+) -> None:
+    run, calls = _fake_run(lambda target: None)
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    BinwalkRunner(memory_limit_mb=64, cpu_limit_seconds=2).extract(
+        _firmware(tmp_path), tmp_path / "out"
+    )
+    extraction = next(call for call in calls if "-e" in call[0])
+    assert callable(extraction[1]["preexec_fn"])
+
+
+def test_no_resource_limiter_when_limits_are_disabled(
+    tmp_path: Path, binwalk: None, monkeypatch
+) -> None:
+    run, calls = _fake_run(lambda target: None)
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    BinwalkRunner(memory_limit_mb=None, cpu_limit_seconds=None).extract(
+        _firmware(tmp_path), tmp_path / "out"
+    )
+    extraction = next(call for call in calls if "-e" in call[0])
+    assert "preexec_fn" not in extraction[1]
+
+
+# ------------------------------------------------------------------ unblob
+def test_unblob_absent_degrades_gracefully(tmp_path: Path) -> None:
+    runner = UnblobRunner(binary="definitely-no-unblob-xyz")
+    assert runner.available() is False
+    assert "not installed" in runner.missing_message()
+    result = runner.extract(_firmware(tmp_path), tmp_path / "out")
+    assert result.errors and "not installed" in result.errors[0]
+    assert result.tools[0].available is False
+    assert result.tools[0].version == ""
+    assert result.tool_invocations[0].status == "unavailable"
+    assert result.files_extracted == 0
+
+
+def test_unblob_extracts_when_present(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "kamkatz.firmware.extraction.shutil.which", lambda name: f"/usr/bin/{name}"
+    )
+
+    def run(argv, **kwargs):
+        if "--version" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="unblob 24.5.2\n", stderr="")
+        if "--help" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="usage: unblob -e DIR FILE", stderr="")
+        outdir = Path(argv[argv.index("-e") + 1])
+        (outdir / "rootfs.bin").write_bytes(b"rootfs")
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    result = UnblobRunner().extract(_firmware(tmp_path), tmp_path / "out")
+    assert result.errors == ()
+    assert result.files_extracted == 1
+    assert result.tool_invocations[0].version == "24.5.2"
+    assert result.files[0].source_sha256 == result.source_sha256
+
+
+def test_fallback_uses_unblob_only_when_binwalk_finds_nothing(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "kamkatz.firmware.extraction.shutil.which", lambda name: f"/usr/bin/{name}"
+    )
+
+    def run(argv, **kwargs):
+        binary = Path(argv[0]).name
+        if "--version" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout=f"{binary} 1.0\n", stderr="")
+        if "--help" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="usage: -e -C", stderr="")
+        if binary == "binwalk":
+            return subprocess.CompletedProcess(argv, 0, stdout=SIGNATURE_TEXT, stderr="")
+        outdir = Path(argv[argv.index("-e") + 1])
+        (outdir / "found.bin").write_bytes(b"found")
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
+    result = extract_with_fallback(_firmware(tmp_path), tmp_path / "out")
+    assert result.files_extracted == 1
+    assert any("unblob recursive fallback" in warning for warning in result.warnings)
+
+
+# ------------------------------------------------------------------ workspace
+def test_disposable_workspace_roundtrip(tmp_path: Path) -> None:
+    workspace = make_disposable_workspace(tmp_path)
+    assert workspace.is_dir()
+    assert (workspace / WORKSPACE_MARKER).is_file()
+    assert dispose_workspace(workspace) is True
+    assert not workspace.exists()
+    assert dispose_workspace(workspace) is False
+
+
+def test_dispose_refuses_non_disposable_directory(tmp_path: Path) -> None:
+    directory = tmp_path / "keep"
+    directory.mkdir()
+    with pytest.raises(ValueError, match="non-disposable"):
+        dispose_workspace(directory)
+    assert directory.exists()

@@ -335,6 +335,7 @@ class DahuaAdapter(VendorAdapter):
 
     protocol_id = PROTOCOL_ID
     schema_version = SCHEMA_VERSION
+    oem_family = "dahua"
     device_roles: ClassVar[tuple[str, ...]] = ("camera", "ptz", "nvr", "dvr", "encoder")
     transport_requirements: ClassVar[tuple[str, ...]] = ("http", "https")
     vendors: ClassVar[tuple[str, ...]] = ("Dahua",)
@@ -398,6 +399,48 @@ class DahuaAdapter(VendorAdapter):
         return ["ptz_move", "set_config_section"]
 
     @classmethod
+    def unsupported_operations(cls) -> list[str]:
+        # Explicit refusals: no silent fallback if a caller asks for these.
+        return [
+            "reboot_device",
+            "firmware_upgrade",
+            "io_toggle",
+            "delete_user",
+        ]
+
+    @classmethod
+    def auth_modes(cls) -> list[str]:
+        # Anonymous first, then Digest/Basic on a 401; RPC2 session login is not replayed.
+        return ["none", "basic", "digest"]
+
+    @classmethod
+    def capability_map(cls) -> dict[str, Any]:
+        return {
+            "system_info": MAGICBOX_SYSTEM_INFO,
+            "device_type": MAGICBOX_DEVICE_TYPE,
+            "config_section": CONFIG_MANAGER,
+            "ptz_status": PTZ_STATUS,
+            "fingerprint": "magicBox surface + Digest realm",
+            "stream_uri": "unknown",
+            "snapshot_uri": "unknown",
+            "ptz_control": "unknown",
+        }
+
+    @classmethod
+    def evidence_emitted(cls) -> list[str]:
+        return [
+            "paths",
+            "fingerprint",
+            "auth_challenge",
+            "digest_challenge",
+            "system_info",
+            "device_type",
+            "configs",
+            "ptz_status",
+            "capabilities",
+        ]
+
+    @classmethod
     def rate_timeout_requirements(cls) -> dict[str, Any]:
         return {
             "request_timeout_seconds": 4.0,
@@ -436,6 +479,14 @@ class DahuaAdapter(VendorAdapter):
             "dahua_ptz_status_text",
             "dahua_digest_challenge",
             "dahua_rpc2_endpoint",
+        ]
+
+    @classmethod
+    def unknowns(cls) -> list[str]:
+        return [
+            "DHIP/NetSDK binary protocol behaviour is out of scope for this adapter.",
+            "RPC2 session login is not replayed; only Digest GETs are performed.",
+            "Stream and snapshot URIs are not derived from the CGI surfaces here.",
         ]
 
     # ------------------------------------------------------------------ inspection

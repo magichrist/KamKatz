@@ -21,17 +21,29 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import math
+import os
+import shutil
+import signal
+import tempfile
+import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, TypeVar
 
 __all__ = [
+    "DEFAULT_ENV_ALLOWLIST",
     "CancellationToken",
     "FairScheduler",
+    "SubprocessDenied",
+    "SubprocessResult",
     "WorkerPool",
     "WorkerPoolError",
     "WorkerStats",
+    "build_environment",
+    "run_hardened",
 ]
 
 T = TypeVar("T")
@@ -452,3 +464,371 @@ class WorkerPool:
             raise WorkerPoolError(f"{len(self._scheduler)} job(s) remained queued")
         if any(not task.done() for task in self._workers):
             raise WorkerPoolError("worker tasks were still running at shutdown")
+
+
+# ---------------------------------------------------------------------------
+# Hardened subprocess execution
+# ---------------------------------------------------------------------------
+#
+# Every external tool invocation should go through :func:`run_hardened`:
+#
+# * argv arrays only - there is no ``shell`` parameter at all;
+# * the executable is resolved to an absolute path before spawning;
+# * the central :class:`~kamkatz.network.policy.NetworkPolicy` must authorize
+#   the target/action class *before* the process is started (fail closed);
+# * the environment is an allowlist, never the whole inherited environment;
+# * a dedicated working directory, a wall-clock timeout and bounded
+#   stdout/stderr are enforced;
+# * secrets are redacted from the recorded command and output;
+# * the child runs in its own process group and the whole group is killed on
+#   timeout or cancellation.
+
+#: Environment variables that are safe to pass through by default.  The whole
+#: environment is never inherited: an operator's tokens must not leak to a tool.
+DEFAULT_ENV_ALLOWLIST: tuple[str, ...] = (
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "SYSTEMROOT",
+    "WINDIR",
+    "USERPROFILE",
+    "PATHEXT",
+    "COMSPEC",
+)
+
+#: argv flags whose following value is a secret and must never be recorded.
+_SECRET_FLAGS = frozenset(
+    {
+        "-p",
+        "--auth",
+        "--api-key",
+        "--apikey",
+        "--credential",
+        "--pass",
+        "--passwd",
+        "--password",
+        "--private-key",
+        "--secret",
+        "--token",
+    }
+)
+
+
+class SubprocessDenied(WorkerPoolError):
+    """A subprocess was refused before it was started.
+
+    ``decision`` carries the structured policy decision when one is available.
+    """
+
+    def __init__(self, reason: str, decision: Any = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.decision = decision
+
+
+@dataclass(frozen=True, slots=True)
+class SubprocessResult:
+    """The bounded, redacted outcome of one hardened subprocess run."""
+
+    argv: tuple[str, ...]
+    returncode: int | None
+    stdout: str
+    stderr: str
+    timed_out: bool
+    truncated: bool
+    duration: float
+
+    @property
+    def ok(self) -> bool:
+        return self.returncode == 0 and not self.timed_out
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "argv": list(self.argv),
+            "returncode": self.returncode,
+            "timed_out": self.timed_out,
+            "truncated": self.truncated,
+            "duration": self.duration,
+            "ok": self.ok,
+            # Output is already redacted/size-bounded; never include the env.
+            "stdout": self.stdout,
+            "stderr": self.stderr,
+        }
+
+
+def build_environment(
+    allowlist: Sequence[str] = DEFAULT_ENV_ALLOWLIST,
+    *,
+    source: Mapping[str, str] | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Return a minimal environment containing only allowlisted variables.
+
+    ``source`` defaults to :data:`os.environ`; ``overrides`` are applied last
+    and must be plain string pairs.
+    """
+    base = os.environ if source is None else source
+    env = {key: str(base[key]) for key in allowlist if key in base}
+    for key, value in (overrides or {}).items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ValueError("environment overrides must be string pairs")
+        env[key] = value
+    return env
+
+
+def _validate_argv(argv: Sequence[str]) -> list[str]:
+    if isinstance(argv, (str, bytes)):
+        raise ValueError("argv must be a sequence of arguments, not a string")
+    items = list(argv)
+    if not items:
+        raise ValueError("argv must not be empty")
+    for item in items:
+        if not isinstance(item, str) or not item or "\x00" in item:
+            raise ValueError("argv entries must be non-empty strings without NUL")
+    return items
+
+
+def _resolve_executable(name: str) -> str:
+    resolved = shutil.which(name)
+    if resolved:
+        return resolved
+    candidate = Path(name)
+    if candidate.is_file():
+        return str(candidate.resolve())
+    raise FileNotFoundError(f"executable not found: {name!r}")
+
+
+def _sanitize_argv(argv: Sequence[str], redactor: Any) -> tuple[str, ...]:
+    """Redact secrets from a command line before it is ever recorded."""
+    from ..evidence.redaction import REDACTED
+
+    sanitized: list[str] = []
+    mask_next = False
+    for item in argv:
+        if mask_next:
+            sanitized.append(REDACTED)
+            mask_next = False
+            continue
+        if item in _SECRET_FLAGS:
+            sanitized.append(item)
+            mask_next = True
+            continue
+        if "=" in item:
+            flag, _, _value = item.partition("=")
+            if flag in _SECRET_FLAGS:
+                sanitized.append(f"{flag}={REDACTED}")
+                continue
+        sanitized.append(redactor.redact_text(item))
+    return tuple(sanitized)
+
+
+async def _read_bounded(
+    stream: asyncio.StreamReader, cap: int
+) -> tuple[bytes, bool]:
+    """Read a stream to EOF but retain at most ``cap`` bytes.
+
+    The stream is always fully drained - stopping early would fill the pipe and
+    block the child - while memory stays bounded by ``cap``.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    truncated = False
+    while True:
+        chunk = await stream.read(8192)
+        if not chunk:
+            break
+        if total < cap:
+            take = chunk[: cap - total]
+            chunks.append(take)
+            total += len(take)
+            if len(take) < len(chunk):
+                truncated = True
+        else:
+            truncated = True
+    return b"".join(chunks), truncated
+
+
+async def _kill_process_group(process: asyncio.subprocess.Process, *, graceful: bool) -> None:
+    """Kill the child's whole process group (not just the leader)."""
+    if process.returncode is not None:
+        return
+    if hasattr(os, "killpg"):
+        try:
+            pgid: int | None = os.getpgid(process.pid)
+        except (ProcessLookupError, OSError):
+            pgid = None
+        if pgid is not None:
+            signals = (
+                ((signal.SIGTERM, 0.2), (signal.SIGKILL, 0.0))
+                if graceful
+                else ((signal.SIGKILL, 0.0),)
+            )
+            for sig, pause in signals:
+                with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
+                    os.killpg(pgid, sig)
+                if pause:
+                    await asyncio.sleep(pause)
+                if process.returncode is not None:
+                    return
+            return
+    with contextlib.suppress(ProcessLookupError, OSError):
+        process.kill()
+
+
+async def run_hardened(
+    argv: Sequence[str],
+    *,
+    policy: Any,
+    target: str,
+    action_class: Any,
+    port: int | None = None,
+    protocol: str | None = None,
+    cwd: str | Path | None = None,
+    env_allowlist: Sequence[str] = DEFAULT_ENV_ALLOWLIST,
+    env_overrides: Mapping[str, str] | None = None,
+    timeout: float = 30.0,
+    max_output_bytes: int = 65536,
+    stdin_data: bytes | None = None,
+    cancel_token: CancellationToken | None = None,
+    redactor: Any = None,
+    secrets: Iterable[str] = (),
+) -> SubprocessResult:
+    """Run one external tool under every subprocess safeguard.
+
+    The process is started only after ``policy`` authorizes ``target`` for
+    ``action_class``.  A missing or malformed policy denies the request (fail
+    closed) with :class:`SubprocessDenied`.  The returned command and output are
+    redacted; the environment is never returned or logged.
+    """
+    from ..evidence.redaction import Redactor
+    from .policy import PolicyDenied
+
+    resolved = _validate_argv(argv)
+    if (
+        policy is None
+        or not callable(getattr(policy, "authorize", None))
+        or not callable(getattr(policy, "guard", None))
+    ):
+        raise SubprocessDenied("no network policy supplied")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError("timeout must be a positive finite number")
+    if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int) or max_output_bytes < 1:
+        raise ValueError("max_output_bytes must be a positive integer")
+    if cancel_token is not None:
+        cancel_token.raise_if_cancelled()
+
+    redaction = redactor if redactor is not None else Redactor()
+    for secret in secrets:
+        redaction.add_secret(secret)
+
+    try:
+        decision = policy.authorize(
+            target, action_class, protocol=protocol, port=port
+        )
+    except Exception:
+        raise SubprocessDenied("authorization error") from None
+    if not getattr(decision, "allowed", False):
+        reason = getattr(decision, "reason", "denied")
+        raise SubprocessDenied(f"subprocess denied: {reason}", decision)
+
+    executable = _resolve_executable(resolved[0])
+    command = [executable, *resolved[1:]]
+    environment = build_environment(env_allowlist, overrides=env_overrides)
+    recorded_argv = _sanitize_argv(command, redaction)
+
+    workdir: str
+    created_dir = False
+    if cwd is None:
+        workdir = tempfile.mkdtemp(prefix="kamkatz-subprocess-")
+        created_dir = True
+    else:
+        workdir = str(cwd)
+        Path(workdir).mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    started = time.monotonic()
+    try:
+        try:
+            async with policy.guard(target, action_class, protocol=protocol, port=port):
+                spawn_kwargs: dict[str, Any] = {
+                    "stdin": (
+                        asyncio.subprocess.PIPE
+                        if stdin_data is not None
+                        else asyncio.subprocess.DEVNULL
+                    ),
+                    "stdout": asyncio.subprocess.PIPE,
+                    "stderr": asyncio.subprocess.PIPE,
+                    "cwd": workdir,
+                    "env": environment,
+                }
+                if os.name == "posix":
+                    # Own session/process group so the whole tree can be killed.
+                    spawn_kwargs["start_new_session"] = True
+                process = await asyncio.create_subprocess_exec(*command, **spawn_kwargs)
+                out_task = asyncio.create_task(
+                    _read_bounded(process.stdout, max_output_bytes)
+                )
+                err_task = asyncio.create_task(
+                    _read_bounded(process.stderr, max_output_bytes)
+                )
+                timed_out = False
+                try:
+                    if stdin_data is not None:
+                        try:
+                            process.stdin.write(stdin_data)
+                            await process.stdin.drain()
+                        except (BrokenPipeError, ConnectionResetError, OSError):
+                            pass  # the child exited before reading all its input
+                        finally:
+                            with contextlib.suppress(Exception):
+                                process.stdin.close()
+                    try:
+                        await asyncio.wait_for(process.wait(), timeout)
+                    except asyncio.TimeoutError:
+                        timed_out = True
+                        await _kill_process_group(process, graceful=True)
+                        with contextlib.suppress(asyncio.TimeoutError):
+                            await asyncio.wait_for(process.wait(), 5.0)
+                    stdout_bytes, out_truncated = await out_task
+                    stderr_bytes, err_truncated = await err_task
+                except asyncio.CancelledError:
+                    await _kill_process_group(process, graceful=False)
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await asyncio.shield(process.wait())
+                    for task in (out_task, err_task):
+                        task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await asyncio.gather(out_task, err_task, return_exceptions=True)
+                    raise
+        except PolicyDenied as exc:
+            raise SubprocessDenied(
+                f"subprocess denied: {exc.reason}", getattr(exc, "decision", None)
+            ) from None
+    finally:
+        if created_dir:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+    stdout_text = redaction.redact_text(
+        stdout_bytes.decode("utf-8", errors="replace")
+    )
+    stderr_text = redaction.redact_text(
+        stderr_bytes.decode("utf-8", errors="replace")
+    )
+    return SubprocessResult(
+        argv=recorded_argv,
+        returncode=process.returncode,
+        stdout=stdout_text,
+        stderr=stderr_text,
+        timed_out=timed_out,
+        truncated=out_truncated or err_truncated,
+        duration=time.monotonic() - started,
+    )

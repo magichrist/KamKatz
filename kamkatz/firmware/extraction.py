@@ -13,14 +13,18 @@ cannot fill the disk.  Exceeding a cap truncates the extraction and says so.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import os
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ._paths import check_member_name, is_within, secure_dir
+from .tool_adapters import BINWALK_SPEC, UNBLOW_SPEC, ToolState, probe_tool
 
 #: Default wall-clock timeout for one binwalk invocation.
 DEFAULT_TIMEOUT = 120.0
@@ -32,11 +36,17 @@ DEFAULT_MAX_FILES = 10_000
 DEFAULT_MAX_TOTAL_BYTES = 2 * 1024**3
 #: Maximum expansion factor relative to the input image.
 DEFAULT_MAX_COMPRESSION_RATIO = 200.0
+#: Address-space cap inherited by an extraction tool and its children.
+DEFAULT_MEMORY_LIMIT_MB = 2048
 #: Ratio enforcement only kicks in above this output size, so tiny inputs with
 #: a naturally high ratio are not flagged as bombs.
 MIN_RATIO_OUTPUT_BYTES = 1024 * 1024
 #: Cap on retained warning strings so a hostile image cannot balloon the report.
 MAX_WARNINGS = 50
+#: Prefix for disposable extraction workspaces.
+WORKSPACE_PREFIX = "kamkatz-fw-"
+#: Marker written into a disposable workspace so it is recognisable.
+WORKSPACE_MARKER = ".kamkatz-disposable"
 
 _SIGNATURE_RE = re.compile(r"^\s*(\d+)\s+(0x[0-9A-Fa-f]+)\s+(.+?)\s*$")
 _CONTAINER_TYPES = (
@@ -83,11 +93,60 @@ class SignatureEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class ToolInvocation:
+    """One recorded extraction-tool invocation.
+
+    ``version`` is whatever the adapter actually detected (``""`` when it could
+    not be determined); ``status`` is ``ok``, ``failed``, ``timeout`` or
+    ``unavailable``.  Nothing here is inferred after the fact.
+    """
+
+    tool: str
+    options: tuple[str, ...] = ()
+    version: str = ""
+    status: str = "ok"
+    exit_code: int | None = None
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "tool": self.tool,
+            "options": list(self.options),
+            "version": self.version,
+            "status": self.status,
+            "exit_code": self.exit_code,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedFile:
+    """One file kept from an extraction, linked to the source image hash."""
+
+    path: str
+    size: int
+    sha256: str
+    depth: int = 0
+    offset: int | None = None
+    source_sha256: str = ""
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "path": self.path,
+            "size": self.size,
+            "sha256": self.sha256,
+            "depth": self.depth,
+            "offset": self.offset,
+            "source_sha256": self.source_sha256,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class ExtractionResult:
     """Outcome of one extraction run.
 
     ``truncated`` means a limit stopped the extraction early: the result is
     incomplete and must never be presented as a full extraction.
+    ``source_sha256`` is the hash of the original image; every ``files`` entry
+    repeats it so derived artifacts always link back to their origin.
     """
 
     entries: tuple[SignatureEntry, ...] = ()
@@ -98,6 +157,12 @@ class ExtractionResult:
     warnings: tuple[str, ...] = ()
     errors: tuple[str, ...] = ()
     depth_reached: int = 0
+    source_sha256: str = ""
+    source_sha512: str = ""
+    format: str = ""
+    tools: tuple[ToolState, ...] = ()
+    tool_invocations: tuple[ToolInvocation, ...] = ()
+    files: tuple[ExtractedFile, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -109,6 +174,12 @@ class ExtractionResult:
             "warnings": list(self.warnings),
             "errors": list(self.errors),
             "depth_reached": self.depth_reached,
+            "source_sha256": self.source_sha256,
+            "source_sha512": self.source_sha512,
+            "format": self.format,
+            "tools": [state.to_dict() for state in self.tools],
+            "tool_invocations": [invocation.to_dict() for invocation in self.tool_invocations],
+            "files": [file.to_dict() for file in self.files],
         }
 
 
@@ -152,6 +223,8 @@ class BinwalkRunner:
         max_files: int = DEFAULT_MAX_FILES,
         max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
         max_compression_ratio: float = DEFAULT_MAX_COMPRESSION_RATIO,
+        memory_limit_mb: int | None = DEFAULT_MEMORY_LIMIT_MB,
+        cpu_limit_seconds: int | None = None,
     ) -> None:
         self.binary = binary
         self.timeout = timeout
@@ -159,6 +232,8 @@ class BinwalkRunner:
         self.max_files = max_files
         self.max_total_bytes = max_total_bytes
         self.max_compression_ratio = max_compression_ratio
+        self.memory_limit_mb = memory_limit_mb
+        self.cpu_limit_seconds = cpu_limit_seconds
 
     # ------------------------------------------------------------- availability
     def available(self) -> bool:
@@ -170,6 +245,15 @@ class BinwalkRunner:
         return (
             f"binwalk is not installed (looked for {self.binary!r} on PATH); "
             "firmware extraction is disabled, static file metadata still works"
+        )
+
+    def tool_state(self) -> ToolState:
+        """Probe binwalk's version and supported arguments (never faked)."""
+        return probe_tool(
+            BINWALK_SPEC,
+            which=shutil.which,
+            run=subprocess.run,
+            timeout=min(self.timeout, 10.0),
         )
 
     # ------------------------------------------------------------- operations
@@ -192,14 +276,33 @@ class BinwalkRunner:
 
         A missing tool returns an error result instead of raising, so callers
         can degrade gracefully.  A failed or partial extraction is reported as
-        such; it is never turned into a success.
+        such; it is never turned into a success.  The original file is only
+        read; its hashes are attached to the result and to every kept file.
         """
         path = Path(path)
         outdir = Path(outdir)
-        if not self.available():
-            return ExtractionResult(errors=(self.missing_message(),))
         if not path.is_file():
             return ExtractionResult(errors=(f"not a regular file: {path}",))
+        source_sha256, source_sha512 = _hash_file(path)
+        file_format = _sniff(path)
+        if not self.available():
+            state = ToolState(
+                name="binwalk",
+                binary=self.binary,
+                available=False,
+                notes=(self.missing_message(),),
+            )
+            return ExtractionResult(
+                errors=(self.missing_message(),),
+                source_sha256=source_sha256,
+                source_sha512=source_sha512,
+                format=file_format,
+                tools=(state,),
+                tool_invocations=(
+                    ToolInvocation(tool="binwalk", status="unavailable"),
+                ),
+            )
+        state = self.tool_state()
         secure_dir(outdir)
         budget = _Budget(max_files=self.max_files, max_bytes=self.max_total_bytes)
         input_size = path.stat().st_size
@@ -207,60 +310,99 @@ class BinwalkRunner:
         entries: list[SignatureEntry] = []
         warnings: _Warnings = _Warnings()
         errors: list[str] = []
-        kept: list[Path] = []
+        invocations: list[ToolInvocation] = []
+        kept_files: list[ExtractedFile] = []
+        known_offsets: set[int] = set()
         depth_reached = 0
         queue: list[tuple[Path, int]] = [(path.resolve(), 0)]
+
+        def result(truncated: bool) -> ExtractionResult:
+            return ExtractionResult(
+                entries=tuple(entries),
+                extracted_root=_extracted_root(outdir),
+                bytes_extracted=budget.bytes_used,
+                files_extracted=budget.files_used,
+                truncated=truncated,
+                warnings=warnings.items,
+                errors=tuple(errors),
+                depth_reached=depth_reached,
+                source_sha256=source_sha256,
+                source_sha512=source_sha512,
+                format=file_format,
+                tools=(state,),
+                tool_invocations=tuple(invocations),
+                files=tuple(kept_files),
+            )
+
         while queue:
             current, depth = queue.pop(0)
             depth_reached = max(depth_reached, depth)
             target = outdir if depth == 0 else outdir / f"depth{depth}" / _safe_stem(current)
             secure_dir(target)
+            options = ("-e", "-q", "-C", str(target))
             try:
-                completed = self._run(
-                    [self.binary, "-e", "-q", "-C", str(target), str(current)], cwd=target
-                )
+                completed = self._run([self.binary, *options, str(current)], cwd=target)
             except FirmwareExtractionError as exc:
+                status = "timeout" if "timed out" in str(exc) else "failed"
+                invocations.append(
+                    ToolInvocation(
+                        tool="binwalk", options=options, version=state.version, status=status
+                    )
+                )
                 errors.append(str(exc))
                 continue
+            invocations.append(
+                ToolInvocation(
+                    tool="binwalk",
+                    options=options,
+                    version=state.version,
+                    status="ok" if completed.returncode == 0 else "failed",
+                    exit_code=completed.returncode,
+                )
+            )
             if completed.returncode != 0:
                 errors.append(
                     f"binwalk exited {completed.returncode} for {current.name}: "
                     f"{_stderr_excerpt(completed.stderr)}"
                 )
                 continue
-            entries.extend(parse_signature_output(completed.stdout or ""))
-            level_files, truncated = self._enforce_limits(
-                target, outdir, budget, ratio_cap, warnings, errors
+            parsed = parse_signature_output(completed.stdout or "")
+            entries.extend(parsed)
+            known_offsets.update(entry.offset for entry in parsed)
+            level_files, truncated = _enforce_limits(
+                target,
+                outdir,
+                budget,
+                ratio_cap,
+                self.max_compression_ratio,
+                warnings,
+                errors,
             )
-            kept.extend(level_files)
-            if truncated:
-                return ExtractionResult(
-                    entries=tuple(entries),
-                    extracted_root=_extracted_root(outdir),
-                    bytes_extracted=budget.bytes_used,
-                    files_extracted=budget.files_used,
-                    truncated=True,
-                    warnings=warnings.items,
-                    errors=tuple(errors),
-                    depth_reached=depth_reached,
+            for extracted in level_files:
+                kept_files.append(
+                    ExtractedFile(
+                        path=str(extracted.relative_to(outdir)),
+                        size=extracted.stat().st_size,
+                        sha256=_hash_file(extracted)[0],
+                        depth=depth,
+                        offset=_offset_for(extracted.relative_to(target), known_offsets),
+                        source_sha256=source_sha256,
+                    )
                 )
+            if truncated:
+                return result(True)
             if depth + 1 < self.max_depth:
                 for extracted in level_files:
                     if _looks_like_container(extracted):
                         queue.append((extracted, depth + 1))
-        return ExtractionResult(
-            entries=tuple(entries),
-            extracted_root=_extracted_root(outdir),
-            bytes_extracted=budget.bytes_used,
-            files_extracted=budget.files_used,
-            truncated=False,
-            warnings=warnings.items,
-            errors=tuple(errors),
-            depth_reached=depth_reached,
-        )
+        return result(False)
 
     # ------------------------------------------------------------- internals
     def _run(self, argv: list[str], *, cwd: Path) -> subprocess.CompletedProcess[str]:
+        limiter = _resource_limiter(self.memory_limit_mb, self.cpu_limit_seconds)
+        kwargs: dict[str, object] = {}
+        if limiter is not None:
+            kwargs["preexec_fn"] = limiter
         try:
             return subprocess.run(
                 argv,
@@ -270,6 +412,7 @@ class BinwalkRunner:
                 errors="replace",
                 timeout=self.timeout,
                 check=False,
+                **kwargs,
             )
         except subprocess.TimeoutExpired as exc:
             raise FirmwareExtractionError(
@@ -288,44 +431,9 @@ class BinwalkRunner:
         errors: list[str],
     ) -> tuple[list[Path], bool]:
         """Validate one extraction level and delete anything over the caps."""
-        kept: list[Path] = []
-        truncated = False
-        for directory, dirnames, filenames in _walk(target):
-            for name in list(dirnames):
-                candidate = Path(directory) / name
-                if candidate.is_symlink():
-                    dirnames.remove(name)
-                    _remove(candidate, warnings)
-            for name in sorted(filenames):
-                candidate = Path(directory) / name
-                if candidate.is_symlink():
-                    warnings.add(f"removed symlink (never followed): {_relative(candidate, root)}")
-                    _remove(candidate, warnings)
-                    continue
-                try:
-                    stat = candidate.lstat()
-                except OSError as exc:
-                    errors.append(f"cannot stat {candidate}: {exc}")
-                    continue
-                if not is_within(root, candidate):
-                    warnings.add(f"removed path outside the extraction root: {candidate}")
-                    _remove(candidate, warnings)
-                    continue
-                if not budget.can_take(stat.st_size):
-                    truncated = True
-                    _remove(candidate, warnings)
-                    continue
-                if budget.bytes_used + stat.st_size > ratio_cap:
-                    truncated = True
-                    warnings.add(
-                        "possible decompression bomb: extraction exceeded the "
-                        f"{self.max_compression_ratio:g}x ratio cap, remaining files removed"
-                    )
-                    _remove(candidate, warnings)
-                    continue
-                budget.take(stat.st_size)
-                kept.append(candidate)
-        return kept, truncated
+        return _enforce_limits(
+            target, root, budget, ratio_cap, self.max_compression_ratio, warnings, errors
+        )
 
 
 # ------------------------------------------------------------------ helpers
@@ -423,16 +531,379 @@ def safe_extraction_member(name: str) -> str:
     return check_member_name(name)
 
 
+# ------------------------------------------------------------------ shared limits
+def _enforce_limits(
+    target: Path,
+    root: Path,
+    budget: _Budget,
+    ratio_cap: int,
+    max_compression_ratio: float,
+    warnings: _Warnings,
+    errors: list[str],
+) -> tuple[list[Path], bool]:
+    """Validate one extraction level and delete anything over the caps."""
+    kept: list[Path] = []
+    truncated = False
+    for directory, dirnames, filenames in _walk(target):
+        for name in list(dirnames):
+            candidate = Path(directory) / name
+            if candidate.is_symlink():
+                dirnames.remove(name)
+                _remove(candidate, warnings)
+        for name in sorted(filenames):
+            candidate = Path(directory) / name
+            if candidate.is_symlink():
+                warnings.add(f"removed symlink (never followed): {_relative(candidate, root)}")
+                _remove(candidate, warnings)
+                continue
+            try:
+                stat = candidate.lstat()
+            except OSError as exc:
+                errors.append(f"cannot stat {candidate}: {exc}")
+                continue
+            if not is_within(root, candidate):
+                warnings.add(f"removed path outside the extraction root: {candidate}")
+                _remove(candidate, warnings)
+                continue
+            if not budget.can_take(stat.st_size):
+                truncated = True
+                _remove(candidate, warnings)
+                continue
+            if budget.bytes_used + stat.st_size > ratio_cap:
+                truncated = True
+                warnings.add(
+                    "possible decompression bomb: extraction exceeded the "
+                    f"{max_compression_ratio:g}x ratio cap, remaining files removed"
+                )
+                _remove(candidate, warnings)
+                continue
+            budget.take(stat.st_size)
+            kept.append(candidate)
+    return kept, truncated
+
+
+def _resource_limiter(
+    memory_limit_mb: int | None, cpu_limit_seconds: int | None
+):
+    """Return a ``preexec_fn`` applying POSIX rlimits, or ``None``.
+
+    ``preexec_fn`` runs between fork and exec and must stay tiny.  On platforms
+    without :mod:`resource` (Windows) no limiter is used; the wall-clock timeout
+    and byte/file caps still apply.
+    """
+    if os.name != "posix" or not (memory_limit_mb or cpu_limit_seconds):
+        return None
+
+    def _limit() -> None:
+        try:
+            import resource
+        except ImportError:  # pragma: no cover - POSIX always has resource
+            return
+        if memory_limit_mb:
+            limit = int(memory_limit_mb) * 1024 * 1024
+            with contextlib.suppress(ValueError, OSError):
+                resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        if cpu_limit_seconds:
+            cpu = int(cpu_limit_seconds)
+            with contextlib.suppress(ValueError, OSError):
+                resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
+        with contextlib.suppress(ValueError, OSError):
+            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+    return _limit
+
+
+def _hash_file(path: Path) -> tuple[str, str]:
+    sha256 = hashlib.sha256()
+    sha512 = hashlib.sha512()
+    with open(path, "rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            sha256.update(chunk)
+            sha512.update(chunk)
+    return sha256.hexdigest(), sha512.hexdigest()
+
+
+def _sniff(path: Path) -> str:
+    from .artifacts import sniff_file_type
+
+    try:
+        with open(path, "rb") as handle:
+            return sniff_file_type(handle.read(4096))
+    except OSError:
+        return ""
+
+
+_NUMERIC_COMPONENT_RE = re.compile(r"^[0-9A-Fa-f]+$")
+
+
+def _offset_for(relative: Path, known: set[int]) -> int | None:
+    """Best-effort original offset from binwalk's offset-named directories.
+
+    A component that is all digits is ambiguous (decimal or hex).  It is only
+    accepted when exactly one reading matches a signature offset from this run;
+    when both match, the hexadecimal reading wins because binwalk names its
+    extraction directories in hex.  No match means ``None`` -- never a guess.
+    """
+    for part in relative.parts:
+        if not _NUMERIC_COMPONENT_RE.fullmatch(part):
+            continue
+        decimal = int(part, 10)
+        hexadecimal = int(part, 16)
+        decimal_match = decimal in known
+        hex_match = hexadecimal in known
+        if hex_match and not decimal_match:
+            return hexadecimal
+        if decimal_match and not hex_match:
+            return decimal
+        if hex_match and decimal_match:
+            return hexadecimal
+    return None
+
+
+# ------------------------------------------------------------------ unblob
+class UnblobRunner:
+    """Recursive extraction fallback with unblob, under the same hard limits.
+
+    unblob performs its own recursion; KamKatz therefore enforces the budgets
+    after the run and records the tool version and options.  A missing unblob
+    is an explicit optional-capability state, never a silent success.
+    """
+
+    def __init__(
+        self,
+        binary: str = "unblob",
+        *,
+        timeout: float = DEFAULT_TIMEOUT * 5,
+        max_files: int = DEFAULT_MAX_FILES,
+        max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
+        max_compression_ratio: float = DEFAULT_MAX_COMPRESSION_RATIO,
+        memory_limit_mb: int | None = DEFAULT_MEMORY_LIMIT_MB,
+        cpu_limit_seconds: int | None = None,
+    ) -> None:
+        self.binary = binary
+        self.timeout = timeout
+        self.max_files = max_files
+        self.max_total_bytes = max_total_bytes
+        self.max_compression_ratio = max_compression_ratio
+        self.memory_limit_mb = memory_limit_mb
+        self.cpu_limit_seconds = cpu_limit_seconds
+
+    def available(self) -> bool:
+        return shutil.which(self.binary) is not None
+
+    def missing_message(self) -> str:
+        return (
+            f"unblob is not installed (looked for {self.binary!r} on PATH); "
+            "recursive extraction fallback is disabled"
+        )
+
+    def tool_state(self) -> ToolState:
+        return probe_tool(
+            UNBLOW_SPEC,
+            which=shutil.which,
+            run=subprocess.run,
+            timeout=min(self.timeout, 10.0),
+        )
+
+    def extract(self, path: str | Path, outdir: str | Path) -> ExtractionResult:
+        path = Path(path)
+        outdir = Path(outdir)
+        if not path.is_file():
+            return ExtractionResult(errors=(f"not a regular file: {path}",))
+        source_sha256, source_sha512 = _hash_file(path)
+        file_format = _sniff(path)
+        if not self.available():
+            state = ToolState(
+                name="unblob",
+                binary=self.binary,
+                available=False,
+                notes=(self.missing_message(),),
+            )
+            return ExtractionResult(
+                errors=(self.missing_message(),),
+                source_sha256=source_sha256,
+                source_sha512=source_sha512,
+                format=file_format,
+                tools=(state,),
+                tool_invocations=(ToolInvocation(tool="unblob", status="unavailable"),),
+            )
+        state = self.tool_state()
+        secure_dir(outdir)
+        budget = _Budget(max_files=self.max_files, max_bytes=self.max_total_bytes)
+        input_size = path.stat().st_size
+        ratio_cap = max(int(input_size * self.max_compression_ratio), MIN_RATIO_OUTPUT_BYTES)
+        warnings = _Warnings()
+        errors: list[str] = []
+        options = ("-e", str(outdir))
+        invocation = self._invoke([self.binary, *options, str(path.resolve())], outdir, state)
+        files: list[ExtractedFile] = []
+        truncated = False
+        if invocation.status != "ok":
+            errors.append(
+                f"unblob {invocation.status} for {path.name} "
+                f"(exit {invocation.exit_code})"
+            )
+        else:
+            level_files, truncated = _enforce_limits(
+                outdir,
+                outdir,
+                budget,
+                ratio_cap,
+                self.max_compression_ratio,
+                warnings,
+                errors,
+            )
+            for extracted in level_files:
+                files.append(
+                    ExtractedFile(
+                        path=str(extracted.relative_to(outdir)),
+                        size=extracted.stat().st_size,
+                        sha256=_hash_file(extracted)[0],
+                        depth=0,
+                        source_sha256=source_sha256,
+                    )
+                )
+        return ExtractionResult(
+            extracted_root=str(outdir),
+            bytes_extracted=budget.bytes_used,
+            files_extracted=budget.files_used,
+            truncated=truncated,
+            warnings=warnings.items,
+            errors=tuple(errors),
+            depth_reached=0,
+            source_sha256=source_sha256,
+            source_sha512=source_sha512,
+            format=file_format,
+            tools=(state,),
+            tool_invocations=(invocation,),
+            files=tuple(files),
+        )
+
+    def _invoke(
+        self, argv: list[str], cwd: Path, state: ToolState
+    ) -> ToolInvocation:
+        limiter = _resource_limiter(self.memory_limit_mb, self.cpu_limit_seconds)
+        kwargs: dict[str, object] = {}
+        if limiter is not None:
+            kwargs["preexec_fn"] = limiter
+        try:
+            completed = subprocess.run(
+                argv,
+                cwd=str(cwd),
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=self.timeout,
+                check=False,
+                **kwargs,
+            )
+        except subprocess.TimeoutExpired:
+            return ToolInvocation(
+                tool="unblob", options=tuple(argv[1:]), version=state.version, status="timeout"
+            )
+        except OSError:
+            return ToolInvocation(
+                tool="unblob", options=tuple(argv[1:]), version=state.version, status="failed"
+            )
+        return ToolInvocation(
+            tool="unblob",
+            options=tuple(argv[1:]),
+            version=state.version,
+            status="ok" if completed.returncode == 0 else "failed",
+            exit_code=completed.returncode,
+        )
+
+
+def extract_with_fallback(
+    path: str | Path,
+    outdir: str | Path,
+    *,
+    binwalk: BinwalkRunner | None = None,
+    unblob: UnblobRunner | None = None,
+) -> ExtractionResult:
+    """Extract with binwalk first and unblob as fallback when nothing was found.
+
+    The fallback only runs when binwalk produced no files and unblob is
+    actually available.  Results are never merged into a fake success: the
+    returned result is one real run, with a warning explaining the fallback.
+    """
+    binwalk = binwalk or BinwalkRunner()
+    unblob = unblob or UnblobRunner()
+    outdir = Path(outdir)
+    primary = binwalk.extract(path, outdir / "binwalk")
+    if primary.files_extracted or not unblob.available():
+        return primary
+    secondary = unblob.extract(path, outdir / "unblob")
+    if secondary.files_extracted:
+        return replace(
+            secondary,
+            warnings=(
+                *primary.warnings,
+                "binwalk produced no files; unblob recursive fallback was used",
+                *secondary.warnings,
+            ),
+        )
+    return replace(
+        primary,
+        warnings=(*primary.warnings, *secondary.warnings),
+        errors=(*primary.errors, *secondary.errors),
+    )
+
+
+# ------------------------------------------------------------------ workspace
+def make_disposable_workspace(
+    parent: str | Path | None = None, *, prefix: str = WORKSPACE_PREFIX
+) -> Path:
+    """Create a private, clearly-marked disposable extraction workspace."""
+    base = Path(parent) if parent is not None else None
+    if base is not None:
+        secure_dir(base)
+    directory = Path(tempfile.mkdtemp(prefix=prefix, dir=base))
+    secure_dir(directory)
+    marker = directory / WORKSPACE_MARKER
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(marker, flags, 0o600)
+    try:
+        os.write(descriptor, b"disposable firmware extraction workspace\n")
+    finally:
+        os.close(descriptor)
+    return directory
+
+
+def dispose_workspace(path: str | Path) -> bool:
+    """Remove a disposable workspace, refusing anything it did not create."""
+    path = Path(path)
+    if path.is_symlink():
+        raise ValueError(f"refusing to dispose a symlink: {path}")
+    if not path.exists():
+        return False
+    if not (path / WORKSPACE_MARKER).is_file():
+        raise ValueError(f"refusing to remove a non-disposable directory: {path}")
+    shutil.rmtree(path)
+    return True
+
+
 __all__ = [
     "DEFAULT_MAX_DEPTH",
     "DEFAULT_MAX_FILES",
     "DEFAULT_MAX_TOTAL_BYTES",
+    "DEFAULT_MEMORY_LIMIT_MB",
     "DEFAULT_TIMEOUT",
+    "WORKSPACE_MARKER",
+    "WORKSPACE_PREFIX",
     "BinwalkRunner",
     "BinwalkUnavailable",
+    "ExtractedFile",
     "ExtractionResult",
     "FirmwareExtractionError",
     "SignatureEntry",
+    "ToolInvocation",
+    "UnblobRunner",
+    "dispose_workspace",
+    "extract_with_fallback",
+    "make_disposable_workspace",
     "parse_signature_output",
     "safe_extraction_member",
 ]

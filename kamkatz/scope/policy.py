@@ -2,17 +2,25 @@
 
 Pure decision logic: no sockets, no DNS, no subprocesses.  ``authorize`` only
 reads state; request consumption is explicit via :meth:`ScopePolicy.consume`.
+
+Every decision is structured: it carries the outcome (allow / deny / require
+confirmation / require additional approval), a human reason, the rule that
+matched, the target, the action class, remaining budget and the policy version.
+The legacy ``allowed``/``reason`` pair is preserved for existing callers.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 
 from .enforcement import expand_targets, is_excluded, normalize_target
 from .models import (
     APPROVAL_REQUIRED_CLASSES,
+    CONFIRMATION_REQUIRED_CLASSES,
     ActionClass,
+    PolicyOutcome,
     Scope,
     ScopeError,
     TargetRef,
@@ -21,10 +29,72 @@ from .models import (
 
 @dataclass(frozen=True, slots=True)
 class Decision:
-    """The result of one authorization check."""
+    """The result of one authorization check.
+
+    ``allowed`` is true only for an :attr:`PolicyOutcome.ALLOW` outcome; the
+    three non-allow outcomes are always reported as not allowed so a caller
+    that only checks the boolean fails closed.
+    """
 
     allowed: bool
     reason: str
+    outcome: PolicyOutcome | None = None
+    rule: str = ""
+    target: str | None = None
+    action_class: str | None = None
+    budget_remaining: int | None = None
+    policy_version: str = ""
+
+    def __post_init__(self) -> None:
+        if self.outcome is None:
+            object.__setattr__(
+                self,
+                "outcome",
+                PolicyOutcome.ALLOW if self.allowed else PolicyOutcome.DENY,
+            )
+        elif self.outcome is PolicyOutcome.ALLOW and not self.allowed:
+            object.__setattr__(self, "outcome", PolicyOutcome.DENY)
+        elif self.outcome is not PolicyOutcome.ALLOW and self.allowed:
+            # Never let ``allowed`` disagree with a restrictive outcome.
+            object.__setattr__(self, "allowed", False)
+
+    @property
+    def requires_confirmation(self) -> bool:
+        return self.outcome is PolicyOutcome.REQUIRE_CONFIRMATION
+
+    @property
+    def requires_additional_approval(self) -> bool:
+        return self.outcome is PolicyOutcome.REQUIRE_ADDITIONAL_APPROVAL
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready, non-secret representation of the decision."""
+        return {
+            "allowed": self.allowed,
+            "outcome": self.outcome.value if self.outcome is not None else None,
+            "reason": self.reason,
+            "rule": self.rule,
+            "target": self.target,
+            "action_class": self.action_class,
+            "budget_remaining": self.budget_remaining,
+            "policy_version": self.policy_version,
+        }
+
+    # -- constructors --------------------------------------------------------
+    @classmethod
+    def allow(cls, reason: str = "allowed", **fields: Any) -> Decision:
+        return cls(True, reason, PolicyOutcome.ALLOW, **fields)
+
+    @classmethod
+    def deny(cls, reason: str, **fields: Any) -> Decision:
+        return cls(False, reason, PolicyOutcome.DENY, **fields)
+
+    @classmethod
+    def require_confirmation(cls, reason: str, **fields: Any) -> Decision:
+        return cls(False, reason, PolicyOutcome.REQUIRE_CONFIRMATION, **fields)
+
+    @classmethod
+    def require_additional_approval(cls, reason: str, **fields: Any) -> Decision:
+        return cls(False, reason, PolicyOutcome.REQUIRE_ADDITIONAL_APPROVAL, **fields)
 
 
 def _to_utc(value: datetime) -> datetime:
@@ -43,6 +113,10 @@ class ScopePolicy:
         self._authorized_hosts = frozenset(expand_targets(scope))
         self._remaining_requests = scope.max_requests
         self._stop_reason: str | None = None
+
+    @property
+    def policy_version(self) -> str:
+        return self.scope.policy_version
 
     @property
     def remaining_requests(self) -> int:
@@ -76,6 +150,28 @@ class ScopePolicy:
         self._remaining_requests -= count
         return True
 
+    # -- decision construction ----------------------------------------------
+    def _decision(
+        self,
+        factory: Any,
+        rule: str,
+        reason: str,
+        *,
+        target: str | None = None,
+        klass: ActionClass | None = None,
+    ) -> Decision:
+        return factory(
+            reason,
+            rule=rule,
+            target=target,
+            action_class=klass.value if klass is not None else None,
+            budget_remaining=self._remaining_requests,
+            policy_version=self.scope.policy_version,
+        )
+
+    def _deny(self, rule: str, reason: str, **kwargs: Any) -> Decision:
+        return self._decision(Decision.deny, rule, reason, **kwargs)
+
     def authorize(
         self,
         target: str | TargetRef,
@@ -83,22 +179,25 @@ class ScopePolicy:
         protocol: str | None = None,
         port: int | None = None,
         now: datetime | None = None,
+        *,
+        confirmed: bool = False,
     ) -> Decision:
         """Decide whether one action against one target may proceed.
 
         Checks run in a fixed order: stop condition, time window, action
-        class, approval, target/exclusions, protocol, port, then budget.
+        class, approval, confirmation, target/exclusions, protocol, port, then
+        budget.  An unknown target or action class is always a denial.
         """
         if self._stop_reason is not None:
-            return Decision(False, f"stopped: {self._stop_reason}")
+            return self._deny("policy.stopped", f"stopped: {self._stop_reason}")
 
         window = self.scope.time_window
         if window is not None:
             moment = _to_utc(datetime.now(timezone.utc) if now is None else now)
             if window.not_after is not None and moment > window.not_after:
-                return Decision(False, "scope has expired")
+                return self._deny("time_window.expired", "scope has expired")
             if window.not_before is not None and moment < window.not_before:
-                return Decision(False, "scope is not yet valid")
+                return self._deny("time_window.not_yet_valid", "scope is not yet valid")
 
         try:
             requested = (
@@ -107,9 +206,15 @@ class ScopePolicy:
                 else ActionClass(str(action_class).strip().lower())
             )
         except ValueError:
-            return Decision(False, f"unknown action class: {action_class!r}")
+            return self._deny(
+                "action_class.unknown", f"unknown action class: {action_class!r}"
+            )
         if requested not in self.scope.allowed_action_classes:
-            return Decision(False, f"action class not allowed by scope: {requested.value}")
+            return self._deny(
+                "action_class.not_allowed",
+                f"action class not allowed by scope: {requested.value}",
+                klass=requested,
+            )
 
         if requested in APPROVAL_REQUIRED_CLASSES:
             explicitly_approved = any(
@@ -121,31 +226,64 @@ class ScopePolicy:
                 for approval in self.scope.approvals
             )
             if not explicitly_approved:
-                return Decision(
-                    False, f"action class requires explicit approval: {requested.value}"
+                return self._decision(
+                    Decision.require_additional_approval,
+                    "action_class.approval_required",
+                    f"action class requires explicit approval: {requested.value}",
+                    klass=requested,
                 )
+
+        if requested in CONFIRMATION_REQUIRED_CLASSES and not confirmed:
+            return self._decision(
+                Decision.require_confirmation,
+                "action_class.confirmation_required",
+                f"action class requires operator confirmation: {requested.value}",
+                klass=requested,
+            )
 
         try:
             reference = normalize_target(target)
         except ScopeError as exc:
-            return Decision(False, f"invalid target: {exc}")
+            return self._deny("target.invalid", f"invalid target: {exc}", klass=requested)
         host = reference.host
         try:
             excluded = is_excluded(host, self.scope)
         except ScopeError as exc:
-            return Decision(False, f"invalid target: {exc}")
+            return self._deny(
+                "target.invalid", f"invalid target: {exc}", target=host, klass=requested
+            )
         if excluded:
-            return Decision(False, f"target is explicitly excluded: {host}")
+            return self._deny(
+                "target.excluded",
+                f"target is explicitly excluded: {host}",
+                target=host,
+                klass=requested,
+            )
         if host not in self._authorized_hosts:
-            return Decision(False, f"target is out of scope: {host}")
+            return self._deny(
+                "target.out_of_scope",
+                f"target is out of scope: {host}",
+                target=host,
+                klass=requested,
+            )
 
         effective_protocol = protocol if protocol is not None else reference.protocol
         if effective_protocol is not None:
             if not isinstance(effective_protocol, str):
-                return Decision(False, f"invalid protocol: {effective_protocol!r}")
+                return self._deny(
+                    "protocol.invalid",
+                    f"invalid protocol: {effective_protocol!r}",
+                    target=host,
+                    klass=requested,
+                )
             normalized = effective_protocol.strip().lower()
             if normalized not in self.scope.allowed_protocols:
-                return Decision(False, f"protocol not allowed by scope: {normalized}")
+                return self._deny(
+                    "protocol.not_allowed",
+                    f"protocol not allowed by scope: {normalized}",
+                    target=host,
+                    klass=requested,
+                )
 
         effective_port = port if port is not None else reference.port
         if effective_port is not None:
@@ -154,10 +292,24 @@ class ScopePolicy:
                 or not isinstance(effective_port, int)
                 or not 1 <= effective_port <= 65535
             ):
-                return Decision(False, f"invalid port: {effective_port!r}")
+                return self._deny(
+                    "port.invalid",
+                    f"invalid port: {effective_port!r}",
+                    target=host,
+                    klass=requested,
+                )
             if effective_port not in self.scope.allowed_ports:
-                return Decision(False, f"port not allowed by scope: {effective_port}")
+                return self._deny(
+                    "port.not_allowed",
+                    f"port not allowed by scope: {effective_port}",
+                    target=host,
+                    klass=requested,
+                )
 
         if self._remaining_requests <= 0:
-            return Decision(False, "request budget exhausted")
-        return Decision(True, "allowed")
+            return self._deny(
+                "budget.exhausted", "request budget exhausted", target=host, klass=requested
+            )
+        return self._decision(
+            Decision.allow, "allow", "allowed", target=host, klass=requested
+        )

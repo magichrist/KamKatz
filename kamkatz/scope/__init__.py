@@ -20,9 +20,11 @@ from .enforcement import (
 )
 from .models import (
     APPROVAL_REQUIRED_CLASSES,
+    CONFIRMATION_REQUIRED_CLASSES,
     ActionClass,
     Approval,
     CredentialRef,
+    PolicyOutcome,
     Scope,
     ScopeError,
     ScopeExpiredError,
@@ -35,10 +37,12 @@ from .policy import Decision, ScopePolicy
 
 __all__ = [
     "APPROVAL_REQUIRED_CLASSES",
+    "CONFIRMATION_REQUIRED_CLASSES",
     "ActionClass",
     "Approval",
     "CredentialRef",
     "Decision",
+    "PolicyOutcome",
     "Scope",
     "ScopeError",
     "ScopeExpiredError",

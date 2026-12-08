@@ -123,6 +123,7 @@ class ReolinkAdapter(HttpVendorAdapter):
         "credentials are never put in URLs.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = ("token-login", "ptz-move", "config-write", "recording-control")
+    UNSUPPORTED_OPERATIONS = ("firmware-update", "reboot-device", "user-create")
     fixture_ids = ("reolink_get_devinfo", "reolink_get_ability")
     notes = (
         "Model-dependent compatibility: the capability matrix reports uncertainty, never assumed support.",

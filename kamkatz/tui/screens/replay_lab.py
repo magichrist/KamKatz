@@ -400,10 +400,16 @@ class ReplayLabScreen(Screen):
         prompt = self.prompt
         if prompt is not None and prompt.mode == "confirm-isolation":
             return (
-                f"type the lab id ({self.pending_profile}) to confirm isolation: {prompt.text}_"
+                f"type the lab id ({self.pending_profile}) to confirm isolation "
+                f"(scope: isolated lab profile only; impact: captured packets will be "
+                f"transmitted on the lab interface): {prompt.text}_"
             )
         if prompt is not None and prompt.mode == "confirm-transmit":
-            return f"type yes to transmit: {prompt.text}_"
+            return (
+                f"type yes to transmit to the lab target "
+                f"(impact: raw packets are sent; no production interface is allowed): "
+                f"{prompt.text}_"
+            )
         return super().prompt_line()
 
     def handle_key(self, key: str) -> Action | None:

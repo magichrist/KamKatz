@@ -20,13 +20,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from kamkatz.app.audit import AuditLog
 from kamkatz.network.analysis.analyzer import TrafficAnalyzer, TrafficSelection
 from kamkatz.network.analysis.models import stable_id
 from kamkatz.network.capture.pcapng import PcapReader
 from kamkatz.network.flows.models import Endpoint
 from kamkatz.storage.io import read_json_document, write_private_json
 
-from .models import ReplayValidationError
+from .jobs import audit_replay_operation
+from .models import ReplayMode, ReplayValidationError
 
 __all__ = [
     "OfflineComparison",
@@ -208,10 +210,24 @@ class OfflineComparison:
 
 
 class OfflineReplay:
-    """Re-runs the analysis pipeline over one capture; never transmits."""
+    """Re-runs the analysis pipeline over one capture; never transmits.
 
-    def __init__(self, *, analyzer: TrafficAnalyzer | None = None) -> None:
+    When an :class:`~kamkatz.app.audit.AuditLog` is supplied every analysis run
+    appends one audit record carrying the capture hash, selection, speed,
+    parser/data-pack versions and replay id.  Auditing never touches the
+    network; it only appends an in-memory record.
+    """
+
+    def __init__(
+        self,
+        *,
+        analyzer: TrafficAnalyzer | None = None,
+        audit: AuditLog | None = None,
+        operator: str = "",
+    ) -> None:
         self._analyzer = analyzer or TrafficAnalyzer()
+        self._audit = audit
+        self._operator = operator
 
     def run(
         self,
@@ -234,7 +250,7 @@ class OfflineReplay:
             effective.to_dict(),
             parser_versions,
         )
-        return OfflineReplayResult(
+        result = OfflineReplayResult(
             replay_id=replay_id,
             capture_sha256=report.capture_sha256,
             capture_format=report.capture_format,
@@ -252,6 +268,27 @@ class OfflineReplay:
             limitations=tuple(report.limitations),
             report=report.to_dict(),
         )
+        audit_replay_operation(
+            self._audit,
+            mode=ReplayMode.OFFLINE,
+            action="offline-analysis",
+            outcome=(
+                f"analyzed {result.packet_count} packets "
+                f"({result.selected_packets} selected at {result.speed:g}x)"
+            ),
+            source_capture_hash=result.capture_sha256,
+            operator=self._operator,
+            target=str(capture_path),
+            parameters={
+                "replay_id": result.replay_id,
+                "selection": result.selection.to_dict(),
+                "speed": result.speed,
+                "parser_versions": dict(result.parser_versions),
+                "packets": result.packet_count,
+                "selected_packets": result.selected_packets,
+            },
+        )
+        return result
 
     def schedule(
         self,

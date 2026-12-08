@@ -87,3 +87,29 @@ checks: []
 fixtures: []
 
 status: research
+
+rule_fixtures:
+  - observation_type: onvif
+    pattern: 'Uniview'
+    positive: 'Manufacturer>Uniview</Manufacturer>'
+    negative: 'Manufacturer>Hikvision</Manufacturer>'
+  - observation_type: http_title
+    pattern: 'Uniview'
+    positive: 'Uniview'
+    negative: 'Dahua'
+
+review:
+  status: provisional
+  reviewer: "automated-pack-audit"
+  reviewed_at: 2026-12-08
+  rationale: >-
+    Schema, unique-id, provenance and fixture checks pass in code; no human
+    review or physical device validation has been recorded yet.
+
+version_history:
+  - version: 1
+    date: 2026-12-08
+    change: >-
+      Recorded automated quality metadata; added positive/negative fixtures for
+      every high-confidence rule where rules exist.
+    source: "kamkatz/data/vendors"

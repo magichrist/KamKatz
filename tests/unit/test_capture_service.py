@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import namedtuple
+from pathlib import Path
 
 import pytest
 
@@ -46,6 +47,9 @@ class FakeBackend:
         self.request = None
         self.running = False
         self.stopped = False
+        self.packet_count: int | None = None
+        self.dropped_packets: int | None = None
+        self.rotation_segments: tuple[str, ...] = ()
 
     def probe(self) -> BackendProbe:
         return BackendProbe(
@@ -83,8 +87,9 @@ class FakeBackend:
             running=self.running,
             output_path=str(self.request.output_path) if self.request else "",
             byte_count=size,
-            packet_count=None,
-            dropped_packets=None,
+            packet_count=self.packet_count,
+            dropped_packets=self.dropped_packets,
+            rotation_segments=self.rotation_segments,
         )
 
 
@@ -321,3 +326,65 @@ def test_start_rejects_missing_interface(tmp_path, monkeypatch):
     service = _service(tmp_path)
     with pytest.raises(CaptureValidationError):
         service.start(interface=None, filter=FILTER)
+
+
+def test_ring_rotation_segments_are_finalized_into_manifest(tmp_path, monkeypatch):
+    _patch_interface(monkeypatch)
+    backend = FakeBackend()
+    service = _service(tmp_path, live_backend=backend)
+    job = service.start(interface="eth0", filter=FILTER)
+
+    output = Path(job.output_path)
+    first = output.parent / "camera_00001.pcapng"
+    second = output.parent / "camera_00002.pcapng"
+    write_pcapng(first, [b"one"], timestamps=[1.0])
+    write_pcapng(second, [b"two"], timestamps=[2.0])
+    output.unlink()
+    backend.rotation_segments = (first.name, second.name)
+    backend.packet_count = 2
+    backend.dropped_packets = 0
+
+    stopped = service.stop(job.capture_id)
+    assert stopped.status is CaptureStatus.COMPLETE
+    manifest = load_manifest(job.manifest_path)
+    assert manifest.capture.rotation_segments == (first.name, second.name)
+    assert manifest.capture.packet_count == 2
+    assert manifest.capture.dropped_packets == 0
+    assert verify_capture(output.parent, manifest) is True
+
+
+def test_manifest_records_operator_interface_addresses_and_clock(tmp_path, monkeypatch):
+    _patch_interface(monkeypatch)
+    service = _service(tmp_path, operator="alice")
+    job = service.start(
+        interface="eth0",
+        filter=FILTER,
+        asset_addresses=["192.0.2.5"],
+        scope_id="lab-01",
+    )
+    manifest = load_manifest(job.manifest_path)
+    assert manifest.operator == "alice"
+    assert manifest.scope_id == "lab-01"
+    assert manifest.source.addresses == ("192.0.2.5",)
+    assert manifest.timing.clock_source
+
+
+def test_preflight_warns_when_ring_may_exhaust_disk(tmp_path, monkeypatch):
+    _patch_interface(monkeypatch)
+    monkeypatch.setattr(service_module.shutil, "disk_usage", lambda path: Usage(1000, 500, 500))
+    report = _service(tmp_path).preflight(
+        interface="eth0",
+        filter=FILTER,
+        limits=CaptureLimits(ring_max_bytes=400, ring_files=3, min_free_bytes=100),
+    )
+    assert report.ok is True
+    assert any("may exhaust free disk space" in warning for warning in report.warnings)
+
+
+def test_preflight_rejects_unsafe_capture_filter(tmp_path, monkeypatch):
+    _patch_interface(monkeypatch)
+    report = _service(tmp_path).preflight(
+        interface="eth0", filter=CaptureFilter(expression="tcp; rm -rf /")
+    )
+    assert report.ok is False
+    assert any("invalid capture filter" in error for error in report.errors)

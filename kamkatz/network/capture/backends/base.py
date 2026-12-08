@@ -72,6 +72,9 @@ class BackendStatus:
     dropped_packets: int | None = None
     rotation_segments: tuple[str, ...] = ()
     message: str = ""
+    #: Explicit statement about metrics the backend cannot report; empty when
+    #: every requested counter is available.  Never used to imply a clean run.
+    metrics_note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -84,6 +87,7 @@ class BackendStatus:
             "dropped_packets": self.dropped_packets,
             "rotation_segments": list(self.rotation_segments),
             "message": self.message,
+            "metrics_note": self.metrics_note,
         }
 
 

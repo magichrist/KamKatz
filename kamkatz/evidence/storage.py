@@ -16,6 +16,7 @@ artifact and a linking :class:`~kamkatz.evidence.models.EvidenceCorrection`.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -26,7 +27,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .hashing import MANIFEST_NAME, build_manifest, hash_artifact, verify_artifact
+from .hashing import (
+    MANIFEST_NAME,
+    build_manifest,
+    hash_artifact,
+    hash_file,
+    read_manifest,
+    verify_artifact,
+)
 from .models import (
     EVIDENCE_SCHEMA_VERSION,
     EvidenceArtifact,
@@ -142,6 +150,36 @@ def _write_private_text(path: Path, text: str) -> None:
         os.chmod(path, 0o600)
 
 
+def _secure_unlink(path: Path) -> None:
+    """Best-effort overwrite-then-unlink of one evidence blob.
+
+    This is *not* a guaranteed erasure primitive: copy-on-write filesystems,
+    journaling, SSD wear-levelling, snapshots and backups can all retain the
+    old blocks.  It only ensures the file's current content is overwritten
+    before the directory entry disappears, which is the strongest thing a
+    userspace tool can do portably.  Operators needing provable destruction
+    must combine this with full-disk encryption and key destruction.
+    """
+    if os.name == "posix":
+        with contextlib.suppress(OSError):
+            os.chmod(path, 0o600)
+    try:
+        size = path.stat().st_size
+        with open(path, "r+b", buffering=0) as handle:
+            zeroes = b"\x00" * 65536
+            remaining = size
+            while remaining > 0:
+                chunk = zeroes[: min(remaining, len(zeroes))]
+                handle.write(chunk)
+                remaining -= len(chunk)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except OSError:
+        pass
+    with contextlib.suppress(FileNotFoundError):
+        path.unlink()
+
+
 def _parse_deadline(value: Any) -> datetime | None:
     """Parse a retention deadline; unparsable values mean 'never expires'."""
     if isinstance(value, bool):
@@ -190,6 +228,7 @@ class EvidenceStore:
         *,
         redactor: Redactor | None = None,
         privacy_mode: bool = False,
+        allow_media: bool = False,
         max_artifact_bytes: int = MAX_INPUT_CHARS,
     ) -> None:
         if isinstance(max_artifact_bytes, bool) or max_artifact_bytes < 1:
@@ -197,6 +236,7 @@ class EvidenceStore:
         self.root = Path(root)
         self._redactor = redactor if redactor is not None else Redactor()
         self._privacy_mode = bool(privacy_mode)
+        self._allow_media = bool(allow_media)
         self._max_artifact_bytes = max_artifact_bytes
         self._lock = threading.RLock()
         self._artifacts: dict[str, EvidenceArtifact] = {}
@@ -221,6 +261,14 @@ class EvidenceStore:
     @property
     def privacy_mode(self) -> bool:
         return self._privacy_mode
+
+    @property
+    def allow_media(self) -> bool:
+        return self._allow_media
+
+    @property
+    def max_artifact_bytes(self) -> int:
+        return self._max_artifact_bytes
 
     def _ensure_layout(self) -> None:
         _ensure_private_dir(self.root)
@@ -369,11 +417,13 @@ class EvidenceStore:
                 f"evidence_id {artifact.evidence_id!r} must match {_SAFE_ID_RE.pattern}"
             )
         payload = self._as_bytes(data)
+        original_digest = hash_artifact(payload)
         with self._lock:
             if artifact.evidence_id in self._artifacts or artifact.evidence_id in self._deleted:
                 raise EvidenceConflictError(
                     f"evidence {artifact.evidence_id!r} already exists; use correct() to supersede it"
                 )
+            self._require_collectable(artifact)
             artifact = self._privacy_filter_artifact(artifact)
             stored, digest, state, relative = self._prepare(payload, artifact.redaction_state)
             if artifact.sha256 and artifact.sha256 != digest:
@@ -384,6 +434,15 @@ class EvidenceStore:
             if relative:
                 self._write_object(digest, stored)
             artifact = self._replace_storage_fields(artifact, digest, len(stored), state, relative)
+            artifact = replace(
+                artifact,
+                original_sha256=original_digest,
+                clock_source=artifact.clock_source or "system-utc",
+                custody_events=(
+                    *artifact.custody_events,
+                    {"event": "collected", "timestamp": utc_now(), "stored_sha256": digest},
+                ),
+            )
             self._append_event(
                 {
                     "event": "evidence_added",
@@ -408,6 +467,7 @@ class EvidenceStore:
         the new artifact and the correction event linking it to the original.
         """
         payload = self._as_bytes(new_data)
+        original_digest = hash_artifact(payload)
         with self._lock:
             original = self._artifacts.get(evidence_id)
             if original is None:
@@ -437,6 +497,15 @@ class EvidenceStore:
                     redaction_state=state,
                     retention_metadata=dict(original.retention_metadata),
                     secret_reference=original.secret_reference,
+                    original_sha256=original_digest,
+                    custody_events=(
+                        {
+                            "event": "corrected",
+                            "timestamp": timestamp,
+                            "supersedes": evidence_id,
+                            "stored_sha256": digest,
+                        },
+                    ),
                 ),
                 digest,
                 len(stored),
@@ -462,6 +531,102 @@ class EvidenceStore:
             self._corrections.append(correction)
             self._write_manifest()
             return replacement, correction
+
+    def import_artifact(
+        self,
+        artifact: EvidenceArtifact,
+        data: bytes | str,
+        *,
+        correction: EvidenceCorrection | None = None,
+    ) -> EvidenceArtifact:
+        """Store already-sanitized bytes from a verified engagement export.
+
+        Unlike :meth:`add`, the content is *not* redacted again: an export
+        contains what was stored at collection time, and re-redacting would
+        change the bytes and break the exported hash.  Callers must therefore
+        only pass content whose hash was verified against a signed export
+        (see :mod:`kamkatz.evidence.export`).  The recorded SHA-256, size and
+        object path are always recomputed from ``data`` and must agree with
+        the artifact, so a tampered blob is rejected here as well.
+
+        ``correction`` links the imported artifact to an older version when
+        an evidence id already exists with different content; the original is
+        never overwritten.
+        """
+        if not isinstance(artifact, EvidenceArtifact):
+            raise TypeError("artifact must be an EvidenceArtifact")
+        if not _SAFE_ID_RE.fullmatch(artifact.evidence_id):
+            raise EvidenceValidationError(
+                f"evidence_id {artifact.evidence_id!r} must match {_SAFE_ID_RE.pattern}"
+            )
+        payload = self._as_bytes(data)
+        digest = hash_artifact(payload)
+        with self._lock:
+            existing = self._artifacts.get(artifact.evidence_id)
+            if existing is not None:
+                if existing.sha256 == digest:
+                    return existing
+                raise EvidenceConflictError(
+                    f"evidence {artifact.evidence_id!r} already exists with different content"
+                )
+            if artifact.evidence_id in self._deleted:
+                raise EvidenceConflictError(
+                    f"evidence {artifact.evidence_id!r} was deleted and cannot be re-imported"
+                )
+            if artifact.sha256 and artifact.sha256 != digest:
+                raise EvidenceIntegrityError(
+                    f"imported evidence {artifact.evidence_id!r} does not match its recorded hash"
+                )
+            if artifact.size and artifact.size != len(payload):
+                raise EvidenceIntegrityError(
+                    f"imported evidence {artifact.evidence_id!r} does not match its recorded size"
+                )
+            if correction is not None:
+                if correction.new_evidence_id != artifact.evidence_id:
+                    raise EvidenceValidationError(
+                        "correction.new_evidence_id must equal the imported artifact id"
+                    )
+                if correction.original_evidence_id not in self._artifacts:
+                    raise EvidenceValidationError(
+                        f"correction references unknown evidence {correction.original_evidence_id!r}"
+                    )
+            relative = ""
+            if artifact.sha256:
+                self._write_object(digest, payload)
+                relative = f"{OBJECTS_DIR}/{digest[:2]}/{digest}"
+            elif payload:
+                raise EvidenceIntegrityError(
+                    f"evidence {artifact.evidence_id!r} has no recorded hash but carries content"
+                )
+            stored = replace(
+                artifact,
+                sha256=digest if artifact.sha256 else "",
+                size=len(payload),
+                path=relative,
+                custody_events=(
+                    *artifact.custody_events,
+                    {"event": "imported", "timestamp": utc_now(), "stored_sha256": digest},
+                ),
+            )
+            if correction is None:
+                event: dict[str, Any] = {
+                    "event": "evidence_added",
+                    "schema_version": EVIDENCE_SCHEMA_VERSION,
+                    "artifact": stored.to_dict(),
+                }
+            else:
+                event = {
+                    "event": "evidence_corrected",
+                    "schema_version": EVIDENCE_SCHEMA_VERSION,
+                    "artifact": stored.to_dict(),
+                    "correction": correction.to_dict(),
+                }
+            self._append_event(event)
+            self._artifacts[stored.evidence_id] = stored
+            if correction is not None:
+                self._corrections.append(correction)
+            self._write_manifest()
+            return stored
 
     def delete(
         self,
@@ -501,9 +666,7 @@ class EvidenceStore:
             ):
                 path = self._resolve_object(artifact.path)
                 if path.is_file():
-                    if os.name == "posix":
-                        os.chmod(path, 0o600)
-                    path.unlink()
+                    _secure_unlink(path)
             self._write_manifest()
             return artifact
 
@@ -561,6 +724,44 @@ class EvidenceStore:
             for artifact in self.artifacts()
             if not self.verify(artifact.evidence_id)
         ]
+
+    def manifest_sha256(self) -> str:
+        """SHA-256 of the current ``manifest.json`` (empty when missing)."""
+        with self._lock:
+            if not self.manifest_path.is_file():
+                return ""
+            return hash_file(self.manifest_path)
+
+    def verify_manifest(self) -> list[str]:
+        """Return evidence ids where ``manifest.json`` disagrees with the journal.
+
+        An empty list means the on-disk manifest still lists exactly the active
+        artifacts and their recorded hashes.  Because the manifest is itself
+        just a file, this detects accidental or partial tampering only; it does
+        not stop an attacker who can rewrite both the manifest and the journal
+        (see :mod:`kamkatz.evidence.signing` for exports that leave the host).
+        """
+        with self._lock:
+            expected = {
+                artifact.evidence_id: artifact.sha256
+                for artifact in self._sorted_artifacts()
+                if artifact.sha256
+            }
+            if not self.manifest_path.is_file():
+                return sorted(expected)
+            try:
+                stored = read_manifest(self.manifest_path)
+            except (OSError, ValueError) as exc:
+                raise EvidenceIntegrityError(
+                    f"{self.manifest_path}: manifest is unreadable or malformed: {exc}"
+                ) from exc
+            problems = {
+                evidence_id
+                for evidence_id, digest in expected.items()
+                if stored.get(evidence_id) != digest
+            }
+            problems.update(evidence_id for evidence_id in stored if evidence_id not in expected)
+            return sorted(problems)
 
     def list_for_run(self, run_id: str) -> list[EvidenceArtifact]:
         with self._lock:
@@ -654,6 +855,22 @@ class EvidenceStore:
             return False
         deadline = _parse_deadline(value[1])
         return deadline is not None and deadline <= now
+
+    def _require_collectable(self, artifact: EvidenceArtifact) -> None:
+        """Reject video content unless the operator explicitly enabled it.
+
+        Captured video is bulky, privacy-sensitive and rarely needed as
+        evidence; §8 requires it to be collected only on request.
+        """
+        if self._allow_media:
+            return
+        mime = artifact.mime_type.lower()
+        kind = artifact.evidence_type.lower()
+        if mime.startswith("video/") or kind in ("video", "media-video"):
+            raise EvidenceValidationError(
+                "video evidence is not collected unless explicitly requested; "
+                "construct the store with allow_media=True"
+            )
 
     def _privacy_filter_artifact(self, artifact: EvidenceArtifact) -> EvidenceArtifact:
         if not self._privacy_mode:

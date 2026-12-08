@@ -115,6 +115,7 @@ class CaptureManifestSource:
     interface_id: str = ""
     interface_name_at_capture: str = ""
     link_type: str = "ethernet"
+    addresses: tuple[str, ...] = ()
     visibility_note: str = ""
 
     def __post_init__(self) -> None:
@@ -126,6 +127,7 @@ class CaptureManifestSource:
         _text(self.interface_id, "interface_id")
         _text(self.interface_name_at_capture, "interface_name_at_capture")
         _text(self.link_type, "link_type")
+        object.__setattr__(self, "addresses", _string_tuple(self.addresses, "addresses"))
         _text(self.visibility_note, "visibility_note")
 
     def to_dict(self) -> dict[str, Any]:
@@ -134,6 +136,7 @@ class CaptureManifestSource:
             "interface_id": self.interface_id,
             "interface_name_at_capture": self.interface_name_at_capture,
             "link_type": self.link_type,
+            "addresses": list(self.addresses),
             "visibility_note": self.visibility_note,
         }
 
@@ -148,6 +151,7 @@ class CaptureManifestSource:
             interface_id=data.get("interface_id", ""),
             interface_name_at_capture=data.get("interface_name_at_capture", ""),
             link_type=data.get("link_type", "unknown"),
+            addresses=tuple(data.get("addresses", ())),
             visibility_note=data.get("visibility_note", ""),
         )
 
@@ -159,6 +163,7 @@ class CaptureManifestTiming:
     started_at: str
     ended_at: str | None = None
     timestamp_precision: str = "backend-reported"
+    clock_source: str = ""
 
     def __post_init__(self) -> None:
         _text(self.started_at, "started_at")
@@ -167,12 +172,14 @@ class CaptureManifestTiming:
         if self.ended_at is not None:
             _text(self.ended_at, "ended_at")
         _text(self.timestamp_precision, "timestamp_precision")
+        _text(self.clock_source, "clock_source")
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "started_at": self.started_at,
             "ended_at": self.ended_at,
             "timestamp_precision": self.timestamp_precision,
+            "clock_source": self.clock_source,
         }
 
     @classmethod
@@ -183,6 +190,7 @@ class CaptureManifestTiming:
             started_at=_text(data.get("started_at", ""), "started_at"),
             ended_at=data.get("ended_at"),
             timestamp_precision=data.get("timestamp_precision", "backend-reported"),
+            clock_source=data.get("clock_source", ""),
         )
 
 
@@ -353,6 +361,7 @@ class CaptureManifest:
     tool: CaptureManifestTool = field(default_factory=CaptureManifestTool)
     asset_ids: tuple[str, ...] = ()
     scope_id: str = ""
+    operator: str = ""
     capture: CaptureManifestCounters = field(default_factory=CaptureManifestCounters)
     integrity: CaptureManifestIntegrity = field(default_factory=CaptureManifestIntegrity)
     status: ManifestStatus | str = ManifestStatus.PLANNED
@@ -374,6 +383,7 @@ class CaptureManifest:
             raise CaptureManifestError("integrity must be CaptureManifestIntegrity")
         object.__setattr__(self, "asset_ids", _string_tuple(self.asset_ids, "asset_ids"))
         _text(self.scope_id, "scope_id")
+        _text(self.operator, "operator")
         try:
             status = ManifestStatus(self.status)
         except ValueError as exc:
@@ -391,6 +401,7 @@ class CaptureManifest:
             "capture_id": self.capture_id,
             "asset_ids": list(self.asset_ids),
             "scope_id": self.scope_id,
+            "operator": self.operator,
             "source": self.source.to_dict(),
             "timing": self.timing.to_dict(),
             "capture": self.capture.to_dict(),
@@ -424,6 +435,7 @@ class CaptureManifest:
             tool=CaptureManifestTool.from_dict(data.get("tool")),
             asset_ids=tuple(data.get("asset_ids", ())),
             scope_id=data.get("scope_id", ""),
+            operator=data.get("operator", ""),
             capture=CaptureManifestCounters.from_dict(data.get("capture", {})),
             integrity=CaptureManifestIntegrity.from_dict(data.get("integrity")),
             status=data.get("status", ManifestStatus.PLANNED.value),

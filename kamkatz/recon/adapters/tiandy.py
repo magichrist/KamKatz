@@ -55,6 +55,7 @@ class TiandyAdapter(HttpVendorAdapter):
         "Tiandy authentication scheme is firmware dependent and is not asserted.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = ("ptz-move", "config-write", "recording-control")
+    UNSUPPORTED_OPERATIONS = ("firmware-update", "reboot-device", "user-create")
     fixture_ids = ("tiandy_root_surface",)
     notes = (
         "Build coverage from documented and tested model-specific interfaces only.",

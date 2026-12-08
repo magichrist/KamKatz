@@ -9,10 +9,14 @@ from __future__ import annotations
 
 from .assets import AssetRow, AssetsScreen, rows_from_history
 from .base import KEYMAP, NARROW_WIDTH, Action, PromptState, Screen
+from .confirmation import ConfirmationRequest, ConfirmationScreen
 from .core import register_core_screens
+from .dashboard import DashboardScreen
 from .device_detail import DeviceDetailScreen
 from .findings import FalsePositiveService, FindingRow, FindingsScreen
+from .integrations import IntegrationsScreen
 from .protocol_inspector import ObservationsSource, ProtocolInspectorScreen
+from .vendor_intel import VendorIntelScreen
 
 __all__ = [
     "KEYMAP",
@@ -20,14 +24,19 @@ __all__ = [
     "Action",
     "AssetRow",
     "AssetsScreen",
+    "ConfirmationRequest",
+    "ConfirmationScreen",
+    "DashboardScreen",
     "DeviceDetailScreen",
     "FalsePositiveService",
     "FindingRow",
     "FindingsScreen",
+    "IntegrationsScreen",
     "ObservationsSource",
     "PromptState",
     "ProtocolInspectorScreen",
     "Screen",
+    "VendorIntelScreen",
     "register_core_screens",
     "rows_from_history",
 ]

@@ -74,6 +74,8 @@ class FindingContext:
     baseline_addresses: frozenset[str] = frozenset()
     nvr_addresses: frozenset[str] = frozenset()
     capture_complete: bool = True
+    #: Reporting a visible credential header requires explicit authorization.
+    authorized_credentials: bool = False
 
 
 def _server_endpoint(observation: ProtocolObservation) -> Endpoint:
@@ -134,6 +136,7 @@ def derive_findings(context: FindingContext) -> list[TrafficFinding]:
     findings.extend(_recurring_external_dns(context))
     findings.extend(_outbound_not_in_baseline(context))
     findings.extend(_cleartext_control(context))
+    findings.extend(_cleartext_credentials(context))
     findings.extend(_unexpected_service(context))
     findings.extend(_nvr_relationship(context))
     findings.extend(_insufficient_capture(context))
@@ -265,6 +268,53 @@ def _cleartext_control(context: FindingContext) -> list[TrafficFinding]:
                 remediation="Enable HTTPS for ONVIF where supported and restrict management access.",
                 asset=_server_endpoint(onvif[0]).address,
                 protocols=("onvif-soap",),
+            )
+        )
+    return findings
+
+
+def _cleartext_credentials(context: FindingContext) -> list[TrafficFinding]:
+    """Report a visible Authorization header only when reporting is authorized.
+
+    The parser only ever stores a redacted value, and TLS payloads are never
+    parsed as HTTP/RTSP, so presence of the header here means it was actually
+    visible in cleartext on the capture.
+    """
+    if not context.authorized_credentials:
+        return []
+    grouped: dict[tuple[str, str], list[ProtocolObservation]] = {}
+    for observation in context.observations:
+        if observation.protocol not in ("http", "rtsp"):
+            continue
+        headers = observation.details.get("headers")
+        if not isinstance(headers, dict) or not headers.get("authorization"):
+            continue
+        grouped.setdefault((observation.protocol, _server_endpoint(observation).address), []).append(
+            observation
+        )
+    findings: list[TrafficFinding] = []
+    for protocol, asset in sorted(grouped):
+        items = grouped[(protocol, asset)]
+        findings.append(
+            _finding(
+                category=FindingCategory.EXPOSURE,
+                title=f"Cleartext {protocol.upper()} authorization header visible",
+                description=(
+                    f"{len(items)} {protocol.upper()} message(s) carried an Authorization header "
+                    "in cleartext. The credential value is redacted in this report."
+                ),
+                confidence=Confidence.HIGH,
+                evidence=[ref for item in items for ref in item.packet_refs],
+                impact=(
+                    "Anyone able to observe the path can reuse the credential to reach the "
+                    "device or its management interface."
+                ),
+                remediation=(
+                    "Move management and media control to TLS, rotate the exposed credential and "
+                    "isolate the camera VLAN."
+                ),
+                asset=asset,
+                protocols=(protocol,),
             )
         )
     return findings

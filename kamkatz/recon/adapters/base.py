@@ -64,6 +64,21 @@ KNOWN_DEVICE_ROLES: frozenset[str] = frozenset(
     }
 )
 
+#: Authentication modes an adapter may declare it understands.
+AUTH_MODE_VOCAB: frozenset[str] = frozenset(
+    {
+        "none",
+        "basic",
+        "digest",
+        "bearer",
+        "token",
+        "ntlm",
+        "negotiate",
+        "vendor-handshake",
+        "mtls",
+    }
+)
+
 _PROTOCOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]*$")
 _OPERATION_RE = re.compile(r"^[a-z0-9][a-z0-9_.:/-]*$")
 
@@ -79,6 +94,10 @@ _TOKEN_RE = re.compile(r"(?:^|[_.:/-])(" + "|".join(_STATE_CHANGING_TOKENS) + r"
 
 class AdapterContractError(ValueError):
     """Raised when an adapter's declared contract is malformed or unsafe."""
+
+
+class AdapterUnsupportedOperation(AdapterContractError):
+    """Raised when an adapter is asked for an operation it does not support."""
 
 
 class AdapterTransportError(RuntimeError):
@@ -372,9 +391,22 @@ class VendorAdapter(ABC):
     #: only; they never prove an OEM relationship by themselves.
     vendors: ClassVar[tuple[str, ...]] = ()
 
+    #: OEM/ODM product family the adapter is maintained for (empty when the
+    #: adapter does not model a family).
+    oem_family: ClassVar[str] = ""
+
     #: Model-family prefixes/substrings this adapter understands.  Empty means
     #: family-agnostic (see :meth:`supports_model`).
     model_families: ClassVar[tuple[str, ...]] = ()
+
+    #: Firmware families/versions this adapter has been validated against.
+    #: Empty means no firmware-specific claim is made (the honest default).
+    firmware_families: ClassVar[tuple[str, ...]] = ()
+
+    #: Physical devices this adapter has actually been run against, recorded as
+    #: ``"vendor model firmware"`` strings.  Empty means none - never imply
+    #: field testing that did not happen.
+    physical_devices_tested: ClassVar[tuple[str, ...]] = ()
 
     #: Honest caveats that travel with the contract (port hints, out-of-scope
     #: protocols, brand relationships, ...).
@@ -409,6 +441,105 @@ class VendorAdapter(ABC):
         contract always reports ``intrusive_enabled: False``.
         """
         return []
+
+    # ------------------------------------------------------------------ capability declaration
+    @classmethod
+    def auth_modes(cls) -> list[str]:
+        """Authentication modes the adapter understands (from ``AUTH_MODE_VOCAB``)."""
+        return ["none"]
+
+    @classmethod
+    def capability_map(cls) -> dict[str, Any]:
+        """What the adapter can discover, mapped to how it is obtained.
+
+        Keys are capability names (``device_info``, ``stream_uri`` ...), values
+        describe the source (endpoint path, protocol operation) or ``"unknown"``.
+        """
+        return {}
+
+    @classmethod
+    def evidence_emitted(cls) -> list[str]:
+        """Structured evidence keys the adapter writes into its result."""
+        return ["paths", "fingerprint", "auth_challenge"]
+
+    @classmethod
+    def unsupported_operations(cls) -> list[str]:
+        """Operations the adapter explicitly refuses to perform.
+
+        Declared refusals are surfaced to the caller and rejected at runtime by
+        :meth:`require_supported_operation`; they can never overlap supported
+        operations.
+        """
+        return []
+
+    @classmethod
+    def read_only_operations(cls) -> list[str]:
+        """Every operation that does not change device state."""
+        operations = list(cls.safe_read_only_operations())
+        for operation in cls.authenticated_operations():
+            if operation not in operations:
+                operations.append(operation)
+        return operations
+
+    @classmethod
+    def state_changing_operations(cls) -> list[str]:
+        """Operations that would change device state (never enabled by default)."""
+        return list(cls.intrusive_operations())
+
+    @classmethod
+    def capability_declaration(cls) -> dict[str, Any]:
+        """The full read-only/state-changing capability declaration."""
+        requirements = cls.rate_timeout_requirements()
+        return {
+            "protocol_id": cls.protocol_id,
+            "read_only_operations": _normalise_ops(cls.read_only_operations()),
+            "state_changing_operations": _normalise_ops(cls.state_changing_operations()),
+            "auth_modes": _normalise_ops(cls.auth_modes()),
+            "timeouts": {
+                "request_timeout_seconds": requirements.get("request_timeout_seconds"),
+                "connect_timeout_seconds": requirements.get("connect_timeout_seconds"),
+            },
+            "rate_limits": {
+                "max_requests_per_host": requirements.get("max_requests_per_host"),
+                "min_delay_between_requests": requirements.get("min_delay_between_requests"),
+                "credential_lockout_aware": requirements.get("credential_lockout_aware"),
+            },
+            "capability_map": dict(cls.capability_map()),
+            "evidence_emitted": _normalise_ops(cls.evidence_emitted()),
+            "unsupported_operations": _normalise_ops(cls.unsupported_operations()),
+            "notes": list(cls.notes),
+        }
+
+    @classmethod
+    def require_supported_operation(
+        cls,
+        operation: str,
+        *,
+        authenticated: bool = False,
+        allow_intrusive: bool = False,
+    ) -> None:
+        """Raise unless ``operation`` is declared and enabled under the posture.
+
+        Explicit refusal is the point: an adapter never silently no-ops an
+        unsupported request.
+        """
+        if operation in cls.unsupported_operations():
+            raise AdapterUnsupportedOperation(
+                f"{cls.protocol_id}: operation {operation!r} is explicitly unsupported"
+            )
+        enabled = cls.enabled_operations(
+            authenticated=authenticated, allow_intrusive=allow_intrusive
+        )
+        if operation not in enabled:
+            raise AdapterUnsupportedOperation(
+                f"{cls.protocol_id}: operation {operation!r} is not enabled "
+                f"(authenticated={authenticated}, allow_intrusive={allow_intrusive})"
+            )
+
+    @classmethod
+    def rejects_operation(cls, operation: str) -> bool:
+        """True when the adapter explicitly refuses ``operation``."""
+        return operation in cls.unsupported_operations()
 
     @classmethod
     def rate_timeout_requirements(cls) -> dict[str, Any]:
@@ -451,6 +582,11 @@ class VendorAdapter(ABC):
         """Names of the mocked-device fixtures this adapter is tested with."""
         return []
 
+    @classmethod
+    def unknowns(cls) -> list[str]:
+        """Behaviour this adapter deliberately does not claim to know."""
+        return []
+
     # ------------------------------------------------------------------ runtime
     @abstractmethod
     async def inspect(
@@ -486,6 +622,21 @@ class VendorAdapter(ABC):
         if not families:
             return True
         needle = (model or "").strip().casefold()
+        if not needle:
+            return True
+        return any(family in needle or needle in family for family in families)
+
+    @classmethod
+    def supports_firmware(cls, firmware: str) -> bool:
+        """Firmware-aware gate, mirroring :meth:`supports_model`.
+
+        Returns ``True`` when the adapter declares no firmware families (no
+        firmware-specific claim) or when ``firmware`` matches a declared one.
+        """
+        families = [family.casefold() for family in cls.firmware_families if family]
+        if not families:
+            return True
+        needle = (firmware or "").strip().casefold()
         if not needle:
             return True
         return any(family in needle or needle in family for family in families)
@@ -576,6 +727,41 @@ class VendorAdapter(ABC):
                     f"safe read-only operation {operation!r} looks state-changing; "
                     "declare it as intrusive instead"
                 )
+
+        auth_modes = _normalise_ops(cls.auth_modes())
+        if not auth_modes:
+            errors.append("auth_modes must not be empty")
+        unknown_auth = sorted(set(auth_modes) - AUTH_MODE_VOCAB)
+        if unknown_auth:
+            errors.append(f"unknown auth modes: {unknown_auth}")
+
+        unsupported = _normalise_ops(cls.unsupported_operations())
+        for operation in unsupported:
+            if not _OPERATION_RE.match(operation):
+                errors.append(f"unsupported operation {operation!r} is not a valid name")
+        supported = set(safe) | set(authenticated) | set(intrusive)
+        supported |= set(_normalise_ops(cls.discovery_operations()))
+        supported |= set(_normalise_ops(cls.fingerprint_operations()))
+        supported |= set(_normalise_ops(cls.capability_extraction()))
+        overlap_unsupported = sorted(set(unsupported) & supported)
+        if overlap_unsupported:
+            errors.append(
+                f"operations declared both supported and unsupported: {overlap_unsupported}"
+            )
+
+        capability_map = cls.capability_map()
+        if not isinstance(capability_map, dict):
+            errors.append("capability_map must be a mapping")
+        else:
+            for key, value in capability_map.items():
+                if not isinstance(key, str) or not key:
+                    errors.append("capability_map keys must be non-empty strings")
+                if not isinstance(value, (str, int, float, bool, list, dict, type(None))):
+                    errors.append(f"capability_map[{key!r}] has an unsupported value type")
+
+        for name in _normalise_ops(cls.evidence_emitted()):
+            if not _OPERATION_RE.match(name):
+                errors.append(f"evidence key {name!r} is not a valid identifier")
         return errors
 
     @classmethod
@@ -589,9 +775,12 @@ class VendorAdapter(ABC):
             "schema_version": cls.schema_version,
             "contract_schema_version": CONTRACT_SCHEMA_VERSION,
             "vendors": _normalise_ops(cls.vendors),
+            "oem_family": cls.oem_family,
             "device_roles": _normalise_ops(cls.device_roles),
             "transport_requirements": _normalise_ops(cls.transport_requirements),
             "model_families": _normalise_ops(cls.model_families),
+            "firmware_families": _normalise_ops(cls.firmware_families),
+            "physical_devices_tested": _normalise_ops(cls.physical_devices_tested),
             "discovery_operations": _normalise_ops(cls.discovery_operations()),
             "fingerprint_operations": _normalise_ops(cls.fingerprint_operations()),
             "capability_extraction": _normalise_ops(cls.capability_extraction()),
@@ -601,9 +790,16 @@ class VendorAdapter(ABC):
             "intrusive_enabled": False,
             "safe_by_default": True,
             "read_only_default": True,
+            "read_only_operations": _normalise_ops(cls.read_only_operations()),
+            "state_changing_operations": _normalise_ops(cls.state_changing_operations()),
+            "auth_modes": _normalise_ops(cls.auth_modes()),
+            "capability_map": dict(cls.capability_map()),
+            "evidence_emitted": _normalise_ops(cls.evidence_emitted()),
+            "unsupported_operations": _normalise_ops(cls.unsupported_operations()),
             "rate_timeout_requirements": dict(cls.rate_timeout_requirements()),
             "result_evidence_schema": dict(cls.result_evidence_schema()),
             "fixtures": _normalise_ops(cls.fixtures()),
+            "unknowns": list(cls.unknowns()),
             "notes": list(cls.notes),
         }
 

@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from kamkatz.app.audit import AuditLog
 from kamkatz.credentials.references import SecretVault
 from kamkatz.network.replay.models import ReplayValidationError
 from kamkatz.network.replay.semantic import (
@@ -248,3 +249,54 @@ def test_connector_is_required():
     service = SemanticReplayService(scope=_scope_policy())
     with pytest.raises(SemanticReplayError, match="connector"):
         service.run(_transaction(), target="127.0.0.1", port=80)
+
+
+def _pinned_run():
+    simulator = SimulatorConnector(id_factory=_counter_factory())
+    service = SemanticReplayService(
+        scope=_scope_policy(), connector=simulator, id_factory=_counter_factory()
+    )
+    return service.run(_transaction(), target="127.0.0.1", port=80)
+
+
+def test_simulator_replay_is_deterministic_and_records_profile():
+    first = _pinned_run()
+    second = _pinned_run()
+    assert first.to_dict() == second.to_dict()
+    assert first.simulator_profile == "kamkatz-semantic-simulator"
+    assert first.simulator_version == "1.0"
+    assert "typed-transactions" in first.simulator_capabilities
+    assert first.to_dict()["simulator"] == {
+        "profile": first.simulator_profile,
+        "version": first.simulator_version,
+        "capabilities": list(first.simulator_capabilities),
+    }
+
+
+def test_semantic_replay_is_audited_as_passive():
+    audit = AuditLog()
+    service = SemanticReplayService(
+        scope=_scope_policy(),
+        connector=SimulatorConnector(id_factory=_counter_factory()),
+        id_factory=_counter_factory(),
+        audit=audit,
+        operator="alice",
+    )
+    outcome = service.run(_transaction(), target="127.0.0.1", port=80)
+    assert len(audit.events) == 1
+    event = audit.events[0]
+    assert event.action_class == "passive"
+    assert event.operator == "alice"
+    metadata = dict(event.metadata)
+    assert metadata["parameters"]["transaction_id"] == outcome.transaction_id
+    assert metadata["parameters"]["simulator"]["profile"] == outcome.simulator_profile
+    assert audit.verify() is True
+
+
+def test_refused_semantic_replay_is_audited_as_deny():
+    audit = AuditLog()
+    service = SemanticReplayService(scope=_scope_policy(), connector=_Connector(), audit=audit)
+    with pytest.raises(SemanticReplayError):
+        service.run(_transaction(), target="10.9.9.9", port=80)
+    assert len(audit.events) == 1
+    assert audit.events[0].decision == "deny"

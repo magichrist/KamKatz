@@ -19,12 +19,15 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Protocol
 
+from kamkatz.app.audit import AuditDecision, AuditLog
 from kamkatz.credentials.references import SecretVault
 from kamkatz.scope import ActionClass, ScopePolicy
 
-from .models import ReplayError, ReplayValidationError
+from .jobs import audit_replay_operation
+from .models import ReplayError, ReplayMode, ReplayValidationError
 
 __all__ = [
+    "DEFAULT_SIMULATOR_PROFILE",
     "FieldDisposition",
     "SemanticConnector",
     "SemanticField",
@@ -35,8 +38,12 @@ __all__ = [
     "SemanticSession",
     "SemanticTransaction",
     "SimulatorConnector",
+    "SimulatorProfile",
     "SimulatorSession",
 ]
+
+#: Bumped whenever the deterministic simulator's observable behavior changes.
+SIMULATOR_VERSION = "1.0"
 
 _SENSITIVE_TOKENS = frozenset(
     {
@@ -75,6 +82,50 @@ def _is_sensitive(name: str) -> bool:
     expanded = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", name)
     tokens = [token for token in re.split(r"[^a-z0-9]+", expanded.lower()) if token]
     return any(token in _SENSITIVE_TOKENS for token in tokens)
+
+
+@dataclass(frozen=True, slots=True)
+class SimulatorProfile:
+    """Identity and declared capabilities of a semantic simulator.
+
+    A profile is recorded with every outcome so a regression test can pin the
+    exact simulator (name, version, capability set) that produced a result.
+    """
+
+    name: str
+    version: str
+    capabilities: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for label in ("name", "version"):
+            value = getattr(self, label)
+            if not isinstance(value, str) or not value.strip():
+                raise ReplayValidationError(f"simulator {label} must be a non-empty string")
+            object.__setattr__(self, label, value.strip())
+        capabilities = tuple(str(item).strip() for item in self.capabilities)
+        if any(not item for item in capabilities):
+            raise ReplayValidationError("simulator capabilities must be non-empty strings")
+        object.__setattr__(self, "capabilities", tuple(dict.fromkeys(capabilities)))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "version": self.version,
+            "capabilities": list(self.capabilities),
+        }
+
+
+#: The pinned in-process simulator used by simulator-first tests and the CLI.
+DEFAULT_SIMULATOR_PROFILE = SimulatorProfile(
+    name="kamkatz-semantic-simulator",
+    version=SIMULATOR_VERSION,
+    capabilities=(
+        "typed-transactions",
+        "fresh-sessions",
+        "deterministic-responses",
+        "no-network",
+    ),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,6 +270,17 @@ class SemanticOutcome:
     response: Mapping[str, Any] = field(default_factory=dict)
     accepted: bool = False
     error: str = ""
+    simulator_profile: str = ""
+    simulator_version: str = ""
+    simulator_capabilities: tuple[str, ...] = ()
+
+    def simulator(self) -> dict[str, Any]:
+        """The recorded simulator identity, as a JSON-ready mapping."""
+        return {
+            "profile": self.simulator_profile,
+            "version": self.simulator_version,
+            "capabilities": list(self.simulator_capabilities),
+        }
 
     def regenerated_fields(self) -> tuple[str, ...]:
         """Names of fields that were freshly generated for this session."""
@@ -246,6 +308,7 @@ class SemanticOutcome:
             "response": dict(self.response),
             "accepted": self.accepted,
             "error": self.error,
+            "simulator": self.simulator(),
         }
 
 
@@ -268,11 +331,15 @@ class SemanticReplayService:
         vault: SecretVault | None = None,
         connector: SemanticConnector | None = None,
         id_factory: Callable[[], str] | None = None,
+        audit: AuditLog | None = None,
+        operator: str = "",
     ) -> None:
         self._scope = scope
         self._vault = vault
         self._connector = connector
         self._id_factory = id_factory or _default_id_factory
+        self._audit = audit
+        self._operator = operator
         self._seen_sessions: set[str] = set()
 
     def run(
@@ -304,6 +371,21 @@ class SemanticReplayService:
             port=port or None,
         )
         if not decision.allowed:
+            audit_replay_operation(
+                self._audit,
+                mode=ReplayMode.SEMANTIC,
+                action="semantic-replay",
+                outcome=f"scope refused: {decision.reason}",
+                profile_id=transaction.protocol,
+                operator=self._operator,
+                target=target,
+                decision=AuditDecision.DENY,
+                parameters={
+                    "protocol": transaction.protocol,
+                    "operation": transaction.operation,
+                    "port": port,
+                },
+            )
             raise SemanticReplayError(f"scope refused the semantic replay: {decision.reason}")
         if self._connector is None:
             raise SemanticReplayError("no semantic connector is configured for this target")
@@ -339,7 +421,8 @@ class SemanticReplayService:
             if not isinstance(response, Mapping):
                 raise SemanticReplayError("semantic session returned a non-mapping response")
             accepted = bool(response.get("accepted", True))
-            return SemanticOutcome(
+            profile = getattr(self._connector, "profile", None)
+            outcome = SemanticOutcome(
                 transaction_id=f"sem-{transaction.protocol}-{transaction.operation}-{session_id}",
                 target=target,
                 port=port,
@@ -348,7 +431,33 @@ class SemanticReplayService:
                 fields=fields,
                 response=dict(response),
                 accepted=accepted,
+                simulator_profile=str(getattr(profile, "name", "") or ""),
+                simulator_version=str(getattr(profile, "version", "") or ""),
+                simulator_capabilities=tuple(getattr(profile, "capabilities", ()) or ()),
             )
+            audit_replay_operation(
+                self._audit,
+                mode=ReplayMode.SEMANTIC,
+                action="semantic-replay",
+                outcome=(
+                    f"{transaction.protocol} {transaction.operation} "
+                    f"{'accepted' if accepted else 'rejected'} by simulator"
+                ),
+                profile_id=transaction.protocol,
+                operator=self._operator,
+                target=target,
+                parameters={
+                    "transaction_id": outcome.transaction_id,
+                    "session_id": session_id,
+                    "port": port,
+                    "accepted": accepted,
+                    "approved_fields": list(transaction.approved_fields),
+                    "regenerated_fields": list(outcome.regenerated_fields()),
+                    "simulator": outcome.simulator(),
+                    "credential_reference": credential_reference,
+                },
+            )
+            return outcome
         except SemanticReplayError:
             raise
         except Exception as exc:
@@ -397,9 +506,11 @@ class SimulatorConnector:
         *,
         response: Mapping[str, Any] | None = None,
         id_factory: Callable[[], str] | None = None,
+        profile: SimulatorProfile | None = None,
     ) -> None:
         self._response = dict(response or {"accepted": True})
         self._id_factory = id_factory or _default_id_factory
+        self.profile = profile or DEFAULT_SIMULATOR_PROFILE
         self.sessions: list[SimulatorSession] = []
 
     def connect(

@@ -59,6 +59,7 @@ class IPROAdapter(HttpVendorAdapter):
         "Response schemas are not asserted beyond generic field extraction.",
     )
     DECLARED_INTRUSIVE_OPERATIONS = ("ptz-move", "config-write", "io-toggle", "firmware-update")
+    UNSUPPORTED_OPERATIONS = ("reboot-device", "factory-reset", "user-create")
     fixture_ids = ("ipro_get_basic",)
     notes = (
         "i-PRO is related to Panasonic but is maintained as its own vendor profile.",

@@ -91,11 +91,13 @@ def test_import_stores_private_copy_and_metadata(tmp_path: Path) -> None:
     path = _firmware(tmp_path)
     store = tmp_path / "workspace"
     artifact = import_artifact(path, source="operator upload", store_dir=store)
-    assert artifact.permissions_mode == "0600"
+    assert artifact.permissions_mode == "0400"
+    assert artifact.read_only is True
+    assert artifact.original_filename == path.name
     artifact_dir = store / "artifacts" / artifact.artifact_id
     stored = artifact_dir / path.name
     assert stored.read_bytes() == path.read_bytes()
-    assert stat.S_IMODE(stored.stat().st_mode) == 0o600
+    assert stat.S_IMODE(stored.stat().st_mode) == 0o400
     assert stat.S_IMODE(artifact_dir.stat().st_mode) == 0o700
     assert stat.S_IMODE((store / "artifacts").stat().st_mode) == 0o700
     assert stat.S_IMODE(store.stat().st_mode) == 0o700

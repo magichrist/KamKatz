@@ -25,7 +25,8 @@ from .artifacts import DEFAULT_WORKSPACE, FirmwareArtifact, check_store_componen
 from .elf_inventory import ELFInfo, inventory_elf, summarize_elf_inventory
 from .extraction import BinwalkRunner, ExtractionResult
 from .filesystem import RootfsInventory, analyze_rootfs
-from .sbom import SBOMComponent, generate_sbom
+from .inventory import FirmwareInventory, build_firmware_inventory
+from .sbom import SBOMComponent, generate_sbom, generate_sbom_with_tools
 
 #: Only the offline static profile exists in this build.
 DEFAULT_PROFILE = "offline"
@@ -91,6 +92,7 @@ class FirmwareAnalysis:
     elf_inventory: tuple[ELFInfo, ...] = ()
     rootfs: RootfsInventory | None = None
     sbom: tuple[SBOMComponent, ...] = ()
+    inventory: FirmwareInventory | None = None
     findings: tuple[FirmwareFinding, ...] = ()
     tool_availability: dict[str, bool] = field(default_factory=dict)
     limitations: tuple[str, ...] = ()
@@ -113,6 +115,7 @@ class FirmwareAnalysis:
             "elf_summary": summarize_elf_inventory(self.elf_inventory),
             "rootfs": self.rootfs.to_dict() if self.rootfs is not None else None,
             "sbom": [component.to_dict() for component in self.sbom],
+            "inventory": self.inventory.to_dict() if self.inventory is not None else None,
             "findings": [finding.to_dict() for finding in self.findings],
             "tool_availability": dict(sorted(self.tool_availability.items())),
             "limitations": list(self.limitations),
@@ -131,6 +134,7 @@ def analyze_artifact(
     workspace: str | Path = DEFAULT_WORKSPACE,
     extract: bool = True,
     runner: BinwalkRunner | None = None,
+    use_syft: bool = False,
 ) -> FirmwareAnalysis:
     """Run the static workspace pipeline for one artifact.
 
@@ -171,6 +175,7 @@ def analyze_artifact(
     rootfs: RootfsInventory | None = None
     elf_inventory: tuple[ELFInfo, ...] = ()
     sbom: tuple[SBOMComponent, ...] = ()
+    inventory: FirmwareInventory | None = None
     if extracted_root is None:
         if extraction is not None:
             limitations.append("extraction produced no files to analyse")
@@ -188,7 +193,20 @@ def analyze_artifact(
                 limitations.append("rootfs inventory was truncated by the configured limits")
             limitations.extend(rootfs.warnings)
             elf_inventory = tuple(inventory_elf(rootfs_dir))
-            sbom = tuple(generate_sbom(rootfs))
+            if use_syft:
+                sbom_result = generate_sbom_with_tools(rootfs, source_sha256=artifact.sha256)
+                sbom = sbom_result.components
+                limitations.extend(sbom_result.warnings)
+            else:
+                sbom = tuple(generate_sbom(rootfs))
+            inventory = build_firmware_inventory(
+                rootfs_dir,
+                source_sha256=artifact.sha256,
+                image_path=artifact.source_path or None,
+                elf_entries=elf_inventory,
+                components=sbom,
+            )
+            limitations.extend(inventory.warnings)
 
     findings = _build_findings(rootfs, elf_inventory)
     return FirmwareAnalysis(
@@ -199,6 +217,7 @@ def analyze_artifact(
         elf_inventory=elf_inventory,
         rootfs=rootfs,
         sbom=sbom,
+        inventory=inventory,
         findings=findings,
         tool_availability=tool_availability(),
         limitations=tuple(dict.fromkeys(limitations)),

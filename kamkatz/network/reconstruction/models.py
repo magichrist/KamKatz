@@ -15,7 +15,7 @@ JSON (nothing here records wall-clock time).  Nothing in this module does I/O.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
@@ -23,6 +23,7 @@ from kamkatz.network.analysis.models import ReconstructionState
 from kamkatz.network.flows.models import PacketRef
 
 __all__ = [
+    "QUALITY_STATUSES",
     "AccessUnit",
     "Codec",
     "DepacketizationIssue",
@@ -30,6 +31,7 @@ __all__ = [
     "MediaArtifact",
     "NalUnit",
     "PrivacyClass",
+    "QualityReport",
     "ReconstructionError",
     "ReconstructionReport",
     "ReconstructionState",
@@ -37,9 +39,35 @@ __all__ = [
     "SequenceGap",
     "StreamSelectionError",
     "TimestampDiscontinuity",
+    "quality_status",
 ]
 
 _SHA256_HEX = frozenset("0123456789abcdef")
+
+#: The exact four verdicts blueprint 05 section 7 allows for a quality report.
+QUALITY_STATUSES = frozenset({"complete", "partial", "insufficient-data", "unsupported"})
+
+
+def quality_status(state: ReconstructionState) -> str:
+    """Map a detailed reconstruction state onto the four blueprint verdicts.
+
+    Only a fully reconstructed stream is ``complete``; anything that lost
+    packets or access units is ``partial``; a codec (or encryption) we cannot
+    process is ``unsupported``; everything else is ``insufficient-data``.
+    """
+    if state is ReconstructionState.RECONSTRUCTED_COMPLETE:
+        return "complete"
+    if state in (
+        ReconstructionState.RECONSTRUCTED_WITH_GAPS,
+        ReconstructionState.PARTIAL,
+    ):
+        return "partial"
+    if state in (
+        ReconstructionState.UNSUPPORTED_CODEC,
+        ReconstructionState.ENCRYPTED,
+    ):
+        return "unsupported"
+    return "insufficient-data"
 
 
 class ReconstructionError(ValueError):
@@ -300,13 +328,79 @@ class MediaArtifact:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class QualityReport:
+    """The blueprint 05 section 7 quality/coverage verdict, field for field.
+
+    ``to_dict`` emits exactly the required keys - source capture hash,
+    association confidence, codec/payload evidence, time interval, packet
+    coverage, missing packets, estimated affected frames, keyframe and audio
+    availability, timestamp quality, reconstructed output hash and the four-value
+    status - and nothing else, so a consumer can validate the shape.
+    """
+
+    source_capture_sha256: str
+    association_confidence: str
+    codec_evidence: tuple[str, ...] = ()
+    time_interval: dict[str, float] | None = None
+    packet_coverage: dict[str, Any] = field(default_factory=dict)
+    missing_packets: int = 0
+    estimated_affected_frames: int | None = None
+    keyframe_availability: bool = False
+    audio_availability: bool = False
+    timestamp_quality: str = "unknown"
+    reconstructed_output_sha256: str = ""
+    status: str = "insufficient-data"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "source_capture_sha256",
+            _require_sha256(self.source_capture_sha256, "source capture sha256"),
+        )
+        object.__setattr__(
+            self,
+            "reconstructed_output_sha256",
+            _require_sha256(
+                self.reconstructed_output_sha256, "reconstructed output sha256", allow_empty=True
+            ),
+        )
+        if self.status not in QUALITY_STATUSES:
+            raise ReconstructionError(
+                f"quality status must be one of {sorted(QUALITY_STATUSES)}, got {self.status!r}"
+            )
+        if not self.association_confidence:
+            raise ReconstructionError("association_confidence must not be empty")
+        if self.missing_packets < 0:
+            raise ReconstructionError("missing_packets must be non-negative")
+        if self.estimated_affected_frames is not None and self.estimated_affected_frames < 0:
+            raise ReconstructionError("estimated_affected_frames must be non-negative")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source_capture_sha256": self.source_capture_sha256,
+            "association_confidence": self.association_confidence,
+            "codec_evidence": list(self.codec_evidence),
+            "time_interval": dict(self.time_interval) if self.time_interval is not None else None,
+            "packet_coverage": dict(self.packet_coverage),
+            "missing_packets": self.missing_packets,
+            "estimated_affected_frames": self.estimated_affected_frames,
+            "keyframe_availability": self.keyframe_availability,
+            "audio_availability": self.audio_availability,
+            "timestamp_quality": self.timestamp_quality,
+            "reconstructed_output_sha256": self.reconstructed_output_sha256,
+            "status": self.status,
+        }
+
+
 @dataclass(slots=True)
 class ReconstructionReport:
     """The honest verdict for one reconstructed media stream.
 
     The report never claims more than the capture supports: ``state`` is
     derived from packet coverage and access-unit completeness, and ``reasons``/
-    ``limitations`` explain every downgrade.
+    ``limitations`` explain every downgrade.  ``quality`` is the compact
+    blueprint 05 section 7 summary when the pipeline produced one.
     """
 
     stream_id: str
@@ -332,6 +426,7 @@ class ReconstructionReport:
     artifact_sha256: str = ""
     reasons: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
+    quality: QualityReport | None = None
 
     def __post_init__(self) -> None:
         if not self.stream_id:
@@ -379,6 +474,7 @@ class ReconstructionReport:
             "artifact_sha256": self.artifact_sha256,
             "reasons": list(self.reasons),
             "limitations": list(self.limitations),
+            "quality": self.quality.to_dict() if self.quality is not None else None,
         }
 
 

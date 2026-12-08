@@ -665,6 +665,7 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
 
     protocol_id = PROTOCOL_ID
     schema_version = SCHEMA_VERSION
+    oem_family = "xiongmai"
     device_roles: ClassVar[tuple[str, ...]] = ("dvr", "nvr", "camera")
     transport_requirements: ClassVar[tuple[str, ...]] = ("tcp",)
     vendors: ClassVar[tuple[str, ...]] = ("Xiongmai", "Sofia", "XMEye", "NetSurveillance")
@@ -716,10 +717,50 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
         return ["set_config_section", "opmonitor_claim_stream", "ptz_control", "reboot_device"]
 
     @classmethod
+    def unsupported_operations(cls) -> list[str]:
+        # Explicit refusals: no silent fallback if a caller asks for these.
+        return [
+            "firmware_upgrade",
+            "format_disk",
+            "delete_user",
+            "create_user",
+        ]
+
+    @classmethod
+    def auth_modes(cls) -> list[str]:
+        # Anonymous passive read, or the Sofia vendor login handshake.
+        return ["none", "vendor-handshake"]
+
+    @classmethod
+    def capability_map(cls) -> dict[str, Any]:
+        return {
+            "fingerprint": "DVRIP header magic + JSON status codes",
+            "login": f"message {MSG_LOGIN_REQUEST}/{MSG_LOGIN_RESPONSE}",
+            "device_info": "config query over an authenticated DVRIP channel",
+            "channel_count": "config query",
+            "rtsp_port": "config query",
+            "ptz_presence": "config query",
+            "stream": f"OPMonitor (message {MSG_OPMACHINE_REQUEST}); claim is intrusive and disabled",
+        }
+
+    @classmethod
+    def evidence_emitted(cls) -> list[str]:
+        return [
+            "port_hint",
+            "fingerprint",
+            "login",
+            "configs",
+            "exchange",
+            "capabilities",
+        ]
+
+    @classmethod
     def rate_timeout_requirements(cls) -> dict[str, Any]:
         return {
+            "request_timeout_seconds": 4.0,
             "connect_timeout_seconds": 3.0,
             "read_timeout_seconds": 4.0,
+            "max_requests_per_host": 8,
             "max_frames_per_query": 16,
             "max_payload_bytes": DVRIP_MAX_PAYLOAD,
             "login_attempts_per_host": 1,
@@ -753,6 +794,14 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
             "dvrip_unsolicited_keepalive",
             "dvrip_partial_header",
             "dvrip_garbage_prefix",
+        ]
+
+    @classmethod
+    def unknowns(cls) -> list[str]:
+        return [
+            "Message ids and Ret codes are community-observed; firmware may differ.",
+            "TCP 34567 is only a port hint, never proof of protocol or vendor identity.",
+            "Stream claim (OPMonitor) is intrusive and is never performed here.",
         ]
 
     # ------------------------------------------------------------------ inspection

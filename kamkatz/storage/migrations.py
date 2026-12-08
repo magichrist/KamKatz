@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .io import read_json_document, write_private_json
+from .io import iter_unsafe_paths, read_json_document, write_private_json
 
 #: Current document schema.  Version 1 documents predate explicit versioning.
 CURRENT_SCHEMA_VERSION = 2
@@ -132,7 +132,11 @@ def migrate_document(
     if current == target:
         return copy.deepcopy(dict(document))
     if current not in SUPPORTED_SCHEMA_VERSIONS:
-        raise SchemaVersionError(f"unsupported schema_version {current}")
+        supported = ", ".join(str(item) for item in sorted(SUPPORTED_SCHEMA_VERSIONS))
+        direction = " (newer than this build supports)" if current > max(SUPPORTED_SCHEMA_VERSIONS) else ""
+        raise SchemaVersionError(
+            f"unsupported schema_version {current}{direction} (supported: {supported})"
+        )
     if current > target:
         raise SchemaVersionError(
             f"cannot downgrade schema_version {current} to {target}: fields may be lost"
@@ -446,6 +450,13 @@ def import_bundle(path: str | Path) -> Bundle:
     evidence = document.get("evidence_manifest", [])
     if not isinstance(evidence, (list, dict)):
         raise BundleError("evidence_manifest must be a list or a mapping")
+    for section in ("runs", "assets", "evidence_manifest", "suppressions"):
+        unsafe = iter_unsafe_paths(document.get(section))
+        if unsafe:
+            raise BundleError(
+                f"{source}: {section} contains an unsafe path {unsafe[0]!r}; "
+                "path traversal is rejected"
+            )
     return Bundle(
         schema_version=version,
         created_at=str(document.get("created_at") or ""),
