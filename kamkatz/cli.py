@@ -35,10 +35,9 @@ from .recon.planner import (
 from .recon.service_graph import Relationship, RelationshipType, ServiceGraph
 from .recon.unknown_device import UnknownDeviceResearcher
 from .report import console as console_report
-from .reporting.diff import RunDiff, diff_runs, render_diff_markdown, run_identity, run_timestamp
 from .scope import ScopeError, ScopePolicy, load_scope
-from .services import AssessmentService, ReportService, ScopeService
-from .storage.asset_history import DEFAULT_HISTORY_PATH, AssetHistory, AssetSnapshot
+from .services import AssessmentService, ScopeService
+from .storage.asset_history import DEFAULT_HISTORY_PATH, AssetHistory
 from .storage.io import write_private_json
 from .storage.migrations import (
     DEFAULT_BUNDLE_VERSION,
@@ -84,10 +83,6 @@ USAGE = """\
   kamkatz firmware report ANALYSIS_ID   re-print a stored firmware analysis
   kamkatz inventory diff A B            what changed between two run reports
   kamkatz inventory history <asset>     one asset's timeline and lifecycle
-  kamkatz report diff A B               deterministic run diff (markdown)
-  kamkatz report list                   list immutable run records
-  kamkatz report show <run-id>          show one run record
-  kamkatz report export <run-id> --format json,md,csv,html
   kamkatz evidence list [--run ID]      list stored evidence artifacts
   kamkatz evidence show <evidence-id>   show one evidence record
   kamkatz evidence verify <evidence-id> verify stored evidence against its hash
@@ -153,7 +148,6 @@ SUBCOMMANDS: tuple[str, ...] = (
     "templates",
     "nse",
     "poc",
-    "report",
     "evidence",
     "suppress",
     "export",
@@ -255,9 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
     perf.add_argument("--proxy", help="HTTP proxy, e.g. http://127.0.0.1:8080")
 
     out = p.add_argument_group("output")
-    out.add_argument("-o", "--out", default="kamkatz-out", help="report directory")
-    out.add_argument("--format", default="json,md,html",
-                     help="report formats: json,csv,md,html (default json,md,html)")
+    out.add_argument("-o", "--out", default="kamkatz-out",
+                     help="artifact directory (screenshots, resource profile)")
     out.add_argument("--min-severity", default="info", choices=[s.value for s in Severity],
                      help="drop findings below this severity")
     out.add_argument("--label", default="", metavar="TEXT", help="label for this run")
@@ -305,62 +298,12 @@ def _build_inventory_parser() -> argparse.ArgumentParser:
     p.add_argument("--dir", default=".kamkatz-inventory", help="inventory directory")
     sub = p.add_subparsers(dest="inventory_command")
     _add_inventory_asset_commands(sub)
-    inv_diff = sub.add_parser("diff", help="diff two run report documents")
-    inv_diff.add_argument("run_a", help="first run report file or run directory")
-    inv_diff.add_argument("run_b", help="second run report file or run directory")
-    inv_diff.add_argument("--json", action="store_true", help="machine-readable diff")
-    inv_diff.add_argument("--markdown", action="store_true", help="render the diff as Markdown")
-    inv_diff.add_argument(
-        "--record", action="store_true", help="append both runs to the asset history"
-    )
-    inv_diff.add_argument(
-        "--history", default=str(DEFAULT_HISTORY_PATH), help="asset history file"
-    )
     inv_history = sub.add_parser("history", help="show one asset's history timeline")
     inv_history.add_argument("asset_id", help="asset id (host) to show")
     inv_history.add_argument(
         "--history", default=str(DEFAULT_HISTORY_PATH), help="asset history file"
     )
     inv_history.add_argument("--json", action="store_true", help="machine-readable timeline")
-    return p
-
-
-def _build_report_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for the ``report`` command.
-
-    Phase 11a owns ``report list/show/export``; Phase 11b adds ``diff`` to the
-    same parser so both extend one command instead of racing on the CLI.
-    """
-    from .storage.database import DEFAULT_RUN_STORE
-
-    p = argparse.ArgumentParser(prog="kamkatz report", add_help=True)
-    sub = p.add_subparsers(dest="report_command")
-    diff = sub.add_parser("diff", help="diff two run report documents")
-    diff.add_argument("run_a", help="first run report file or run directory")
-    diff.add_argument("run_b", help="second run report file or run directory")
-    diff.add_argument("--json", action="store_true", help="machine-readable diff")
-
-    listing = sub.add_parser("list", help="list immutable run records")
-    listing.add_argument(
-        "--dir", default=str(DEFAULT_RUN_STORE), help=f"run store (default {DEFAULT_RUN_STORE})"
-    )
-    listing.add_argument("--json", action="store_true", help="machine-readable output")
-
-    show = sub.add_parser("show", help="show one immutable run record")
-    show.add_argument("run_id", help="run id")
-    show.add_argument(
-        "--dir", default=str(DEFAULT_RUN_STORE), help=f"run store (default {DEFAULT_RUN_STORE})"
-    )
-
-    export = sub.add_parser("export", help="export a run report")
-    export.add_argument("run_id", help="run id")
-    export.add_argument(
-        "--format", default="json,md", help="comma-separated formats: json,md,csv,html"
-    )
-    export.add_argument("-o", "--out", default=".kamkatz-reports", help="output directory")
-    export.add_argument(
-        "--dir", default=str(DEFAULT_RUN_STORE), help=f"run store (default {DEFAULT_RUN_STORE})"
-    )
     return p
 
 
@@ -3468,7 +3411,6 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         return 0
 
     outdir = Path(args.out)
-    run_path = meta.write(outdir)
 
     net = NetConfig(
         timeout=args.timeout, connect_timeout=args.connect_timeout,
@@ -3596,16 +3538,11 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
     else:
         result = asyncio.run(assessment.run(hosts))
 
-    report = ReportService()
-    written = report.write_all(result, outdir, _split(args.format))
     if not args.quiet:
         console_report.findings_table(console, result)
         console_report.credentials_table(console, result)
         console_report.streams_list(console, result)
     console_report.summary(console, result)
-    console.print(f"\nrun record: [bold]{run_path}[/bold]")
-    for path in written:
-        console.print(f"report: [bold]{path}[/bold]")
 
     counts = result.stats.get("by_severity", {})
     return 1 if (counts.get("critical") or counts.get("high")) else 0
@@ -3863,7 +3800,6 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
         return 0
 
     outdir = Path(args.out)
-    run_path = meta.write(outdir)
 
     net = NetConfig(
         timeout=args.timeout, connect_timeout=args.connect_timeout,
@@ -3939,13 +3875,8 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
     recon_ctx = _ReconContext(net, options, meta, show_progress, policy, budget)
     recon_summary = _enrich_with_recon(recon_ctx, result.devices)
 
-    report = ReportService()
-    written = report.write_all(result, outdir, _split(args.format))
     console_report.findings_table(console, result)
     console_report.summary(console, result)
-    console.print(f"\nrun record: [bold]{run_path}[/bold]")
-    for path in written:
-        console.print(f"report: [bold]{path}[/bold]")
 
     console.print("\n[bold]recon integration[/bold]")
     console.print(json.dumps(recon_summary, indent=2)[:4000])
@@ -4017,66 +3948,7 @@ def _load_run_document(argument: str) -> dict[str, Any]:
     return data
 
 
-def _record_run_snapshots(history: AssetHistory, document: dict[str, Any]) -> int:
-    """Record one snapshot per device in a run document; returns changed entries."""
-    run_id = run_identity(document, "run")
-    timestamp = run_timestamp(document)
-    recorded = 0
-    for device in document.get("devices") or []:
-        if not isinstance(device, dict):
-            continue
-        try:
-            snapshot = AssetSnapshot.from_device(device, run_id=run_id, timestamp=timestamp)
-        except (TypeError, ValueError):
-            continue
-        if history.record(snapshot):
-            recorded += 1
-    return recorded
-
-
-def _print_asset_diff(console: Console, diff: RunDiff) -> None:
-    console.print(
-        f"assets: [green]+{len(diff.new_assets)}[/green] "
-        f"[red]-{len(diff.removed_assets)}[/red] ~{len(diff.changed_assets)}  "
-        f"services: +{len(diff.new_services)} -{len(diff.removed_services)}  "
-        f"findings: +{len(diff.new_findings)} -{len(diff.resolved_findings)}"
-    )
-    for asset in diff.new_assets:
-        console.print(f"  [green]+ {asset}[/green]")
-    for asset in diff.removed_assets:
-        console.print(f"  [red]- {asset}[/red]")
-    for change in diff.changed_assets:
-        details: list[str] = []
-        for item in change.get("identity") or []:
-            details.append(f"{item['field']} {item['old'] or '-'} -> {item['new'] or '-'}")
-        for item in change.get("services_added") or []:
-            details.append(f"+{item['port']}/{item['protocol']}")
-        for item in change.get("services_removed") or []:
-            details.append(f"-{item['port']}/{item['protocol']}")
-        console.print(f"  [yellow]~ {change['asset']}[/yellow] ({'; '.join(details) or 'metadata'})")
-
-
 def cmd_inventory(console: Console, args: argparse.Namespace) -> int:
-    if args.inventory_command == "diff":
-        try:
-            document_a = _load_run_document(args.run_a)
-            document_b = _load_run_document(args.run_b)
-        except (OSError, ValueError) as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 1
-        diff = diff_runs(document_a, document_b)
-        if args.json:
-            console.print(json.dumps(diff.to_dict(), indent=2), soft_wrap=True)
-        elif args.markdown:
-            console.print(render_diff_markdown(diff), markup=False)
-        else:
-            _print_asset_diff(console, diff)
-        if args.record:
-            history = AssetHistory(args.history)
-            recorded = _record_run_snapshots(history, document_a)
-            recorded += _record_run_snapshots(history, document_b)
-            console.print(f"[dim]{recorded} snapshot(s) recorded in {args.history}[/dim]")
-        return 0
     if args.inventory_command == "history":
         history = AssetHistory(args.history)
         timeline = history.timeline(args.asset_id)
@@ -4146,139 +4018,6 @@ def cmd_inventory(console: Console, args: argparse.Namespace) -> int:
     console.print(
         "[red]inventory subcommand required: list | show | diff | history[/red]"
     )
-    return 2
-
-
-def _report_document_for_run(record: Any) -> Any:
-    """Build a :class:`ReportDocument` from the data frozen into a run record.
-
-    ``findings_summary`` is the run's free-form result block: when it carries
-    ``findings``/``assets``/``stats``/``limitations`` lists they become the
-    report body, otherwise everything except those keys is exported as stats.
-    """
-    from .reporting.schema import ReportDocument
-
-    summary = dict(record.findings_summary)
-    findings = summary.get("findings")
-    assets = summary.get("assets")
-    limitations = summary.get("limitations")
-    stats = summary.get("stats")
-    if not isinstance(stats, dict):
-        stats = {
-            key: value
-            for key, value in summary.items()
-            if key not in ("findings", "assets", "limitations")
-        }
-    return ReportDocument(
-        run=record,
-        assets=list(assets) if isinstance(assets, list) else [],
-        findings=list(findings) if isinstance(findings, list) else [],
-        evidence_refs=record.evidence_ids,
-        stats=stats,
-        limitations=(
-            [str(item) for item in limitations]
-            if isinstance(limitations, list)
-            else [
-                "Exported from the immutable run record: only data recorded at "
-                "finalization is included."
-            ]
-        ),
-    )
-
-
-def cmd_report(console: Console, args: argparse.Namespace) -> int:
-    if args.report_command == "diff":
-        try:
-            document_a = _load_run_document(args.run_a)
-            document_b = _load_run_document(args.run_b)
-        except (OSError, ValueError) as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 1
-        diff = diff_runs(document_a, document_b)
-        if args.json:
-            console.print(json.dumps(diff.to_dict(), indent=2), soft_wrap=True)
-        else:
-            console.print(render_diff_markdown(diff), markup=False)
-        return 0
-    if args.report_command == "list":
-        from .storage.database import RunStore
-
-        records = RunStore(args.dir).list_runs()
-        if args.json:
-            console.print(
-                json.dumps([record.to_dict() for record in records], indent=2), markup=False
-            )
-            return 0
-        if not records:
-            console.print("[dim]no run records[/dim]")
-            return 0
-        for record in records:
-            console.print(
-                f"{record.run_id}  {record.status}  {record.started_at}  "
-                f"{record.operator or '-'}  {record.label or '-'}",
-                markup=False,
-            )
-        return 0
-    if args.report_command == "show":
-        from .storage.database import RunStore
-
-        record = RunStore(args.dir).get(args.run_id)
-        if record is None:
-            console.print(f"[red]run not found: {args.run_id}[/red]")
-            return 1
-        console.print(json.dumps(record.to_dict(), indent=2, sort_keys=True), markup=False, soft_wrap=True)
-        return 0
-    if args.report_command == "export":
-        from .reporting.csv import write_csv_report
-        from .reporting.html_static import write_static_html_report
-        from .reporting.json import write_json_report
-        from .reporting.markdown import write_markdown_report
-        from .reporting.schema import validate_report
-        from .storage.database import RunStore
-
-        record = RunStore(args.dir).get(args.run_id)
-        if record is None:
-            console.print(f"[red]run not found: {args.run_id}[/red]")
-            return 1
-        try:
-            document = _report_document_for_run(record)
-        except ValueError as exc:
-            console.print(f"[red]cannot build report: {exc}[/red]")
-            return 1
-        errors = validate_report(document)
-        if errors:
-            console.print("[red]report is not valid:[/red]")
-            for error in errors:
-                console.print(f"  - {error}", markup=False)
-            return 1
-        writers = {
-            "json": (write_json_report, "json"),
-            "md": (write_markdown_report, "md"),
-            "markdown": (write_markdown_report, "md"),
-            "csv": (write_csv_report, "csv"),
-            "html": (write_static_html_report, "html"),
-        }
-        formats = [item.strip().lower() for item in args.format.split(",") if item.strip()]
-        unknown = [item for item in formats if item not in writers]
-        if not formats or unknown:
-            console.print(
-                f"[red]unknown format(s): {', '.join(unknown) or 'none given'} "
-                f"(choose from {', '.join(sorted(writers))})[/red]"
-            )
-            return 2
-        outdir = Path(args.out)
-        written = []
-        try:
-            for fmt in formats:
-                writer, extension = writers[fmt]
-                written.append(writer(document, outdir / f"report-{record.run_id}.{extension}"))
-        except (OSError, ValueError) as exc:
-            console.print(f"[red]cannot export report: {exc}[/red]")
-            return 1
-        for path in written:
-            console.print(f"wrote {path}", markup=False, soft_wrap=True)
-        return 0
-    console.print("[red]report subcommand required: diff | list | show | export[/red]")
     return 2
 
 
@@ -4420,11 +4159,27 @@ def cmd_export(console: Console, args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_identity(document: Any, fallback: str = "run") -> str:
+    """Stable human label for a run document: explicit id/label first."""
+    data = document if isinstance(document, dict) else {}
+    run = data.get("run") if isinstance(data.get("run"), dict) else {}
+    for candidate in (
+        data.get("run_id"),
+        run.get("run_id"),
+        run.get("label"),
+        data.get("label"),
+    ):
+        text = "" if candidate is None else str(candidate).strip()
+        if text:
+            return text
+    return fallback
+
+
 def _materialize_bundle(bundle: Bundle, directory: Path) -> list[Path]:
     """Restore a bundle's documents under ``directory`` with private permissions."""
     written: list[Path] = []
     for index, document in enumerate(bundle.runs):
-        run_id = run_identity(document, f"run-{index:02d}")
+        run_id = _run_identity(document, f"run-{index:02d}")
         safe = "".join(char if char.isalnum() or char in ("-", "_") else "_" for char in run_id)
         written.append(
             write_private_json(directory / "runs" / f"{index:02d}-{safe}.json", document)
@@ -5330,9 +5085,6 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "poc":
             args = _build_poc_parser().parse_args(argv)
             return cmd_poc(console, args)
-        if subcommand == "report":
-            args = _build_report_parser().parse_args(argv)
-            return cmd_report(console, args)
         if subcommand == "evidence":
             args = _build_evidence_parser().parse_args(argv)
             return cmd_evidence(console, args)

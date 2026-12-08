@@ -22,7 +22,7 @@ Every command also supports `-h` / `--help`.
 5. [Knowledge and adapters: checks, protocols, vendors, vuln](#5-knowledge-and-adapters)
 6. [Artifact import: templates, nse, poc](#6-artifact-import)
 7. [Camera and media: camera, capture, traffic, replay, playback](#7-camera-and-media)
-8. [Assets, runs and evidence: assets, inventory, report, evidence, suppress](#8-assets-runs-and-evidence)
+8. [Assets and evidence: assets, inventory, evidence, suppress](#8-assets-and-evidence)
 9. [Bundles: export, import](#9-bundles)
 10. [Firmware](#10-firmware)
 11. [Metasploit and integrations](#11-metasploit-and-integrations)
@@ -115,11 +115,10 @@ These options belong to the top-level parser and therefore apply to `scan`, `ass
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `-o DIR`, `--out DIR` | `kamkatz-out` | Report directory |
-| `--format LIST` | `json,md,html` | Report formats: `json,csv,md,html` |
+| `-o DIR`, `--out DIR` | `kamkatz-out` | Artifact directory (screenshots, resource profile) |
 | `--min-severity LEVEL` | `info` | Drop findings below `info`, `low`, `medium`, `high` or `critical` |
 | `--label TEXT` | none | Label for this run |
-| `--operator NAME` | none | Operator name recorded in the report |
+| `--operator NAME` | none | Operator name shown in the run output |
 | `-q`, `--quiet` | off | Only print the summary |
 | `--no-banner` | off | Suppress the banner |
 | `--profile-resources` | off | Record RSS / file-descriptor / task samples to `resource-profile.json` |
@@ -153,7 +152,7 @@ kamkatz scan [targets ...] [options]
 kamkatz [targets ...] [options]
 ```
 
-Full assessment pipeline: port discovery, fingerprinting, verification checks, templates, stream discovery, login surfaces, ONVIF and optional credential testing. It writes a run record plus reports in the requested formats and returns `1` when critical or high findings were recorded.
+Full assessment pipeline: port discovery, fingerprinting, verification checks, templates, stream discovery, login surfaces, ONVIF and optional credential testing. Results are printed to the terminal; no report files are written. It returns `1` when critical or high findings were recorded.
 
 `assess` uses the same pipeline but is explicitly non-destructive:
 
@@ -169,7 +168,7 @@ kamkatz assess [targets ...] [options]
 kamkatz discover [targets ...] [options]
 ```
 
-Runs the full recon pipeline (checks, templates, streams, login discovery, ONVIF), then enriches with SSDP/UPnP, mDNS, SNMP, vendor adapters and media/login correlation. Prints a JSON recon-integration summary in addition to the normal report.
+Runs the full recon pipeline (checks, templates, streams, login discovery, ONVIF), then enriches with SSDP/UPnP, mDNS, SNMP, vendor adapters and media/login correlation. Prints a JSON recon-integration summary in addition to the normal console output.
 
 ### 3.3 `kamkatz inspect`
 
@@ -524,7 +523,7 @@ Play a recorded media file through VLC or the embedded backend.
 
 ---
 
-## 8. Assets, runs and evidence
+## 8. Assets and evidence
 
 ### 8.1 `kamkatz assets`
 
@@ -546,35 +545,16 @@ kamkatz assets traffic-diff ASSET FROM_CAPTURE TO_CAPTURE [--root DIR] [--json]
 ```
 kamkatz inventory [--dir DIR] list [--dry-run]
 kamkatz inventory [--dir DIR] show ASSET_ID [--dry-run]
-kamkatz inventory diff RUN_A RUN_B [--json] [--markdown] [--record] [--history FILE]
 kamkatz inventory history ASSET_ID [--history FILE] [--json]
 ```
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `--dir DIR` | `.kamkatz-inventory` | Inventory directory |
-| `RUN_A`, `RUN_B` | required | Run report files or run directories |
-| `--json` | off | Machine-readable diff/timeline |
-| `--markdown` | off | Render the diff as Markdown |
-| `--record` | off | Append both runs to the asset history |
 | `--history FILE` | `.kamkatz-history/asset_history.json` | Asset history file |
+| `--json` | off | Machine-readable timeline |
 
-### 8.3 `kamkatz report`
-
-```
-kamkatz report diff RUN_A RUN_B [--json]
-kamkatz report list [--dir DIR] [--json]
-kamkatz report show RUN_ID [--dir DIR]
-kamkatz report export RUN_ID [--format LIST] [-o DIR] [--dir DIR]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--dir DIR` | `.kamkatz-runs` | Run store |
-| `--format LIST` | `json,md` | Comma-separated formats: `json,md,csv,html` |
-| `-o DIR`, `--out DIR` | `.kamkatz-reports` | Output directory for `export` |
-
-### 8.4 `kamkatz evidence`
+### 8.3 `kamkatz evidence`
 
 ```
 kamkatz evidence list [--dir DIR] [--run RUN_ID] [--json]
@@ -590,7 +570,7 @@ kamkatz evidence verify EVIDENCE_ID [--dir DIR]
 
 `verify` re-hashes the artifact and compares it with its stored SHA-256.
 
-### 8.5 `kamkatz suppress`
+### 8.4 `kamkatz suppress`
 
 ```
 kamkatz suppress [--registry FILE] add FINDING_KEY --reason TEXT --expires DAYS [--operator NAME] [--scope ID] [--not-accepted-risk]
@@ -621,7 +601,7 @@ kamkatz export bundle --out FILE [--run PATH ...] [--inventory DIR] [--suppressi
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `--out FILE` | required | Bundle file to write |
-| `--run PATH` | none | Run report file or directory (repeatable) |
+| `--run PATH` | none | Run document file or directory (repeatable) |
 | `--inventory DIR` | `.kamkatz-inventory` | Asset inventory directory |
 | `--suppressions FILE` | `.kamkatz-suppressions.json` | Suppression registry |
 | `--evidence FILE` | none | Evidence manifest JSON |
@@ -793,10 +773,8 @@ Keyboard-first terminal UI. It accepts the same target list, `--profile`, `--con
 
 | Path | Used by |
 | --- | --- |
-| `kamkatz-out/` | Scan reports |
+| `kamkatz-out/` | Screenshots and resource profiles written by a scan |
 | `.kamkatz-inventory/` | Asset inventory (`assets`, `inventory`, `msf`, `firmware correlate`) |
-| `.kamkatz-runs/` | Immutable run store (`report`) |
-| `.kamkatz-reports/` | `report export` output |
 | `.kamkatz-history/asset_history.json` | Asset history |
 | `.kamkatz-suppressions.json` | Accepted-risk registry |
 | `.kamkatz-evidence/` | Evidence store |
@@ -824,4 +802,4 @@ All of these are local. Nothing is uploaded.
 | `2` | Usage error, bad target/scope, or a refused unsafe action (e.g. missing `--confirm`) |
 | `130` | Interrupted with Ctrl-C |
 
-A scan returns `1` when it records critical or high findings, so it can gate CI. `--min-severity` controls which findings are written to the report.
+A scan returns `1` when it records critical or high findings, so it can gate CI. `--min-severity` controls which findings are recorded and shown.

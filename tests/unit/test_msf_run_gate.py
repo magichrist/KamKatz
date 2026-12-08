@@ -255,12 +255,7 @@ def test_scan_runtime_never_touches_msf(monkeypatch: pytest.MonkeyPatch, tmp_pat
         async def run(self, hosts: list[str]) -> ScanResult:
             return ScanResult()
 
-    class FakeReport:
-        def write_all(self, result: Any, outdir: Any, formats: Any) -> list[Any]:
-            return []
-
     monkeypatch.setattr("kamkatz.cli.AssessmentService", FakeAssessment)
-    monkeypatch.setattr("kamkatz.cli.ReportService", FakeReport)
 
     from kamkatz.cli import build_parser
 

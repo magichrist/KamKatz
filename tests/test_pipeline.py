@@ -1,10 +1,8 @@
 """End-to-end tests against the mock vulnerable camera.
 
 These exercise the real pipeline - port scan, fingerprint, correlation, checks, credential
-spray, media discovery, reporting - over a loopback socket. No real device is touched.
+spray, media discovery - over a loopback socket. No real device is touched.
 """
-
-import json
 
 import pytest
 
@@ -12,7 +10,6 @@ from kamkatz.core.engine import Engine, ScanOptions
 from kamkatz.core.models import Confidence, Severity
 from kamkatz.core.net import NetConfig
 from kamkatz.core.runmeta import prepare
-from kamkatz.report.writers import write_all
 
 
 @pytest.fixture
@@ -144,23 +141,6 @@ def test_findings_are_deduplicated(scan):
     assert len(keys) == len(set(keys))
 
 
-def test_reports_are_written_in_every_format(scan, tmp_path):
-    result = scan()
-    written = write_all(result, tmp_path, ["json", "csv", "md", "html"])
-    assert len(written) == 4
-    for path in written:
-        assert path.is_file() and path.stat().st_size > 200
-
-    data = json.loads((tmp_path / "report.json").read_text())
-    assert data["run"]["label"] == "TEST-1"
-    assert data["devices"][0]["vendor"] == "Hikvision"
-
-    html = (tmp_path / "report.html").read_text()
-    assert "KAMKATZ" in html and "CVE-2017-7921" in html
-    assert "<script" not in html.lower(), "the report must not ship executable content"
-
-    csv_text = (tmp_path / "findings.csv").read_text()
-    assert "host,port,vendor" in csv_text.splitlines()[0]
 
 
 def test_unreachable_host_is_handled(tmp_path):

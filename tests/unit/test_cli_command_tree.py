@@ -35,7 +35,7 @@ FAMILIES = (
 EXISTING_FAMILIES = (
     "scan", "assess", "discover", "inspect", "inventory", "profile", "checks",
     "protocols", "vendors", "firmware", "msf", "integrations", "templates", "nse",
-    "poc", "report", "evidence", "suppress", "export", "import", "doctor", "data",
+    "poc", "evidence", "suppress", "export", "import", "doctor", "data",
     "release", "completion", "version", "config",
 )
 

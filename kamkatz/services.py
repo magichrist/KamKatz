@@ -15,13 +15,11 @@ other front-end can consume without reaching into scanner internals.
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 
 from .core.engine import Engine, ScanOptions
 from .core.net import NetConfig
 from .core.runmeta import RunMetadata, prepare
 from .core.targets import iter_targets
-from .report.writers import write_all
 
 ProgressFn = Callable[[str, dict], None]
 
@@ -118,11 +116,3 @@ class AssessmentService:
     async def run(self, hosts: list[str]):
         """Run the complete assessment pipeline and return the scan result."""
         return await self.engine.run(hosts)
-
-
-class ReportService:
-    """Report writing: JSON, CSV, Markdown and HTML outputs."""
-
-    def write_all(self, result, outdir: Path, formats: list[str]) -> list[Path]:
-        """Write every requested report format and return the written paths."""
-        return write_all(result, outdir, formats)

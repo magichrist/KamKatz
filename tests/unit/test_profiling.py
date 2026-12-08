@@ -136,7 +136,7 @@ def test_scan_parser_accepts_profile_resources() -> None:
 
 
 def test_cmd_scan_writes_resource_profile(monkeypatch, tmp_path) -> None:
-    """--profile-resources writes resource-profile.json next to the run record."""
+    """--profile-resources writes resource-profile.json into the output directory."""
     from rich.console import Console
 
     from kamkatz import cli
@@ -150,12 +150,7 @@ def test_cmd_scan_writes_resource_profile(monkeypatch, tmp_path) -> None:
             assert hosts  # targets were resolved
             return ScanResult(stats={"by_severity": {}})
 
-    class FakeReport:
-        def write_all(self, result, outdir, formats):
-            return []
-
     monkeypatch.setattr(cli, "AssessmentService", FakeAssessment)
-    monkeypatch.setattr(cli, "ReportService", FakeReport)
     args = cli.build_parser().parse_args(
         ["--profile-resources", "--no-banner", "127.0.0.1", "-o", str(tmp_path)]
     )

@@ -15,7 +15,7 @@ Only use KamKatz against systems you own or have explicit written permission to 
 | Verification | 26 verification modules and 29 bundled exploits/checks, including authentication bypasses, credential disclosure, path traversal, default credentials and unauthenticated admin/snapshot access |
 | Vendor adapters | 11 protocol adapters (Hikvision ISAPI, Dahua, Axis, Uniview, Hanwha, TVT, Tiandy, Reolink, Vivotek, Xiongmai DVRIP, IPRO) |
 | Knowledge base | 29 bundled vulnerability catalogue entries, NVD/CISA KEV enrichment on request, vendor and CVE filters |
-| Evidence & reporting | Immutable run records, evidence hashing/redaction, JSON/Markdown/HTML/CSV reports, run diffs, suppressions, signed engagement bundles |
+| Evidence & bundles | Evidence hashing/redaction, accepted-risk suppressions, signed engagement bundles |
 | Traffic | Bounded PCAPNG capture, offline conversation/protocol/stream/RTP analysis, H.264/H.265 media reconstruction |
 | Replay | Offline analysis replay, semantic replay to an approved simulator, raw network replay only in an isolated lab |
 | Firmware | Offline inspection, extraction, rootfs/ELF inventory, SBOM, secrets scan, optional isolated emulation, Ghidra handoff metadata |
@@ -67,7 +67,7 @@ kamkatz --tui                          # launch the TUI
 | `plan`, `targets`, `scope`, `profile` | Dry-run planning, target expansion/validation, scope files, built-in profiles |
 | `checks`, `protocols`, `vendors`, `vuln`, `templates`, `nse`, `poc` | Browse and manage the knowledge, adapter and artifact layers |
 | `camera`, `capture`, `traffic`, `replay`, `playback` | Live view, hardware controls, traffic capture/analysis, replay and playback |
-| `assets`, `inventory`, `report`, `evidence`, `suppress` | Asset history, immutable runs, evidence, accepted-risk decisions |
+| `assets`, `inventory`, `evidence`, `suppress` | Asset history, evidence, accepted-risk decisions |
 | `export`, `import` | Engagement bundles |
 | `firmware` | Offline firmware analysis workspace |
 | `msf`, `integrations` | Metasploit catalogue and external-tool integration |
@@ -75,6 +75,8 @@ kamkatz --tui                          # launch the TUI
 | `tui` / `--tui` | Keyboard-first terminal UI |
 
 `kamkatz <command> --help` prints the exact arguments for every command. The complete reference lives in [docs/UserHelp.md](docs/UserHelp.md).
+
+Results are rendered in the terminal. KamKatz does not generate report files; use `--screenshots` or `--profile-resources` when you explicitly want artifacts written to the output directory.
 
 ## Safety model
 
