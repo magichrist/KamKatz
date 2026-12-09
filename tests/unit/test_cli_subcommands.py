@@ -34,7 +34,7 @@ def _quiet(*extra: str) -> list[str]:
 def test_spec_command_families_are_wired() -> None:
     for name in (
         "scan", "assess", "discover", "inspect", "profile", "checks",
-        "protocols", "vendors", "firmware", "msf", "integrations", "templates",
+        "protocols", "vendors", "firmware", "msf", "integrations",
         "doctor", "version", "config",
     ):
         assert name in SUBCOMMANDS
@@ -290,7 +290,7 @@ def test_removed_command_families_are_not_registered() -> None:
     for name in (
         "plan", "scope", "export", "import", "suppress", "release",
         "assets", "data", "evidence", "inventory", "completion",
-        "nse", "poc", "targets",
+        "nse", "poc", "targets", "templates",
     ):
         assert name not in SUBCOMMANDS
 
@@ -301,6 +301,6 @@ def test_removed_command_names_are_treated_as_targets() -> None:
     for name in (
         "plan", "scope", "export", "import", "suppress", "release",
         "assets", "data", "evidence", "inventory", "completion",
-        "nse", "poc", "targets",
+        "nse", "poc", "targets", "templates",
     ):
         assert build_parser().parse_args([name]).targets == [name]

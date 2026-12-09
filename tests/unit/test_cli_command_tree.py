@@ -30,7 +30,7 @@ FAMILIES = (
 #: Families that existed before the integration and must keep working.
 EXISTING_FAMILIES = (
     "scan", "assess", "discover", "inspect", "profile", "checks",
-    "protocols", "vendors", "firmware", "msf", "integrations", "templates",
+    "protocols", "vendors", "firmware", "msf", "integrations",
     "doctor", "version", "config",
 )
 

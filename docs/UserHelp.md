@@ -20,13 +20,12 @@ Every command also supports `-h` / `--help`.
 3. [Scan modes: scan, assess, discover, inspect](#3-scan-modes)
 4. [Profile](#4-profile)
 5. [Knowledge and adapters: checks, protocols, vendors, vuln](#5-knowledge-and-adapters)
-6. [Template import](#6-template-import)
-7. [Camera and media: camera, capture, traffic, replay, playback](#7-camera-and-media)
-8. [Firmware](#8-firmware)
-9. [Metasploit and integrations](#9-metasploit-and-integrations)
-10. [Operations: config, doctor, version, tui](#10-operations)
-11. [Default locations](#11-default-locations)
-12. [Exit codes](#12-exit-codes)
+6. [Camera and media: camera, capture, traffic, replay, playback](#6-camera-and-media)
+7. [Firmware](#7-firmware)
+8. [Metasploit and integrations](#8-metasploit-and-integrations)
+9. [Operations: config, doctor, version, tui](#9-operations)
+10. [Default locations](#10-default-locations)
+11. [Exit codes](#11-exit-codes)
 
 ---
 
@@ -114,7 +113,6 @@ These options belong to the top-level parser and therefore apply to `scan`, `ass
 | --- | --- | --- |
 | `-o DIR`, `--out DIR` | `kamkatz-out` | Artifact directory (screenshots, resource profile) |
 | `--min-severity LEVEL` | `info` | Drop findings below `info`, `low`, `medium`, `high` or `critical` |
-| `--label TEXT` | none | Label for this run |
 | `--operator NAME` | none | Operator name shown in the run output |
 | `-q`, `--quiet` | off | Only print the summary |
 | `--no-banner` | off | Suppress the banner |
@@ -265,30 +263,9 @@ Filters: `--vendor KEYWORD`, `--cve CVE`, `--severity {info,low,medium,high,crit
 
 ---
 
-## 6. Template import
+## 6. Camera and media
 
-The template family treats imported artifacts as **data**. Nothing is executed during import, indexing or validation.
-
-### 6.1 `kamkatz templates`
-
-```
-kamkatz templates import PATH [--index FILE] [--json]
-kamkatz templates translate TEMPLATE_ID [--index FILE] [--json]
-kamkatz templates validate [PATH] [--json]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `PATH` | bundled library for `validate` | Template file or directory |
-| `--index FILE` | `.kamkatz-templates/nuclei-index.json` | Metadata index file |
-| `TEMPLATE_ID` | - | Template id recorded by `templates import` |
-| `--json` | off | Machine-readable output |
-
----
-
-## 7. Camera and media
-
-### 7.1 `kamkatz camera` - live view, snapshots, hardware controls, PTZ
+### 6.1 `kamkatz camera` - live view, snapshots, hardware controls, PTZ
 
 ```
 kamkatz camera streams ASSET
@@ -323,7 +300,7 @@ kamkatz camera ptz stop ASSET [--output FILE] [--scope FILE]
 
 Read-only commands run without a scope file with an explicit note. State-changing commands fail closed without `--confirm` and an authorizing scope.
 
-### 7.2 `kamkatz capture` - bounded PCAPNG capture
+### 6.2 `kamkatz capture` - bounded PCAPNG capture
 
 ```
 kamkatz capture interfaces
@@ -365,7 +342,7 @@ Live options for `preflight` and `start`:
 
 `capture media` reconstructs H.264/H.265 RTP into Annex B and MPEG-TS artifacts linked to the source capture. `--stream` limits it to one media stream; `--output` names the artifact for a single stream.
 
-### 7.3 `kamkatz traffic` - offline capture analysis
+### 6.3 `kamkatz traffic` - offline capture analysis
 
 ```
 kamkatz traffic {conversations|protocols|streams|rtp|findings} CAPTURE [options]
@@ -383,7 +360,7 @@ kamkatz traffic {conversations|protocols|streams|rtp|findings} CAPTURE [options]
 
 Views: `conversations` (reconstructed conversations), `protocols` (protocol observations), `streams` (media stream records), `rtp` (RTP/RTCP detail), `findings` (camera-specific findings). Nothing is captured or transmitted.
 
-### 7.4 `kamkatz replay`
+### 6.4 `kamkatz replay`
 
 ```
 kamkatz replay inspect CAPTURE
@@ -433,7 +410,7 @@ kamkatz replay network report JOB_ID [--root DIR]
 
 `run` requires both confirmation flags. `--manifest` or `--expected-hash` binds the replay to one verified capture.
 
-### 7.5 `kamkatz playback`
+### 6.5 `kamkatz playback`
 
 ```
 kamkatz playback FILE
@@ -443,7 +420,7 @@ Play a recorded media file through VLC or the embedded backend.
 
 ---
 
-## 8. Firmware
+## 7. Firmware
 
 `kamkatz firmware` is an offline analysis workspace. Firmware is untrusted input and is never executed. Emulation only runs through an isolated, resource-limited external tool (FirmAE).
 
@@ -476,9 +453,9 @@ kamkatz firmware report ANALYSIS_ID [--out DIR] [--json]
 
 ---
 
-## 9. Metasploit and integrations
+## 8. Metasploit and integrations
 
-### 9.1 `kamkatz msf`
+### 8.1 `kamkatz msf`
 
 ```
 kamkatz msf status [--path DIR] [--rpc-url URL]
@@ -496,7 +473,7 @@ RPC options for `check` and `run`: `--scope FILE`, `--rpc-host` (default `127.0.
 
 The RPC token is never accepted on the command line: use a `0600` secret file or an OS-keychain credential reference. `check` runs `module.check` only. `run` is intrusive, needs `--confirm-impact` plus an interactive confirmation, and is recorded in the append-only audit log. `--dry-run` prints the impact preview and stops.
 
-### 9.2 `kamkatz integrations`
+### 8.2 `kamkatz integrations`
 
 ```
 kamkatz integrations list
@@ -505,9 +482,9 @@ kamkatz integrations doctor [--path DIR] [--json]
 
 ---
 
-## 10. Operations
+## 9. Operations
 
-### 10.1 `kamkatz config`
+### 9.1 `kamkatz config`
 
 ```
 kamkatz config show [--file FILE]
@@ -523,7 +500,7 @@ kamkatz config validate [FILE]
 
 Configuration provides defaults only; explicit command-line flags always win.
 
-### 10.2 `kamkatz doctor`
+### 9.2 `kamkatz doctor`
 
 ```
 kamkatz doctor [--json]
@@ -531,13 +508,13 @@ kamkatz doctor [--json]
 
 Reports platform support, required runtime libraries and optional external tools.
 
-### 10.3 `kamkatz version`
+### 9.3 `kamkatz version`
 
 ```
 kamkatz version [--json]
 ```
 
-### 10.4 TUI
+### 9.4 TUI
 
 ```
 kamkatz tui
@@ -548,7 +525,7 @@ Keyboard-first terminal UI. It accepts the same target list, `--profile`, `--con
 
 ---
 
-## 11. Default locations
+## 10. Default locations
 
 | Path | Used by |
 | --- | --- |
@@ -572,7 +549,7 @@ All of these are local. Nothing is uploaded.
 
 ---
 
-## 12. Exit codes
+## 11. Exit codes
 
 | Code | Meaning |
 | --- | --- |

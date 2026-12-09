@@ -55,8 +55,6 @@ USAGE = """\
                                           separate intrusive run, explicitly approved
   kamkatz integrations doctor            diagnose optional external tools
   kamkatz doctor                        platform support, runtime deps and tools
-  kamkatz templates import DIR          import Nuclei YAML metadata (never executes)
-  kamkatz templates validate [DIR]      validate native template grammar (never executes)
   kamkatz firmware inspect FILE         hash and identify a firmware image (offline)
   kamkatz firmware analyze FILE         static workspace: extraction, rootfs, ELF, SBOM
   kamkatz firmware tools                optional firmware tool availability
@@ -101,7 +99,6 @@ SUBCOMMANDS: tuple[str, ...] = (
     "firmware",
     "msf",
     "integrations",
-    "templates",
     "doctor",
     "version",
     "config",
@@ -195,7 +192,6 @@ def build_parser() -> argparse.ArgumentParser:
                      help="artifact directory (screenshots, resource profile)")
     out.add_argument("--min-severity", default="info", choices=[s.value for s in Severity],
                      help="drop findings below this severity")
-    out.add_argument("--label", default="", metavar="TEXT", help="label for this run")
     out.add_argument("--operator", default="", help="operator name for the report")
     out.add_argument("-q", "--quiet", action="store_true", help="only print the summary")
     out.add_argument("--no-banner", action="store_true", help="suppress the banner")
@@ -365,33 +361,6 @@ def _build_integrations_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
     return p
 
-
-def _build_templates_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``templates`` (Nuclei import / translate)."""
-    p = argparse.ArgumentParser(
-        prog="kamkatz templates",
-        add_help=True,
-        description="Import Nuclei YAML templates as metadata. Nothing is executed.",
-    )
-    sub = p.add_subparsers(dest="templates_command")
-
-    imp = sub.add_parser("import", help="parse a Nuclei template file/directory (never executes)")
-    imp.add_argument("path", help="template file or directory to import")
-    imp.add_argument("--index", default=str(DEFAULT_NUCLEI_INDEX),
-                     help=f"metadata index output file (default {DEFAULT_NUCLEI_INDEX})")
-    imp.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    tr = sub.add_parser("translate", help="translate one imported template to the native grammar")
-    tr.add_argument("template_id", help="template id recorded by ``templates import``")
-    tr.add_argument("--index", default=str(DEFAULT_NUCLEI_INDEX),
-                    help=f"metadata index file (default {DEFAULT_NUCLEI_INDEX})")
-    tr.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    val = sub.add_parser("validate", help="validate native KAMKATZ YAML templates (data only)")
-    val.add_argument("path", nargs="?", default="",
-                     help="template file or directory (default: the bundled library)")
-    val.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-    return p
 
 
 
@@ -1742,157 +1711,8 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def cmd_templates_import(console: Console, args: argparse.Namespace) -> int:
-    from rich.table import Table
-
-    from .poc.nuclei import NucleiTemplateError, compatibility, import_nuclei_directory
-
-    try:
-        templates = import_nuclei_directory(args.path)
-    except NucleiTemplateError as exc:
-        console.print(str(exc), style="red", markup=False)
-        return 2
-    if not templates:
-        console.print(f"[yellow]no Nuclei templates found under {args.path}[/yellow]")
-        return 1
-
-    index: dict[str, Any] = {}
-    counts: dict[str, int] = {}
-    for template in templates:
-        report = compatibility(template)
-        counts[report.status] = counts.get(report.status, 0) + 1
-        index[template.template_id] = {
-            "path": str(template.path) if template.path else "",
-            "name": template.name,
-            "severity": template.severity,
-            "source_hash": template.source_hash,
-            "status": report.status,
-            "protocols": list(report.protocols),
-            "translatable": report.translatable,
-            "reasons": list(report.reasons),
-        }
-    try:
-        _write_json(Path(args.index), index)
-    except OSError as exc:
-        console.print(f"[red]could not write index {args.index}: {exc}[/red]")
-        return 1
-
-    if args.as_json:
-        console.print(json.dumps(index, indent=2), markup=False)
-        return 0
-
-    table = Table(title=f"{len(templates)} Nuclei templates", title_justify="left")
-    table.add_column("id", overflow="fold")
-    table.add_column("sev", width=8)
-    table.add_column("status", width=11)
-    table.add_column("protocols", overflow="fold")
-    table.add_column("name", overflow="fold")
-    for template_id, entry in sorted(index.items()):
-        table.add_row(
-            template_id,
-            str(entry["severity"]),
-            str(entry["status"]),
-            ", ".join(entry["protocols"]) or "-",
-            str(entry["name"]),
-        )
-    console.print(table)
-    summary = ", ".join(f"{key}: {counts[key]}" for key in sorted(counts))
-    console.print(f"[dim]{summary}[/dim]")
-    console.print(
-        f"[dim]index: {args.index} (metadata only; no template was executed)[/dim]"
-    )
-    return 0
 
 
-def cmd_templates_translate(console: Console, args: argparse.Namespace) -> int:
-    from .poc.nuclei import (
-        NucleiTemplateError,
-        compatibility,
-        import_nuclei_template,
-        translate_to_native,
-    )
-
-    try:
-        index = _read_json(Path(args.index))
-    except (OSError, json.JSONDecodeError) as exc:
-        console.print(f"[red]cannot read index {args.index}: {exc}[/red]")
-        console.print("[dim]run: kamkatz templates import ./nuclei-templates[/dim]")
-        return 1
-    entry = index.get(args.template_id) if isinstance(index, dict) else None
-    if not isinstance(entry, dict) or not entry.get("path"):
-        console.print(f"[red]template {args.template_id} is not in the index[/red]")
-        return 1
-
-    try:
-        template = import_nuclei_template(entry["path"])
-    except NucleiTemplateError as exc:
-        console.print(str(exc), style="red", markup=False)
-        return 1
-
-    report = compatibility(template)
-    native = translate_to_native(template)
-    if native is None:
-        console.print(f"[yellow]{template.template_id}: {report.status}[/yellow]")
-        for reason in report.reasons:
-            console.print(f"  - {reason}", markup=False)
-        return 1
-
-    if args.as_json:
-        console.print(json.dumps(native, indent=2), markup=False)
-    else:
-        import yaml
-
-        console.print(yaml.safe_dump(native, sort_keys=False), markup=False)
-    return 0
-
-
-def cmd_templates_tools(console: Console, args: argparse.Namespace) -> int:
-    if args.templates_command == "import":
-        return cmd_templates_import(console, args)
-    if args.templates_command == "translate":
-        return cmd_templates_translate(console, args)
-    if args.templates_command == "validate":
-        return cmd_templates_validate(console, args)
-    console.print("[red]templates subcommand required: import | translate | validate[/red]")
-    return 2
-
-
-def cmd_templates_validate(console: Console, args: argparse.Namespace) -> int:
-    """Validate native KAMKATZ YAML templates as data. Nothing is executed."""
-    from rich.table import Table
-
-    from .templates.loader import library_dir
-    from .templates.schema import validate_template_dir
-
-    target = args.path or str(library_dir())
-    try:
-        summary = validate_template_dir(target)
-    except FileNotFoundError as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 2
-
-    if args.as_json:
-        console.print(json.dumps(summary, indent=2), markup=False)
-        return 0 if summary["invalid"] == 0 else 1
-
-    table = Table(
-        title=f"{summary['files']} template file(s) under {summary['path']}", title_justify="left"
-    )
-    table.add_column("result")
-    table.add_column("count", justify="right")
-    table.add_row("valid", str(summary["valid"]))
-    table.add_row("invalid", str(summary["invalid"]))
-    table.add_row("intrusive (--exploit only)", str(summary["intrusive"]))
-    for severity, count in sorted(summary["by_severity"].items()):
-        table.add_row(f"severity {severity}", str(count))
-    console.print(table)
-    for file_path, errors in summary["errors"].items():
-        console.print(f"\n[red]{file_path}[/red]")
-        for error in errors:
-            console.print(f"  - {error}", markup=False)
-    if summary["invalid"] == 0:
-        console.print("[dim]templates are data: validation never executes them[/dim]")
-    return 0 if summary["invalid"] == 0 else 1
 
 
 
@@ -2603,7 +2423,7 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
     scope = ScopeService()
     try:
         meta, hosts = scope.prepare(args.targets, target_file=args.target_file,
-                                    operator=args.operator, label=args.label)
+                                    operator=args.operator, label="")
     except TargetError as exc:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
@@ -2701,7 +2521,7 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         if stage == "start":
             console.print(
                 f"[dim]scanning {data['hosts']} host(s) across {data['ports']} port(s)"
-                + (f", label {meta.label}" if meta.label else "") + "[/dim]"
+                + "[/dim]"
             )
         elif stage == "portscan-done":
             console.print(f"[green]{data['alive']}[/green] host(s) responding of {data['scanned']}")
@@ -2998,7 +2818,7 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
     scope = ScopeService()
     try:
         meta, hosts = scope.prepare(args.targets, target_file=args.target_file,
-                                    operator=args.operator, label=args.label)
+                                    operator=args.operator, label="")
     except TargetError as exc:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
@@ -3078,7 +2898,7 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
         if stage == "start":
             console.print(
                 f"[dim]discovering {data['hosts']} host(s) across {data['ports']} port(s)"
-                + (f", label {meta.label}" if meta.label else "") + "[/dim]"
+                + "[/dim]"
             )
         elif stage == "portscan-done":
             console.print(f"[green]{data['alive']}[/green] host(s) responding of {data['scanned']}")
@@ -3135,7 +2955,7 @@ def cmd_inspect(console: Console, args: argparse.Namespace) -> int:
 
     scope = ScopeService()
     try:
-        meta, hosts = scope.prepare([target], operator=args.operator, label=args.label)
+        meta, hosts = scope.prepare([target], operator=args.operator, label="")
     except TargetError as exc:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
@@ -3749,9 +3569,6 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "integrations":
             args = _build_integrations_parser().parse_args(argv)
             return cmd_integrations(console, args)
-        if subcommand == "templates":
-            args = _build_templates_parser().parse_args(argv)
-            return cmd_templates_tools(console, args)
         if subcommand == "doctor":
             args = _build_doctor_parser().parse_args(argv)
             return cmd_doctor(console, args)
