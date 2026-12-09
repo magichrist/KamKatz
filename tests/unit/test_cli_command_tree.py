@@ -24,15 +24,14 @@ FAMILIES = (
     "traffic",
     "replay",
     "playback",
-    "targets",
     "vuln",
 )
 
 #: Families that existed before the integration and must keep working.
 EXISTING_FAMILIES = (
     "scan", "assess", "discover", "inspect", "profile", "checks",
-    "protocols", "vendors", "firmware", "msf", "integrations", "templates", "nse",
-    "poc", "doctor", "version", "config",
+    "protocols", "vendors", "firmware", "msf", "integrations", "templates",
+    "doctor", "version", "config",
 )
 
 

@@ -51,6 +51,7 @@ def test_scripts_include_sub_commands_and_nested_commands() -> None:
     for removed in (
         "plan", "scope", "export", "import", "suppress", "release",
         "assets", "data", "evidence", "inventory", "completion",
+        "nse", "poc", "targets",
     ):
         assert removed not in SUBCOMMANDS
     # nested sub-command words come from the dedicated parsers

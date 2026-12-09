@@ -34,19 +34,24 @@ def _quiet(*extra: str) -> list[str]:
 def test_spec_command_families_are_wired() -> None:
     for name in (
         "scan", "assess", "discover", "inspect", "profile", "checks",
-        "protocols", "vendors", "firmware", "msf", "integrations", "templates", "nse",
-        "poc", "doctor", "version", "config",
+        "protocols", "vendors", "firmware", "msf", "integrations", "templates",
+        "doctor", "version", "config",
     ):
         assert name in SUBCOMMANDS
 
 
-def test_scan_and_assess_are_not_treated_as_targets(capsys: pytest.CaptureFixture[str]) -> None:
-    # --expand performs no network I/O, so this proves dispatch without scanning
-    assert main(["scan", "192.0.2.10", "--expand"]) == 0
-    out = capsys.readouterr().out
-    assert "scan" not in out.split()
-    assert "192.0.2.10" in out
-    assert "1 host(s)" in out
+def test_scan_is_not_treated_as_a_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kamkatz import cli as cli_module
+
+    captured: dict[str, object] = {}
+
+    def fake_scan(_console, args):
+        captured["targets"] = args.targets
+        return 0
+
+    monkeypatch.setattr(cli_module, "cmd_scan", fake_scan)
+    assert main(["scan", "192.0.2.10"]) == 0
+    assert captured["targets"] == ["192.0.2.10"]
 
 
 def test_assess_is_non_destructive(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -285,6 +290,7 @@ def test_removed_command_families_are_not_registered() -> None:
     for name in (
         "plan", "scope", "export", "import", "suppress", "release",
         "assets", "data", "evidence", "inventory", "completion",
+        "nse", "poc", "targets",
     ):
         assert name not in SUBCOMMANDS
 
@@ -295,5 +301,6 @@ def test_removed_command_names_are_treated_as_targets() -> None:
     for name in (
         "plan", "scope", "export", "import", "suppress", "release",
         "assets", "data", "evidence", "inventory", "completion",
+        "nse", "poc", "targets",
     ):
         assert build_parser().parse_args([name]).targets == [name]

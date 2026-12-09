@@ -18,9 +18,9 @@ Every command also supports `-h` / `--help`.
 1. [Conventions](#1-conventions)
 2. [Targets and scan options](#2-targets-and-scan-options)
 3. [Scan modes: scan, assess, discover, inspect](#3-scan-modes)
-4. [Targets and profiles](#4-targets-and-profiles)
+4. [Profile](#4-profile)
 5. [Knowledge and adapters: checks, protocols, vendors, vuln](#5-knowledge-and-adapters)
-6. [Artifact import: templates, nse, poc](#6-artifact-import)
+6. [Template import](#6-template-import)
 7. [Camera and media: camera, capture, traffic, replay, playback](#7-camera-and-media)
 8. [Firmware](#8-firmware)
 9. [Metasploit and integrations](#9-metasploit-and-integrations)
@@ -63,7 +63,6 @@ These options belong to the top-level parser and therefore apply to `scan`, `ass
 | `--checks` | List verification modules and the vulnerability catalogue |
 | `--enrich-nvd` | Enrich the `--checks` catalogue from NVD (network, opt-in) |
 | `--enrich-kev` | Enrich the `--checks` catalogue from CISA KEV (network, opt-in) |
-| `--expand` | Expand targets and print them without scanning |
 
 ### 2.3 Discovery
 
@@ -178,21 +177,9 @@ Focused single-target recon summary. `--dry-run` only validates and prints the t
 
 ---
 
-## 4. Targets and profiles
+## 4. Profile
 
-### 4.1 `kamkatz targets`
-
-```
-kamkatz targets expand [targets ...] [-f FILE]
-kamkatz targets validate [targets ...] [-f FILE]
-```
-
-| Subcommand | Meaning |
-| --- | --- |
-| `expand` | Print every host a target list expands to |
-| `validate` | Check that a target list parses and print the host count |
-
-### 4.2 `kamkatz profile`
+### 4.1 `kamkatz profile`
 
 ```
 kamkatz profile list
@@ -278,9 +265,9 @@ Filters: `--vendor KEYWORD`, `--cve CVE`, `--severity {info,low,medium,high,crit
 
 ---
 
-## 6. Artifact import
+## 6. Template import
 
-All three families treat imported artifacts as **data**. Nothing is executed during import, indexing or validation.
+The template family treats imported artifacts as **data**. Nothing is executed during import, indexing or validation.
 
 ### 6.1 `kamkatz templates`
 
@@ -296,44 +283,6 @@ kamkatz templates validate [PATH] [--json]
 | `--index FILE` | `.kamkatz-templates/nuclei-index.json` | Metadata index file |
 | `TEMPLATE_ID` | - | Template id recorded by `templates import` |
 | `--json` | off | Machine-readable output |
-
-### 6.2 `kamkatz nse`
-
-```
-kamkatz nse index --path PATH [--index FILE] [--json]
-kamkatz nse list [--index FILE] [--category PROFILE] [--json]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--path PATH` | required | NSE script file or scripts directory (Lua is never run) |
-| `--index FILE` | `.kamkatz-nse/index.json` | Metadata index file |
-| `--category PROFILE` | all | Only scripts approved for `safe`, `default` or `vuln` |
-| `--json` | off | Machine-readable output |
-
-### 6.3 `kamkatz poc`
-
-```
-kamkatz poc import PATH [--store DIR] [--revision REV] [--json]
-kamkatz poc list [filters] [--store DIR] [--json]
-kamkatz poc inspect ARTIFACT_ID [--store DIR] [--json]
-kamkatz poc validate ARTIFACT_ID [--store DIR] [--json]
-kamkatz poc execute-preview ARTIFACT_ID [--artifact FILE] [--store DIR] [--policy FILE]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--store DIR` | `.kamkatz-poc` | Artifact store directory |
-| `--revision REV` | none | Commit/tag of the imported source |
-| `--status STATUS` | all | Trust-status filter, e.g. `review-required`, `untrusted-executable` |
-| `--cve CVE` | all | CVE substring filter |
-| `--vendor NAME` | all | Vendor/brand substring filter |
-| `--language LANG` | all | Language filter |
-| `--text TEXT` | all | Free-text filter over the manifest |
-| `--artifact FILE` | `.kamkatz-poc/artifacts.json` | Artifact metadata JSON for `execute-preview` |
-| `--policy FILE` | built-in restrictive policy | Execution policy JSON |
-
-`ARTIFACT_ID` may be a full id, a CVE or a unique substring. `execute-preview` only prints the sandboxed command a future executor would use; it never runs anything.
 
 ---
 

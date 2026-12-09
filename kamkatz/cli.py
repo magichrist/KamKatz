@@ -22,7 +22,7 @@ from .core import kb
 from .core.engine import ScanOptions
 from .core.models import Device, Severity
 from .core.net import PORT_PROFILES, NetConfig, profile_ports
-from .core.targets import TargetError, iter_targets
+from .core.targets import TargetError
 from .firmware.coverage import generate_coverage_report, load_vendor_profiles
 from .recon.fingerprint_fusion import FingerprintFusion
 from .recon.planner import (
@@ -57,10 +57,6 @@ USAGE = """\
   kamkatz doctor                        platform support, runtime deps and tools
   kamkatz templates import DIR          import Nuclei YAML metadata (never executes)
   kamkatz templates validate [DIR]      validate native template grammar (never executes)
-  kamkatz nse index --path DIR          index NSE metadata (never runs Lua)
-  kamkatz poc import ./local-poc-repo   import PoC metadata and trust-classify (never executes)
-  kamkatz poc list --status review-required  list imported artifacts
-  kamkatz poc execute-preview <id>      show the sandbox policy preview (never runs)
   kamkatz firmware inspect FILE         hash and identify a firmware image (offline)
   kamkatz firmware analyze FILE         static workspace: extraction, rootfs, ELF, SBOM
   kamkatz firmware tools                optional firmware tool availability
@@ -72,7 +68,6 @@ USAGE = """\
   kamkatz replay inspect FILE          replay a capture offline, semantically or in a lab
   kamkatz playback FILE                play a recorded media file
   kamkatz camera streams <asset>       live view; camera capabilities/controls/ptz
-  kamkatz targets expand|validate ...  expand or validate target specifications
   kamkatz vuln list|search|show         browse the vulnerability knowledge base
 """
 
@@ -107,8 +102,6 @@ SUBCOMMANDS: tuple[str, ...] = (
     "msf",
     "integrations",
     "templates",
-    "nse",
-    "poc",
     "doctor",
     "version",
     "config",
@@ -118,7 +111,6 @@ SUBCOMMANDS: tuple[str, ...] = (
     "traffic",
     "replay",
     "playback",
-    "targets",
     "vuln",
 )
 
@@ -144,7 +136,6 @@ def build_parser() -> argparse.ArgumentParser:
                       help="enrich the --checks vulnerability catalogue from NVD (network, opt-in)")
     mode.add_argument("--enrich-kev", action="store_true",
                       help="enrich the --checks vulnerability catalogue from CISA KEV (network, opt-in)")
-    mode.add_argument("--expand", action="store_true", help="expand targets without scanning")
 
     disc = p.add_argument_group("discovery")
     disc.add_argument("--profile", choices=sorted(PORT_PROFILES), default="quick",
@@ -403,84 +394,6 @@ def _build_templates_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _build_nse_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``nse`` (metadata index / list)."""
-    p = argparse.ArgumentParser(
-        prog="kamkatz nse",
-        add_help=True,
-        description="Index Nmap NSE script metadata. Lua is never executed and Nmap is never invoked.",
-    )
-    sub = p.add_subparsers(dest="nse_command")
-
-    idx = sub.add_parser("index", help="index NSE metadata from Lua headers (never runs Lua)")
-    idx.add_argument("--path", required=True, help="NSE script file or scripts directory")
-    idx.add_argument("--index", default=str(DEFAULT_NSE_INDEX),
-                     help=f"metadata index output file (default {DEFAULT_NSE_INDEX})")
-    idx.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    lst = sub.add_parser("list", help="list indexed NSE scripts")
-    lst.add_argument("--index", default=str(DEFAULT_NSE_INDEX),
-                     help=f"metadata index file (default {DEFAULT_NSE_INDEX})")
-    lst.add_argument("--category", default="",
-                     help="only scripts approved for this profile (safe, default, vuln)")
-    lst.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-    return p
-
-
-def _build_poc_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``poc`` (import/review plus the execution preview)."""
-    p = argparse.ArgumentParser(
-        prog="kamkatz poc",
-        add_help=True,
-        description="PoC artifact ingestion and the declared execution policy.",
-    )
-    sub = p.add_subparsers(dest="poc_command")
-
-    imp = sub.add_parser(
-        "import", help="import a PoC file or repository as metadata (never executes)"
-    )
-    imp.add_argument("path", help="PoC file or repository directory")
-    imp.add_argument("--store", default=str(DEFAULT_POC_STORE),
-                     help=f"artifact store directory (default {DEFAULT_POC_STORE})")
-    imp.add_argument("--revision", default="", help="commit/tag of the imported source")
-    imp.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    lst = sub.add_parser("list", help="list stored artifacts")
-    lst.add_argument("--status", default="",
-                     help="trust status filter, e.g. review-required or untrusted-executable")
-    lst.add_argument("--cve", default="", help="CVE substring filter")
-    lst.add_argument("--vendor", default="", help="vendor/brand substring filter")
-    lst.add_argument("--language", default="", help="language filter")
-    lst.add_argument("--text", default="", help="free-text filter over the manifest")
-    lst.add_argument("--store", default=str(DEFAULT_POC_STORE),
-                     help=f"artifact store directory (default {DEFAULT_POC_STORE})")
-    lst.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    ins = sub.add_parser("inspect", help="show one stored artifact")
-    ins.add_argument("artifact_id", help="artifact id (a CVE or unique substring also resolves)")
-    ins.add_argument("--store", default=str(DEFAULT_POC_STORE),
-                     help=f"artifact store directory (default {DEFAULT_POC_STORE})")
-    ins.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    val = sub.add_parser("validate", help="re-validate one stored artifact and its source file")
-    val.add_argument("artifact_id", help="artifact id (a CVE or unique substring also resolves)")
-    val.add_argument("--store", default=str(DEFAULT_POC_STORE),
-                     help=f"artifact store directory (default {DEFAULT_POC_STORE})")
-    val.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
-
-    preview = sub.add_parser(
-        "execute-preview",
-        help="show the sandboxed command a future executor would use (never runs)",
-    )
-    preview.add_argument("artifact_id", help="artifact id in the metadata manifest")
-    preview.add_argument("--artifact", default="",
-                         help=f"artifact metadata JSON (default {DEFAULT_POC_MANIFEST})")
-    preview.add_argument("--store", default="",
-                         help="artifact store directory (its artifacts.json is used when "
-                              "--artifact is omitted)")
-    preview.add_argument("--policy", default="",
-                         help="execution policy JSON (default: the restrictive built-in policy)")
-    return p
 
 
 def _build_firmware_parser() -> argparse.ArgumentParser:
@@ -772,27 +685,6 @@ def _build_camera_parser() -> argparse.ArgumentParser:
 
 
 
-def _add_target_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "targets", nargs="*", help="IP, CIDR, 10.0.0.1-50 range, hostname or URL"
-    )
-    parser.add_argument(
-        "-f", "--file", dest="target_file", help="file with one target per line"
-    )
-
-
-def _build_targets_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
-        prog="kamkatz targets",
-        add_help=True,
-        description="Expand or validate target specifications without scanning.",
-    )
-    sub = p.add_subparsers(dest="targets_command", metavar="COMMAND")
-    expand = sub.add_parser("expand", help="print every host a target list expands to")
-    _add_target_arguments(expand)
-    validate = sub.add_parser("validate", help="check that a target list parses")
-    _add_target_arguments(validate)
-    return p
 
 
 
@@ -2003,91 +1895,7 @@ def cmd_templates_validate(console: Console, args: argparse.Namespace) -> int:
     return 0 if summary["invalid"] == 0 else 1
 
 
-def cmd_nse_index(console: Console, args: argparse.Namespace) -> int:
-    from rich.table import Table
 
-    from .poc.nse import NSEIndexError, approved_for_profile, index_nse_scripts
-
-    try:
-        scripts = index_nse_scripts(args.path)
-    except NSEIndexError as exc:
-        console.print(str(exc), style="red", markup=False)
-        return 2
-    if not scripts:
-        console.print(f"[yellow]no NSE scripts found under {args.path}[/yellow]")
-        return 1
-
-    try:
-        _write_json(Path(args.index), [script.to_dict() for script in scripts])
-    except OSError as exc:
-        console.print(f"[red]could not write index {args.index}: {exc}[/red]")
-        return 1
-
-    if args.as_json:
-        console.print(json.dumps([script.to_dict() for script in scripts], indent=2), markup=False)
-        return 0
-
-    table = Table(title=f"{len(scripts)} NSE scripts", title_justify="left")
-    table.add_column("script", overflow="fold")
-    table.add_column("categories", overflow="fold")
-    table.add_column("safe", width=6)
-    table.add_column("description", overflow="fold")
-    for script in scripts:
-        table.add_row(
-            script.script_id,
-            ", ".join(script.categories) or "-",
-            "yes" if approved_for_profile(script, "safe") else "no",
-            " ".join(script.description.split())[:80],
-        )
-    console.print(table)
-    console.print(
-        f"[dim]index: {args.index} (metadata only; Lua was never executed and Nmap was not invoked)[/dim]"
-    )
-    return 0
-
-
-def cmd_nse_list(console: Console, args: argparse.Namespace) -> int:
-    from rich.table import Table
-
-    from .poc.nse import NSEScript, approved_for_profile
-
-    try:
-        raw = _read_json(Path(args.index))
-    except (OSError, json.JSONDecodeError) as exc:
-        console.print(f"[red]cannot read index {args.index}: {exc}[/red]")
-        console.print("[dim]run: kamkatz nse index --path /path/to/nmap/scripts[/dim]")
-        return 1
-    scripts = [NSEScript.from_dict(item) for item in raw if isinstance(item, dict)]
-    if args.category:
-        scripts = [script for script in scripts if approved_for_profile(script, args.category)]
-
-    if args.as_json:
-        console.print(json.dumps([script.to_dict() for script in scripts], indent=2), markup=False)
-        return 0
-
-    table = Table(title=f"{len(scripts)} NSE scripts", title_justify="left")
-    table.add_column("script", overflow="fold")
-    table.add_column("categories", overflow="fold")
-    table.add_column("safe", width=6)
-    table.add_column("description", overflow="fold")
-    for script in scripts:
-        table.add_row(
-            script.script_id,
-            ", ".join(script.categories) or "-",
-            "yes" if approved_for_profile(script, "safe") else "no",
-            " ".join(script.description.split())[:80],
-        )
-    console.print(table)
-    return 0
-
-
-def cmd_nse(console: Console, args: argparse.Namespace) -> int:
-    if args.nse_command == "index":
-        return cmd_nse_index(console, args)
-    if args.nse_command == "list":
-        return cmd_nse_list(console, args)
-    console.print("[red]nse subcommand required: index | list[/red]")
-    return 2
 
 
 def _load_poc_artifact(path: Path, artifact_id: str) -> dict[str, Any] | None:
@@ -2112,39 +1920,6 @@ def _load_poc_artifact(path: Path, artifact_id: str) -> dict[str, Any] | None:
     return None
 
 
-def cmd_poc_execute_preview(console: Console, args: argparse.Namespace) -> int:
-    from .poc.execution_policy import ExecutionPolicy, execution_preview, is_execution_allowed
-
-    manifest = Path(args.artifact) if args.artifact else DEFAULT_POC_MANIFEST
-    if not args.artifact and args.store:
-        manifest = Path(args.store) / "artifacts.json"
-    try:
-        artifact = _load_poc_artifact(manifest, args.artifact_id)
-    except FileNotFoundError:
-        console.print(f"[red]artifact manifest not found: {manifest}[/red]")
-        console.print("[dim]pass --artifact FILE with the artifact metadata[/dim]")
-        return 1
-    except (OSError, json.JSONDecodeError) as exc:
-        console.print(f"[red]cannot read {manifest}: {exc}[/red]")
-        return 1
-    if artifact is None:
-        console.print(f"[red]artifact {args.artifact_id} not found in {manifest}[/red]")
-        return 1
-
-    policy = ExecutionPolicy()
-    if args.policy:
-        try:
-            policy = ExecutionPolicy.from_dict(_read_json(Path(args.policy)))
-        except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
-            console.print(f"[red]cannot read execution policy {args.policy}: {exc}[/red]")
-            return 1
-
-    console.print(execution_preview(artifact, policy), markup=False)
-    allowed, reason = is_execution_allowed(artifact, policy)
-    verdict = "ALLOWED" if allowed else "DENIED"
-    console.print(f"\npolicy verdict (no operator approval supplied): {verdict} - {reason}", markup=False)
-    return 0
-
 
 def _resolve_poc_artifact(store: Any, artifact_id: str) -> tuple[Any | None, list[str]]:
     """Resolve an exact id first, then a unique CVE or id substring."""
@@ -2160,98 +1935,6 @@ def _resolve_poc_artifact(store: Any, artifact_id: str) -> tuple[Any | None, lis
     return None, [item.artifact_id for item in matches]
 
 
-def cmd_poc_import(console: Console, args: argparse.Namespace) -> int:
-    """Import external PoC files as metadata. The imported code is never run."""
-    from rich.table import Table
-
-    from .poc.importer import PoCImporter, PoCImportError
-    from .poc.store import PoCStore
-
-    try:
-        artifacts = PoCImporter(revision=args.revision).import_path(args.path)
-    except PoCImportError as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 2
-    if not artifacts:
-        console.print(f"[yellow]no importable files under {args.path}[/yellow]")
-        return 1
-    store = PoCStore(args.store)
-    store.save_many(artifacts)
-
-    if args.as_json:
-        console.print(json.dumps([a.to_dict() for a in artifacts], indent=2), markup=False)
-        return 0
-
-    table = Table(title=f"{len(artifacts)} imported artifact(s)", title_justify="left")
-    table.add_column("artifact", overflow="fold")
-    table.add_column("kind", overflow="fold")
-    table.add_column("trust", overflow="fold")
-    table.add_column("lang", overflow="fold")
-    table.add_column("cve", overflow="fold")
-    for artifact in sorted(artifacts, key=lambda item: (item.trust.status.rank, item.artifact_id)):
-        table.add_row(
-            artifact.artifact_id,
-            artifact.kind.value,
-            artifact.trust.status.value,
-            artifact.execution.language or "-",
-            ", ".join(artifact.applicability.cves) or "-",
-        )
-    console.print(table)
-    counts: dict[str, int] = {}
-    for artifact in artifacts:
-        key = artifact.trust.status.value
-        counts[key] = counts.get(key, 0) + 1
-    console.print("[dim]" + ", ".join(f"{key}: {counts[key]}" for key in sorted(counts)) + "[/dim]")
-    console.print(f"[dim]store: {store.directory} (metadata only; nothing was executed)[/dim]")
-    return 0
-
-
-def cmd_poc_list(console: Console, args: argparse.Namespace) -> int:
-    from rich.table import Table
-
-    from .poc.metadata import TrustStatus
-    from .poc.store import PoCStore
-
-    valid_statuses = {status.value for status in TrustStatus}
-    if args.status and args.status not in valid_statuses:
-        console.print(
-            f"[red]unknown trust status {args.status!r}:[/red] "
-            + ", ".join(sorted(valid_statuses))
-        )
-        return 2
-    store = PoCStore(args.store)
-    artifacts = store.search(
-        cve=args.cve, vendor=args.vendor, language=args.language, text=args.text
-    )
-    if args.status:
-        artifacts = [item for item in artifacts if item.trust.status.value == args.status]
-    artifacts.sort(key=lambda item: (item.trust.status.rank, item.artifact_id))
-
-    if args.as_json:
-        console.print(json.dumps([a.to_dict() for a in artifacts], indent=2), markup=False)
-        return 0
-    if not artifacts:
-        console.print("no matching artifacts")
-        return 0
-
-    table = Table(title=f"{len(artifacts)} artifact(s)", title_justify="left")
-    table.add_column("artifact", overflow="fold")
-    table.add_column("trust", overflow="fold")
-    table.add_column("kind", overflow="fold")
-    table.add_column("lang", overflow="fold")
-    table.add_column("cve", overflow="fold")
-    table.add_column("vendors", overflow="fold")
-    for artifact in artifacts:
-        table.add_row(
-            artifact.artifact_id,
-            artifact.trust.status.value,
-            artifact.kind.value,
-            artifact.execution.language or "-",
-            ", ".join(artifact.applicability.cves) or "-",
-            ", ".join(artifact.applicability.vendors) or "-",
-        )
-    console.print(table)
-    return 0
 
 
 def _poc_artifact_rows(artifact: Any) -> list[tuple[str, str]]:
@@ -2296,111 +1979,7 @@ def _poc_artifact_rows(artifact: Any) -> list[tuple[str, str]]:
     ]
 
 
-def cmd_poc_inspect(console: Console, args: argparse.Namespace) -> int:
-    from rich.table import Table
 
-    from .poc.store import PoCStore
-
-    store = PoCStore(args.store)
-    artifact, ambiguous = _resolve_poc_artifact(store, args.artifact_id)
-    if artifact is None:
-        if ambiguous:
-            console.print(
-                f"[red]{args.artifact_id} is ambiguous:[/red] " + ", ".join(ambiguous)
-            )
-        else:
-            console.print(f"[red]artifact not found: {args.artifact_id}[/red]")
-        return 1
-    if args.as_json:
-        console.print(json.dumps(artifact.to_dict(), indent=2), markup=False)
-        return 0
-    table = Table(title=artifact.artifact_id, title_justify="left")
-    table.add_column("field")
-    table.add_column("value", overflow="fold")
-    for name, value in _poc_artifact_rows(artifact):
-        table.add_row(name, value)
-    console.print(table)
-    return 0
-
-
-def cmd_poc_validate(console: Console, args: argparse.Namespace) -> int:
-    """Re-check a stored artifact and, when available, its source file."""
-    import hashlib
-
-    from .poc.metadata import ArtifactKind, validate_artifact
-    from .poc.store import PoCStore
-    from .templates.schema import validate_template_file
-
-    store = PoCStore(args.store)
-    artifact, ambiguous = _resolve_poc_artifact(store, args.artifact_id)
-    if artifact is None:
-        if ambiguous:
-            console.print(
-                f"[red]{args.artifact_id} is ambiguous:[/red] " + ", ".join(ambiguous)
-            )
-        else:
-            console.print(f"[red]artifact not found: {args.artifact_id}[/red]")
-        return 1
-
-    problems = validate_artifact(artifact)
-    notes: list[str] = []
-    source = Path(artifact.source.uri) if artifact.source.uri else None
-    if source is not None and source.is_file():
-        actual = hashlib.sha256(source.read_bytes()).hexdigest()
-        if artifact.source.sha256 and actual != artifact.source.sha256:
-            problems.append(
-                f"source hash changed: recorded {artifact.source.sha256[:12]}..., "
-                f"on disk {actual[:12]}..."
-            )
-        if artifact.kind in (
-            ArtifactKind.KAMKATZ_TEMPLATE,
-            ArtifactKind.NUCLEI_TEMPLATE,
-        ):
-            problems.extend(f"template: {error}" for error in validate_template_file(source))
-    else:
-        notes.append(f"source file not available, metadata-only validation: {source}")
-
-    if args.as_json:
-        console.print(
-            json.dumps(
-                {
-                    "artifact_id": artifact.artifact_id,
-                    "valid": not problems,
-                    "problems": problems,
-                    "notes": notes,
-                },
-                indent=2,
-            ),
-            markup=False,
-        )
-    elif problems:
-        console.print(f"[red]{artifact.artifact_id}: {len(problems)} problem(s)[/red]")
-        for problem in problems:
-            console.print(f"  - {problem}", markup=False)
-        for note in notes:
-            console.print(f"[dim]{note}[/dim]")
-    else:
-        console.print(f"[green]{artifact.artifact_id}: valid[/green]")
-        for note in notes:
-            console.print(f"[dim]{note}[/dim]")
-    return 0 if not problems else 1
-
-
-def cmd_poc(console: Console, args: argparse.Namespace) -> int:
-    if args.poc_command == "import":
-        return cmd_poc_import(console, args)
-    if args.poc_command == "list":
-        return cmd_poc_list(console, args)
-    if args.poc_command == "inspect":
-        return cmd_poc_inspect(console, args)
-    if args.poc_command == "validate":
-        return cmd_poc_validate(console, args)
-    if args.poc_command == "execute-preview":
-        return cmd_poc_execute_preview(console, args)
-    console.print(
-        "[red]poc subcommand required: import | list | inspect | validate | execute-preview[/red]"
-    )
-    return 2
 
 
 # ------------------------------------------------------------- firmware workspace
@@ -2993,17 +2572,6 @@ def cmd_templates(console: Console, args: argparse.Namespace) -> int:
     console.print(f"\n[dim]library: {template_loader.library_dir()}[/dim]")
     return 0
 
-
-def cmd_expand(console: Console, args: argparse.Namespace) -> int:
-    try:
-        hosts = list(iter_targets(args.targets, args.target_file))
-    except TargetError as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 2
-    for host in hosts:
-        console.print(host, highlight=False)
-    console.print(f"[dim]{len(hosts)} host(s)[/dim]", highlight=False)
-    return 0
 
 
 # ---------------------------------------------------------------------- scan
@@ -4004,22 +3572,6 @@ def cmd_camera(console: Console, args: argparse.Namespace) -> int:
 
 
 
-def cmd_targets(console: Console, args: argparse.Namespace) -> int:
-    action = getattr(args, "targets_command", None)
-    if action == "expand":
-        # exactly the ``scan --expand`` path
-        return cmd_expand(console, args)
-    if action == "validate":
-        try:
-            hosts = list(iter_targets(args.targets, args.target_file))
-        except TargetError as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 2
-        console.print(f"[green]valid[/green] target list: {len(hosts)} host(s)")
-        return 0
-    console.print("[red]targets subcommand required: expand | validate[/red]")
-    return 2
-
 
 
 def _vuln_table(console: Console, entries: list[Any]) -> None:
@@ -4138,8 +3690,6 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand in ("scan", "assess"):
             args = parser.parse_args(argv)
             args = _apply_config_defaults(args, argv)
-            if args.expand:
-                return cmd_expand(console, args)
             if subcommand == "assess":
                 # the assessment profile is explicitly non-destructive: never
                 # guess credentials and never run state-changing verification
@@ -4184,9 +3734,6 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "camera":
             args = _build_camera_parser().parse_args(argv)
             return cmd_camera(console, args)
-        if subcommand == "targets":
-            args = _build_targets_parser().parse_args(argv)
-            return cmd_targets(console, args)
         if subcommand == "vuln":
             args = _build_vuln_parser().parse_args(argv)
             return cmd_vuln(console, args)
@@ -4205,12 +3752,6 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "templates":
             args = _build_templates_parser().parse_args(argv)
             return cmd_templates_tools(console, args)
-        if subcommand == "nse":
-            args = _build_nse_parser().parse_args(argv)
-            return cmd_nse(console, args)
-        if subcommand == "poc":
-            args = _build_poc_parser().parse_args(argv)
-            return cmd_poc(console, args)
         if subcommand == "doctor":
             args = _build_doctor_parser().parse_args(argv)
             return cmd_doctor(console, args)
@@ -4238,8 +3779,6 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_templates(console, args)
         if args.checks:
             return cmd_checks(console, args)
-        if args.expand:
-            return cmd_expand(console, args)
         if args.targets or args.target_file:
             return cmd_scan(console, args)
     except KeyboardInterrupt:
