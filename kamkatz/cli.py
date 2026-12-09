@@ -235,17 +235,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     scp = p.add_argument_group("scope / safety")
-    scp.add_argument(
-        "--scope", metavar="FILE", help="YAML scope file enforcing targets, ports and action classes"
-    )
+    # --scope and --dry-run remain functional but are hidden from help: they were
+    # the option forms of the removed ``scope`` and ``plan`` command families.
+    scp.add_argument("--scope", metavar="FILE", help=argparse.SUPPRESS)
     scp.add_argument(
         "--config", metavar="FILE",
         help="operator configuration file providing defaults (default: ./kamkatz.toml)",
     )
-    scp.add_argument(
-        "--dry-run", action="store_true",
-        help="validate scope and targets, print the plan, no network activity",
-    )
+    scp.add_argument("--dry-run", action="store_true", help=argparse.SUPPRESS)
 
     p.add_argument("--vendor", default="", help="filter --exploits by vendor")
     p.add_argument("--cve", default="", help="filter --exploits by CVE")
