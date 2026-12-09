@@ -1,561 +1,300 @@
 # KamKatz User Help
 
-Complete command and argument reference for the KamKatz CLI.
+KamKatz is a local-first CLI for authorized assessment of IP cameras, NVRs, DVRs and CCTV/VMS infrastructure. Use it only on systems you own or have explicit written permission to test.
 
-KamKatz is an authorized security assessment framework for IP cameras, NVRs and DVRs. Use it only against systems you own or have explicit written permission to test.
+This guide is organized around the five things you normally want to do, in order. Every command supports `-h` / `--help`.
 
+```text
+./kamkatz.py <command> [subcommand] [arguments] [options]
 ```
-kamkatz [targets ...] [options]
-kamkatz <command> [subcommand] [arguments] [options]
-```
-
-Every command also supports `-h` / `--help`.
 
 ---
 
 ## Contents
 
-1. [Conventions](#1-conventions)
-2. [Targets and scan options](#2-targets-and-scan-options)
-3. [Scan modes: scan, assess, discover, inspect](#3-scan-modes)
-4. [Profile](#4-profile)
-5. [Knowledge and adapters: checks, protocols, vendors, vuln](#5-knowledge-and-adapters)
-6. [Camera and media: camera, capture, traffic, replay, playback](#6-camera-and-media)
-7. [Firmware](#7-firmware)
-8. [Metasploit and integrations](#8-metasploit-and-integrations)
-9. [Operations: config, doctor, version, tui](#9-operations)
-10. [Default locations](#10-default-locations)
-11. [Exit codes](#11-exit-codes)
+1. [Scan the network](#1-scan-the-network)
+2. [Find exploits on one IP](#2-find-exploits-on-one-ip)
+3. [Get its traffic](#3-get-its-traffic)
+4. [Replay the saved traffic](#4-replay-the-saved-traffic)
+5. [Identify the camera model and details](#5-identify-the-camera-model-and-details)
+6. [Command reference](#6-command-reference)
+7. [Top-level options](#7-top-level-options)
+8. [Safety defaults](#8-safety-defaults)
+9. [Default locations and exit codes](#9-default-locations-and-exit-codes)
 
 ---
 
-## 1. Conventions
+## 1. Scan the network
 
-- **Optional arguments** are shown in `[brackets]`; alternatives in `{braces}`.
-- **Repeatable options** can appear more than once (for example `--snmp-community`, `--asset`, `--protocol`).
-- **Machine-readable output**: many commands accept `--json`. Where a command uses `--json` internally for another purpose, the help text says so.
-- **Defaults** are the ones compiled into this build.
-- Paths are relative to the current working directory unless absolute.
-- KamKatz never downloads anything on its own. Network access only happens during a scan, an opt-in enrichment (`--enrich-nvd`, `--enrich-kev`), a capture, or an explicitly approved replay/emulation.
+Start with the whole segment. The default profile is `quick` (10 common camera ports); use `standard`, `full` or `wide` for deeper coverage.
+
+```bash
+./kamkatz.py 192.168.1.0/24 --profile quick
+```
+
+Useful variants:
+
+```bash
+./kamkatz.py 192.168.1.0/24 --profile full -p 80,443,554,8000,8080
+./kamkatz.py 192.168.1.0/24 --shallow                 # faster, rougher fingerprints
+./kamkatz.py 192.168.1.0/24 -f targets.txt            # targets from a file
+./kamkatz.py discover 192.168.1.0/24                  # discovery-focused run
+```
+
+What you get:
+
+- Hosts responding, with vendor hypotheses and open ports.
+- Camera-class devices identified from evidence (a router or modem is reported as unidentified, not as a camera).
+- Findings from the built-in verification checks.
+- Login surfaces and media endpoints discovered during the web fingerprint pass.
+
+Notes:
+
+- Credential testing is **off** by default. Pass `--creds` only when you are authorized to test default credentials.
+- State-changing verification is **off** by default. `--exploit` unlocks it; never use it on production devices without approval.
+- `--config FILE` loads operator defaults from `kamkatz.toml`.
 
 ---
 
-## 2. Targets and scan options
+## 2. Find exploits on one IP
 
-These options belong to the top-level parser and therefore apply to `scan`, `assess`, `discover`, `inspect` and the bare `kamkatz <targets>` form.
+Once you have a host, narrow down to it.
 
-### 2.1 Targets
+List the bundled exploit/check catalogue and filter it:
 
-| Argument | Meaning |
-| --- | --- |
-| `targets ...` | One or more targets: IP, CIDR, range (`10.0.0.1-50`), hostname or URL |
-| `-f FILE`, `--file FILE` | Read one target per line from a file |
+```bash
+./kamkatz.py --exploits
+./kamkatz.py --exploits --vendor Hikvision --details
+./kamkatz.py --exploits --cve CVE-2017-7921
+```
 
-### 2.2 Modes
+Inspect the verification modules:
 
-| Option | Meaning |
-| --- | --- |
-| `--exploits` | List the exploit catalogue |
-| `--vendors` | List the fingerprint database |
-| `--adapters` | List the vendor protocol adapters |
-| `--templates` | List the template library |
-| `--checks` | List verification modules and the vulnerability catalogue |
-| `--enrich-nvd` | Enrich the `--checks` catalogue from NVD (network, opt-in) |
-| `--enrich-kev` | Enrich the `--checks` catalogue from CISA KEV (network, opt-in) |
+```bash
+./kamkatz.py checks list
+./kamkatz.py checks search auth-bypass
+```
 
-### 2.3 Discovery
+Run checks against the single host. A normal host scan already runs the safe checks; these commands give you control over which ones run:
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--profile {quick,standard,full,wide}` | `quick` | Port profile: quick 10, standard 131, full 202, wide 536 ports |
-| `-p PORTS`, `--ports PORTS` | profile | Explicit ports, e.g. `80,443,8000-8100` |
-| `--shallow` | off | Skip vendor path probing during fingerprinting (faster, rougher) |
-| `--screenshots` | off | Capture the web interface of every device found |
-| `--screenshot-timeout SEC` | `12` | Per-page screenshot timeout |
-| `--geoip` | off | Geolocation / ASN lookup for public targets |
-| `--geoip-url URL` | none | Geolocation provider URL template containing `{ip}` |
+```bash
+./kamkatz.py 192.168.1.103                    # all safe checks for this host
+./kamkatz.py 192.168.1.103 --only hikvision_auth_bypass,wificam_cred_leak
+./kamkatz.py 192.168.1.103 --skip default_credentials
+./kamkatz.py checks run hikvision_auth_bypass 192.168.1.103 --dry-run
+```
 
-### 2.4 Exploitation and verification
+Then look up the matching vulnerability knowledge-base entry:
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--exploit` | off | Allow state-changing verification (command execution, file writes) |
-| `--only IDS` | all | Comma-separated exploit ids to run exclusively |
-| `--skip IDS` | none | Comma-separated exploit ids to skip |
-| `--no-checks` | checks on | Skip the built-in verification modules |
-| `--no-templates` | templates on | Skip the template stage |
-| `--creds`, `--credentials` | off | Enable default-credential testing |
-| `--no-creds` | off | Disable default-credential testing (compatibility flag) |
-| `--no-streams` | streams on | Skip media discovery |
-| `--snmp-community COMMUNITY` | none | SNMP community for read-only inventory (repeatable) |
-| `--no-logins` | logins on | Skip login-surface enumeration |
-| `--no-onvif` | ONVIF on | Skip ONVIF probing |
-| `--onvif` | on | Force ONVIF probing (overrides `--no-onvif`) |
-| `--cred-attempts N` | `8` | Credential pairs per surface, kept low to avoid lockouts |
-| `--cred-delay SEC` | `0.3` | Delay between credential attempts |
-| `--template-dir DIR` | none | Load extra templates from a directory (repeatable) |
+```bash
+./kamkatz.py vuln search "Hikvision"
+./kamkatz.py vuln search --cve CVE-2017-7921
+./kamkatz.py vuln show hikvision-auth-bypass
+```
 
-### 2.5 Pacing
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `-c N`, `--concurrency N` | `300` | Socket concurrency |
-| `--hosts-at-once N` | `16` | Hosts assessed in parallel |
-| `-t SEC`, `--timeout SEC` | `4.0` | Read timeout |
-| `--connect-timeout SEC` | `2.0` | Connect timeout |
-| `--rate-delay SEC` | `0.0` | Delay between requests per host, for fragile devices |
-| `--retries N` | `0` | HTTP retries |
-| `--proxy URL` | none | HTTP proxy, e.g. `http://127.0.0.1:8080` |
-
-### 2.6 Output
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `-o DIR`, `--out DIR` | `kamkatz-out` | Artifact directory (screenshots, resource profile) |
-| `--min-severity LEVEL` | `info` | Drop findings below `info`, `low`, `medium`, `high` or `critical` |
-| `--operator NAME` | none | Operator name shown in the run output |
-| `-q`, `--quiet` | off | Only print the summary |
-| `--no-banner` | off | Suppress the banner |
-| `--profile-resources` | off | Record RSS / file-descriptor / task samples to `resource-profile.json` |
-
-### 2.7 Scope and safety
-
-| Option | Meaning |
-| --- | --- |
-| `--scope FILE` | YAML scope file enforcing targets, ports, action classes, time window, request budget and rate |
-| `--config FILE` | Operator configuration file providing defaults (default `./kamkatz.toml`) |
-| `--dry-run` | Validate scope and targets, print the plan, perform no network activity |
-
-### 2.8 Other top-level options
-
-| Option | Meaning |
-| --- | --- |
-| `--vendor VENDOR` | Filter `--exploits` by vendor |
-| `--cve CVE` | Filter `--exploits` by CVE |
-| `--details` | Include descriptions in `--exploits` |
-| `--tui` | Launch the keyboard-first TUI |
-| `--version` | Print `kamkatz <version>` |
+Important: a matching CVE, SearchSploit result or Metasploit module is **not** proof that the camera is vulnerable. Findings state their evidence and confidence; product-string matches are `possible`, not `confirmed`.
 
 ---
 
-## 3. Scan modes
+## 3. Get its traffic
 
-### 3.1 `kamkatz scan` / bare targets
+Capture on a machine that can actually see the camera traffic. A normal workstation on a switched network cannot see camera-to-NVR unicast traffic: you need a SPAN/mirror port, a TAP, or an in-line observation point. Promiscuous mode does not change that.
 
-```
-kamkatz scan [targets ...] [options]
-kamkatz [targets ...] [options]
-```
+Discover capture interfaces and check preconditions first:
 
-Full assessment pipeline: port discovery, fingerprinting, verification checks, templates, stream discovery, login surfaces, ONVIF and optional credential testing. Results are printed to the terminal; no report files are written. It returns `1` when critical or high findings were recorded.
-
-`assess` uses the same pipeline but is explicitly non-destructive:
-
-```
-kamkatz assess [targets ...] [options]
+```bash
+./kamkatz.py capture interfaces
+./kamkatz.py capture preflight --interface en0 --duration 5m 192.168.1.103
 ```
 
-`assess` forces credential testing and state-changing verification off (`--creds` and `--exploit` are ignored).
+Start a bounded capture:
 
-### 3.2 `kamkatz discover`
-
-```
-kamkatz discover [targets ...] [options]
-```
-
-Runs the full recon pipeline (checks, templates, streams, login discovery, ONVIF), then enriches with SSDP/UPnP, mDNS, SNMP, vendor adapters and media/login correlation. Prints a JSON recon-integration summary in addition to the normal console output.
-
-### 3.3 `kamkatz inspect`
-
-```
-kamkatz inspect <target> [--dry-run]
+```bash
+./kamkatz.py capture start --interface en0 --duration 5m \
+    --output /tmp/camera.pcapng 192.168.1.103
 ```
 
-Focused single-target recon summary. `--dry-run` only validates and prints the target. For a complete single-host assessment use `kamkatz discover <target>`.
+Bounded options: `--max-size`, `--max-packets`, `--snaplen`, `--ring-buffer` + `--ring-files`, `--buffer-size`, and a BPF `--filter`. Use `capture status <id>` and `capture stop <id>` to manage a running job, and `capture list` to see jobs.
+
+If you already have a capture, import it instead:
+
+```bash
+./kamkatz.py capture import /path/to/existing.pcapng --asset-id 192.168.1.103
+```
+
+Analyze it offline:
+
+```bash
+./kamkatz.py capture inspect /tmp/camera.pcapng
+./kamkatz.py traffic conversations /tmp/camera.pcapng
+./kamkatz.py traffic protocols /tmp/camera.pcapng
+./kamkatz.py traffic streams /tmp/camera.pcapng
+./kamkatz.py traffic rtp /tmp/camera.pcapng
+./kamkatz.py traffic findings /tmp/camera.pcapng
+```
+
+All `traffic` commands are offline: they never capture and never transmit. TLS payloads are reported as metadata only unless valid decryption material is explicitly supplied.
+
+Reconstruct supported RTP media when the capture contains H.264/H.265:
+
+```bash
+./kamkatz.py capture media /tmp/camera.pcapng --json
+```
+
+The quality report states coverage honestly (`complete`, `partial`, `insufficient-data` or `unsupported`) — incomplete or encrypted captures are never reported as complete video.
 
 ---
 
-## 4. Profile
+## 4. Replay the saved traffic
 
-### 4.1 `kamkatz profile`
+There are four deliberately separate replay modes. Start with offline replay — it is the default and never touches the network.
 
+```bash
+./kamkatz.py replay inspect /tmp/camera.pcapng
+./kamkatz.py replay offline /tmp/camera.pcapng --json-out /tmp/replay.json
+./kamkatz.py replay offline /tmp/camera.pcapng --from 10s --to 60s --protocol rtsp
+./kamkatz.py replay compare /tmp/camera.pcapng --against /tmp/replay.json
 ```
-kamkatz profile list
-kamkatz profile show NAME
-kamkatz profile validate FILE
-kamkatz profile explain FILE
+
+- `replay offline` re-runs the analyzers against the immutable capture. It opens no socket, records analyzer/data-pack versions, and is deterministic for a given input and version.
+- `replay compare` diffs a capture against a prior analysis.
+- `replay semantic` sends typed protocol transactions to an approved local simulator. It does **not** retransmit the original packets.
+- `replay network` is raw packet replay. It is disabled by default, requires a dedicated lab profile, an interface/target allowlist and explicit confirmation. It rejects production/default-route interfaces. It reports packet delivery, **not** a working camera session (TCP state, authentication and TLS will not survive replay).
+
+Explore the lab controls before transmitting:
+
+```bash
+./kamkatz.py replay network profiles
+./kamkatz.py replay network validate --profile lab-eth1 /tmp/camera.pcapng
+./kamkatz.py replay network plan --profile lab-eth1 /tmp/camera.pcapng
 ```
 
-| Subcommand | Meaning |
-| --- | --- |
-| `list` | List port profiles and policy classes |
-| `show NAME` | Show one port profile or policy class |
-| `validate FILE` | Validate a scope/policy YAML file |
-| `explain FILE` | Explain what a scope/policy YAML file permits |
+Example of the lab-only transmit form, only after your lab profile is approved:
 
-Port profiles: `quick` (10), `standard` (131), `full` (202), `wide` (536). Policy classes: `PASSIVE`, `SAFE_READ_ONLY`, `AUTHENTICATED_READ_ONLY`, `EXTERNAL_NETWORK`, `INTRUSIVE_STATE_CHANGE`.
+```bash
+./kamkatz.py replay network run /tmp/camera.pcapng \
+    --profile lab-eth1 --confirm-isolated-lab --confirm
+```
+
+Every replay operation is audited, including denied ones.
 
 ---
 
-## 5. Knowledge and adapters
+## 5. Identify the camera model and details
 
-### 5.1 `kamkatz checks`
+Fingerprinting happens automatically during a scan, but you can ask directly.
 
-```
-kamkatz checks list
-kamkatz checks show CHECK_ID
-kamkatz checks search TEXT
-kamkatz checks run CHECK_ID TARGETS... [--dry-run]
-```
+Focused recon on one host:
 
-| Subcommand | Meaning |
-| --- | --- |
-| `list` | List every registered verification module |
-| `show CHECK_ID` | Show one module and the exploits it proves |
-| `search TEXT` | Search modules by id or description |
-| `run CHECK_ID TARGETS...` | Run one check against targets through the scan engine; `--dry-run` prints the plan only |
-
-### 5.2 `kamkatz protocols`
-
-```
-kamkatz protocols list
-kamkatz protocols show PROTOCOL_ID
-kamkatz protocols doctor
+```bash
+./kamkatz.py inspect 192.168.1.103
 ```
 
-| Subcommand | Meaning |
-| --- | --- |
-| `list` | List vendor adapters and recon protocol modules |
-| `show PROTOCOL_ID` | Show one adapter contract |
-| `doctor` | Check optional protocol tooling availability |
+Browse the identity and protocol intelligence:
 
-### 5.3 `kamkatz vendors`
-
-```
-kamkatz vendors list
-kamkatz vendors show PROFILE_ID
-kamkatz vendors coverage [--matrix] [--json]
-kamkatz vendors validate FILE
+```bash
+./kamkatz.py --vendors
+./kamkatz.py vendors show hikvision
+./kamkatz.py vendors coverage
+./kamkatz.py --adapters
+./kamkatz.py protocols show hikvision_isapi
 ```
 
-| Subcommand | Meaning |
-| --- | --- |
-| `list` | List vendor/OEM profile documents |
-| `show PROFILE_ID` | Show a profile by id, canonical name or alias |
-| `coverage` | Tested-model/firmware coverage matrix; `--matrix` prints the cross-vendor matrix, `--json` emits JSON |
-| `validate FILE` | Validate a vendor/OEM profile YAML file |
+Read the device's capabilities and stream inventory:
 
-### 5.4 `kamkatz vuln`
-
-```
-kamkatz vuln list [filters]
-kamkatz vuln show ENTRY_ID [--json]
-kamkatz vuln search TEXT [filters]
+```bash
+./kamkatz.py camera capabilities 192.168.1.103 --output /tmp/capabilities.json
+./kamkatz.py camera streams 192.168.1.103
 ```
 
-Filters: `--vendor KEYWORD`, `--cve CVE`, `--severity {info,low,medium,high,critical}`, `--product PATTERN`, `--json`.
+View or snapshot the live stream (never rendered inside the terminal):
 
-| Subcommand | Meaning |
-| --- | --- |
-| `list` | List every knowledge-base entry (optionally filtered) |
-| `show ENTRY_ID` | Show one entry by id |
-| `search TEXT` | Search id, title, description and CVE text, then apply filters |
+```bash
+./kamkatz.py camera view 192.168.1.103 --backend auto --profile main
+./kamkatz.py camera snapshot 192.168.1.103 --output /tmp/snapshot.jpg
+```
+
+Read-only hardware state:
+
+```bash
+./kamkatz.py camera controls read 192.168.1.103
+./kamkatz.py camera ptz status 192.168.1.103
+```
+
+Correlate the identified product with advisories:
+
+```bash
+./kamkatz.py vuln search --product "DS-2CD"
+```
+
+How to read the result:
+
+- Identity is a hypothesis with evidence, a confidence band and alternative hypotheses — not a single claimed truth.
+- ONVIF-compatible behavior or a WS-Discovery response is **not** official ONVIF conformance; only an exact model/firmware listing counts.
+- Generic web servers, captive portals and consumer routers are deliberately left unidentified instead of being labelled a camera.
+- IR-cut filter state is not evidence of an IR illuminator; they are separate capabilities.
 
 ---
 
-## 6. Camera and media
+## 6. Command reference
 
-### 6.1 `kamkatz camera` - live view, snapshots, hardware controls, PTZ
-
-```
-kamkatz camera streams ASSET
-kamkatz camera view ASSET [--backend BACKEND] [--profile {main,sub,auto}]
-kamkatz camera snapshot ASSET --output FILE
-kamkatz camera capabilities ASSET [--output FILE] [--scope FILE]
-kamkatz camera controls read ASSET [--output FILE] [--scope FILE]
-kamkatz camera controls set ASSET --control ID --value VALUE [--confirm] [--timeout SEC] [--output FILE] [--scope FILE]
-kamkatz camera controls snapshot ASSET --output FILE [--scope FILE]
-kamkatz camera controls restore ASSET --snapshot FILE [--confirm] [--timeout SEC] [--output FILE] [--scope FILE]
-kamkatz camera ptz status ASSET [--output FILE] [--scope FILE]
-kamkatz camera ptz presets ASSET [--output FILE] [--scope FILE]
-kamkatz camera ptz move ASSET --direction DIR [--duration DUR] [--speed S] [--confirm] [--output FILE] [--scope FILE]
-kamkatz camera ptz stop ASSET [--output FILE] [--scope FILE]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `ASSET` | required | Asset id or host |
-| `--backend` | `auto` | `auto`, `vlc`, `embedded` or `snapshot` |
-| `--profile` | `main` | Stream profile to negotiate: `main`, `sub`, `auto` |
-| `--output FILE` | none | Write the result as JSON |
-| `--scope FILE` | none | Scope YAML authorizing the asset and action class. Required for state-changing operations |
-| `--control ID` | required | Canonical capability id |
-| `--value VALUE` | required | Requested value |
-| `--confirm` | off | Explicit confirmation; required for `controls set`, `controls restore` and `ptz move` |
-| `--timeout SEC` | module default | Bounded operation timeout |
-| `--snapshot FILE` | required for restore | Snapshot JSON to restore |
-| `--direction DIR` | required | `left`, `right`, `up`, `down`, `zoom-in` or `zoom-out` |
-| `--duration DUR` | `1s` | Bounded duration (`1s`, `500ms`, ...), maximum 30 seconds |
-| `--speed S` | `0.5` | Normalized speed in (0, 1] |
-
-Read-only commands run without a scope file with an explicit note. State-changing commands fail closed without `--confirm` and an authorizing scope.
-
-### 6.2 `kamkatz capture` - bounded PCAPNG capture
-
-```
-kamkatz capture interfaces
-kamkatz capture preflight [LIVE OPTIONS]
-kamkatz capture start [LIVE OPTIONS]
-kamkatz capture status CAPTURE_ID [--root DIR]
-kamkatz capture stop CAPTURE_ID [--root DIR]
-kamkatz capture list [--root DIR]
-kamkatz capture import PATH [--asset-id ID] [--root DIR]
-kamkatz capture inspect PATH
-kamkatz capture media CAPTURE [--stream ID] [--output FILE] [--json]
-```
-
-Live options for `preflight` and `start`:
-
-| Option | Meaning |
+| Command | Purpose |
 | --- | --- |
-| `target` | Optional asset address, subnet or asset id |
-| `--interface`, `-i` | Interface name or stable id |
-| `--duration` | Capture duration, e.g. `30s`, `5m`, `1h` |
-| `--output`, `-o` | Output file, or a directory with `--ring-buffer` |
-| `--ring-buffer` | Rotate capture segments |
-| `--max-size` | Total size limit (e.g. `500MB`) |
-| `--max-packets` | Packet-count limit |
-| `--snaplen` | Snap length (`0` = full packet) |
-| `--buffer-size` | Kernel buffer size |
-| `--ring-files` | Ring segment count |
-| `--filter` | Explicit BPF capture filter |
-| `--asset ADDRESS` | Asset address selector (repeatable) |
-| `--asset-id ID` | Asset id selector (repeatable) |
-| `--mac MAC` | MAC selector (repeatable) |
-| `--subnet CIDR` | Subnet selector (repeatable) |
-| `--protocol NAME` | Protocol selector (repeatable) |
-| `--port PORT` | Port selector (repeatable) |
-| `--source-type` | `interface`, `span`, `tap` or `lab-bridge` (default `interface`) |
-| `--backend` | Capture backend name (default auto) |
-| `--scope FILE` | Scope YAML file |
-| `--root DIR` | Capture store root (default `.kamkatz-capture`) |
+| `scan`, `assess` | Full assessment; `assess` is explicitly non-destructive |
+| `discover`, `inspect` | Discovery-focused and single-target recon |
+| `checks` | List, search and run verification modules |
+| `protocols` | List/show protocol adapters and tooling availability |
+| `vendors` | List/show vendor profiles and coverage |
+| `vuln` | Browse and search the vulnerability knowledge base |
+| `camera` | Streams, live view, snapshots, capabilities, controls, PTZ |
+| `capture` | Interfaces, preflight, bounded PCAPNG capture, import, inspect, media |
+| `traffic` | Offline conversations, protocols, streams, RTP and findings |
+| `replay` | Inspect, offline analysis, compare, semantic and isolated lab replay |
+| `playback` | Play a recorded media artifact |
+| `firmware` | Offline firmware inspection, extraction, SBOM, analysis |
+| `msf`, `integrations` | Metasploit catalogue/checks and optional tool diagnostics |
+| `profile`, `config`, `doctor`, `version` | Profiles, configuration, platform diagnostics, version |
 
-`capture media` reconstructs H.264/H.265 RTP into Annex B and MPEG-TS artifacts linked to the source capture. `--stream` limits it to one media stream; `--output` names the artifact for a single stream.
+Top-level modes: `--exploits`, `--vendors`, `--adapters`, `--checks`, `--templates`, `--enrich-nvd`, `--enrich-kev`.
 
-### 6.3 `kamkatz traffic` - offline capture analysis
-
-```
-kamkatz traffic {conversations|protocols|streams|rtp|findings} CAPTURE [options]
-```
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `CAPTURE` | required | PCAP or PCAPNG file |
-| `--json` | off | Machine-readable output |
-| `--protocol ID` | all | Only run this parser id (repeatable; e.g. `rtsp`, `sdp`, `rtp`, `dns`) |
-| `--conversation SPEC` | all | Only analyze flows involving `ADDR[:PORT][,ADDR[:PORT]]` |
-| `--from TS` | start | Only packets at or after this capture timestamp |
-| `--to TS` | end | Only packets at or before this capture timestamp |
-| `--limit N` | `50` | Maximum rows to print |
-
-Views: `conversations` (reconstructed conversations), `protocols` (protocol observations), `streams` (media stream records), `rtp` (RTP/RTCP detail), `findings` (camera-specific findings). Nothing is captured or transmitted.
-
-### 6.4 `kamkatz replay`
-
-```
-kamkatz replay inspect CAPTURE
-kamkatz replay offline CAPTURE [--speed RATE] [--from TS] [--to TS] [--conversation SPEC] [--protocol ID] [--json-out FILE] [--root DIR]
-kamkatz replay compare CAPTURE --against ID_OR_FILE [--speed RATE] [--root DIR]
-kamkatz replay semantic --target ADDRESS --protocol NAME --operation NAME [options]
-kamkatz replay network COMMAND ...
-```
-
-Flat commands:
-
-| Command | Meaning |
-| --- | --- |
-| `inspect CAPTURE` | Summarize a capture: hash, size, packet count, link types, destinations |
-| `offline CAPTURE` | Re-run analysis without transmitting. `--speed` pacing (e.g. `0.5x`, `4x`), time/conversation/protocol selectors, `--json-out` result file |
-| `compare CAPTURE --against ID_OR_FILE` | Diff a capture against a prior replay id or result JSON |
-| `semantic ...` | Send a typed transaction to an approved simulator/test target |
-
-`semantic` options:
-
-| Option | Meaning |
-| --- | --- |
-| `--target ADDRESS` | Required target address |
-| `--protocol NAME` | Required protocol |
-| `--operation NAME` | Required operation |
-| `--request-type TYPE` | Request element name (default derived from the operation) |
-| `--response-type TYPE` | Response element name (default derived from the operation) |
-| `--version VERSION` | Supported version (repeatable; default `1.0`) |
-| `--approved-field NAME` | Field allowlist (repeatable) |
-| `--field NAME=DISPOSITION[:VALUE]` | Field disposition: `retained`, `normalized` or `regenerated`, e.g. `Manufacturer=retained:Acme` or `SessionID=regenerated` |
-| `--port PORT` | Target port |
-| `--credential-ref REF` | Credential reference |
-| `--scope FILE` | Scope YAML file |
-| `--simulator` | Use the deterministic in-process simulator |
-
-`replay network` is raw packet replay for an isolated lab. It is disabled by default and split into:
-
-```
-kamkatz replay network profiles [--root DIR]
-kamkatz replay network validate CAPTURE --profile LAB_ID [--manifest FILE] [--expected-hash SHA256] [--root DIR]
-kamkatz replay network plan CAPTURE --profile LAB_ID [--manifest FILE] [--expected-hash SHA256] [--root DIR]
-kamkatz replay network run CAPTURE --profile LAB_ID --confirm-isolated-lab --confirm [--operator NAME] [--manifest FILE] [--expected-hash SHA256] [--root DIR]
-kamkatz replay network status JOB_ID [--root DIR]
-kamkatz replay network stop JOB_ID [--root DIR]
-kamkatz replay network report JOB_ID [--root DIR]
-```
-
-`run` requires both confirmation flags. `--manifest` or `--expected-hash` binds the replay to one verified capture.
-
-### 6.5 `kamkatz playback`
-
-```
-kamkatz playback FILE
-```
-
-Play a recorded media file through VLC or the embedded backend.
+The interactive keyboard-first terminal UI is available with `./kamkatz.py --tui` (or `./kamkatz.py tui`). It calls the same services as the CLI.
 
 ---
 
-## 7. Firmware
+## 7. Top-level options
 
-`kamkatz firmware` is an offline analysis workspace. Firmware is untrusted input and is never executed. Emulation only runs through an isolated, resource-limited external tool (FirmAE).
-
-```
-kamkatz firmware emulate FILE [--arch ARCH] [--out DIR] [--timeout SEC] [--memory-mb MB] [--json]
-kamkatz firmware secrets TARGET [--store DIR] [--show-hashes] [--json]
-kamkatz firmware correlate ANALYSIS_ID --asset ASSET_ID [--store DIR] [--inventory DIR] [--json]
-kamkatz firmware handoff TARGET [--ghidra] [--store DIR] [--out DIR] [--json]
-kamkatz firmware inspect FILE [--source TEXT] [--max-size MB] [--json]
-kamkatz firmware analyze FILE [--out DIR] [--source TEXT] [--profile offline] [--no-extract] [--max-size MB] [--json]
-kamkatz firmware tools [--json]
-kamkatz firmware report ANALYSIS_ID [--out DIR] [--json]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--store DIR` | `.kamkatz-firmware` | Firmware store |
-| `--out DIR` | `.kamkatz-firmware` | Workspace or output directory |
-| `--arch ARCH` | probe the image | Emulation architecture (FirmAE-supported set) |
-| `--timeout SEC` | `900` | Emulation wall-clock limit |
-| `--memory-mb MB` | `4096` | Address-space limit for the emulator process tree |
-| `--source TEXT` | none | Operator URL/path the image came from |
-| `--max-size MB` | `512` | Artifact size cap |
-| `--profile` | `offline` | Analysis profile; only `offline` is supported |
-| `--no-extract` | off | Hash and inventory only; skip binwalk extraction |
-| `--show-hashes` | off | Include each secret's SHA-256; values stay redacted |
-| `--ghidra` | off | Print Ghidra handoff metadata (project path suggestion + SHA-256); Ghidra is never invoked |
-
-`emulate`, `secrets`, `correlate`, `handoff`, `inspect`, `analyze`, `tools` and `report` are the subcommands. `correlate` matches exact evidence only.
-
----
-
-## 8. Metasploit and integrations
-
-### 8.1 `kamkatz msf`
-
-```
-kamkatz msf status [--path DIR] [--rpc-url URL]
-kamkatz msf index [--path DIR] [--catalogue FILE] [--min-relevance SCORE] [--force]
-kamkatz msf search [filters]
-kamkatz msf info MODULE [--catalogue FILE] [--json]
-kamkatz msf map --asset ASSET [--inventory-dir DIR] [--catalogue FILE] [--all] [--json]
-kamkatz msf check MODULE --target ASSET [--inventory-dir DIR] [--catalogue FILE] [--option K=V] [RPC OPTIONS]
-kamkatz msf run MODULE --target ASSET [--inventory-dir DIR] [--catalogue FILE] [--option K=V] [--confirm-impact] [--dry-run] [RPC OPTIONS]
-```
-
-`search` filters: `--vendor`, `--cve`, `--protocol`, `--service`, `--port`, `--platform`, `--rank`, `--check-supported` / `--no-check`, `--type {auxiliary,exploit}`, `--text`, `--limit N` (default 50), `--json`.
-
-RPC options for `check` and `run`: `--scope FILE`, `--rpc-host` (default `127.0.0.1`), `--rpc-port` (default `55553`), `--rpc-tls`, `--allow-remote-rpc`, `--rpc-secret-file FILE`, `--rpc-credential REF`, `--operator NAME`, `--run-id ID`, `--audit-log FILE` (default `.kamkatz-msf/audit.jsonl`).
-
-The RPC token is never accepted on the command line: use a `0600` secret file or an OS-keychain credential reference. `check` runs `module.check` only. `run` is intrusive, needs `--confirm-impact` plus an interactive confirmation, and is recorded in the append-only audit log. `--dry-run` prints the impact preview and stops.
-
-### 8.2 `kamkatz integrations`
-
-```
-kamkatz integrations list
-kamkatz integrations doctor [--path DIR] [--json]
-```
-
----
-
-## 9. Operations
-
-### 9.1 `kamkatz config`
-
-```
-kamkatz config show [--file FILE]
-kamkatz config init [--file FILE] [--force]
-kamkatz config validate [FILE]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--file FILE` | `./kamkatz.toml` | Configuration file |
-| `--force` | off | Overwrite an existing file on `init` |
-| `FILE` | `kamkatz.toml` | File to validate |
-
-Configuration provides defaults only; explicit command-line flags always win.
-
-### 9.2 `kamkatz doctor`
-
-```
-kamkatz doctor [--json]
-```
-
-Reports platform support, required runtime libraries and optional external tools.
-
-### 9.3 `kamkatz version`
-
-```
-kamkatz version [--json]
-```
-
-### 9.4 TUI
-
-```
-kamkatz tui
-kamkatz --tui
-```
-
-Keyboard-first terminal UI. It accepts the same target list, `--profile`, `--concurrency` and `--out` options as a scan.
-
----
-
-## 10. Default locations
-
-| Path | Used by |
+| Group | Options |
 | --- | --- |
-| `kamkatz-out/` | Screenshots and resource profiles written by a scan |
-| `.kamkatz-inventory/` | Asset inventory (`assets`, `inventory`, `msf`, `firmware correlate`) |
-| `.kamkatz-history/asset_history.json` | Asset history |
-| `.kamkatz-suppressions.json` | Accepted-risk registry |
+| Discovery | `--profile {quick,standard,full,wide}`, `-p/--ports`, `--shallow`, `--screenshots`, `--screenshot-timeout SEC`, `--geoip`, `--geoip-url URL` |
+| Exploitation | `--exploit`, `--only IDS`, `--skip IDS`, `--no-checks`, `--no-templates`, `--creds`, `--no-creds`, `--no-streams`, `--snmp-community COMMUNITY`, `--no-logins`, `--no-onvif`, `--onvif`, `--cred-attempts N`, `--cred-delay SEC`, `--template-dir DIR` |
+| Pacing | `-c/--concurrency`, `--hosts-at-once`, `-t/--timeout`, `--connect-timeout`, `--rate-delay`, `--retries`, `--proxy` |
+| Output | `-o/--out`, `--min-severity`, `--operator`, `-q/--quiet`, `--no-banner`, `--profile-resources` |
+| Scope/safety | `--config FILE`, `--scope FILE` (hidden from help; still enforced when supplied) |
+
+Target syntax: plain IP, CIDR, `10.0.0.1-50` range, hostname or URL. `-f FILE` reads one target per line.
+
+---
+
+## 8. Safety defaults
+
+- Every network operation goes through the central scope policy. A denied operation opens no socket and starts no network-active process.
+- Credential testing and state-changing verification require explicit opt-in (`--creds`, `--exploit`).
+- Imported PoCs, templates and scripts are parsed as inert data and are never executed during import.
+- Firmware analysis is offline and resource-limited; extracted binaries are never executed on the host.
+- Raw network replay is lab-only, disabled by default, and rejects production interfaces.
+- Secrets, authenticated URLs and private keys are redacted from console output and artifacts by default.
+
+---
+
+## 9. Default locations and exit codes
+
+| Path | Purpose |
+| --- | --- |
+| `.kamkatz-inventory/` | Asset inventory |
+| `.kamkatz-capture/` | Capture jobs, manifests and artifacts |
 | `.kamkatz-evidence/` | Evidence store |
 | `.kamkatz-data/` | Installed data packs |
-| `.kamkatz-msf/` | Metasploit catalogue and audit log |
-| `.kamkatz-templates/` | Nuclei metadata index |
-| `.kamkatz-nse/` | NSE metadata index |
-| `.kamkatz-poc/` | PoC artifact store |
-| `.kamkatz-firmware/` | Firmware workspace |
-| `.kamkatz-capture/` | Capture jobs, manifests and PCAPNG artifacts |
-| `.kamkatz-replay/` | Replay profiles, jobs, reports and offline results |
-| `.kamkatz-traffic/` | Per-asset traffic history |
-| `.kamkatz-review/queue.json` | Artifact review queue |
+| `.kamkatz-msf/` | Metasploit catalogue and audit |
+| `kamkatz-out/` | Console artifacts (screenshots, resource profile) |
 
-All of these are local. Nothing is uploaded.
-
----
-
-## 11. Exit codes
-
-| Code | Meaning |
-| --- | --- |
-| `0` | Success |
-| `1` | Findings at or above the configured severity, a failed verification, or an operational error |
-| `2` | Usage error, bad target/scope, or a refused unsafe action (e.g. missing `--confirm`) |
-| `130` | Interrupted with Ctrl-C |
-
-A scan returns `1` when it records critical or high findings, so it can gate CI. `--min-severity` controls which findings are recorded and shown.
+Exit codes: `0` success, `1` runtime/validation failure, `2` bad arguments or refused operation.
