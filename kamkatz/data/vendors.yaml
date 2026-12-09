@@ -129,7 +129,9 @@ vendors:
     aliases: [wificam, "p2p wificam", goahead-cam, "cloud camera"]
     rules:
       - { kind: server, value: "GoAhead-Webs", weight: 0.6 }
-      - { kind: body, value: "loginuse", weight: 0.9 }
+      # `loginuse` is the default GoAhead login field name and appears on routers
+      # and modems too - it is a weak hint, never camera evidence on its own.
+      - { kind: body, value: "loginuse", weight: 0.25 }
       - { kind: path, value: "/system.ini", status: [200], contains: [], weight: 0.9 }
       - { kind: path, value: "/web/cgi-bin/hi3510/param.cgi", status: [200, 401], contains: [], weight: 0.7 }
 

@@ -11,6 +11,7 @@ from kamkatz.recon.models import (
     CapabilityState,
     CapabilityType,
     DeviceRole,
+    Observation,
     Service,
     ServiceState,
 )
@@ -146,3 +147,34 @@ def test_closed_service_contributes_less() -> None:
     open_result = clf.classify([_svc(554, name="rtsp", state=ServiceState.OPEN)], [], [])
     closed_result = clf.classify([_svc(554, name="rtsp", state=ServiceState.CLOSED)], [], [])
     assert open_result.confidence >= closed_result.confidence
+
+
+# --- gateway / router signals -------------------------------------------
+
+def _obs(protocol: str = "ssdp", attributes: dict | None = None) -> Observation:
+    return Observation(
+        observation_id="o", run_id="r", asset_id="a", protocol=protocol,
+        source_module=protocol, probe_id=protocol, attributes=attributes or {},
+    )
+
+
+def test_dns_and_dhcp_services_classify_gateway() -> None:
+    clf = DeviceRoleClassifier()
+    result = clf.classify([_svc(53, name="dns"), _svc(67, name="dhcp")], [], [])
+    assert result.role is DeviceRole.GATEWAY
+    assert "dns" in result.evidence.lower() or "dhcp" in result.evidence.lower()
+
+
+def test_upnp_internet_gateway_observation_classifies_gateway() -> None:
+    clf = DeviceRoleClassifier()
+    obs = _obs(attributes={"st": "urn:schemas-upnp-org:device:InternetGatewayDevice:1"})
+    result = clf.classify([], [], [obs])
+    assert result.role is DeviceRole.GATEWAY
+
+
+def test_plain_ssdp_does_not_promote_gateway_over_camera() -> None:
+    clf = DeviceRoleClassifier()
+    result = clf.classify([], [], [_obs(attributes={"st": "urn:schemas-upnp-org:device:Basic:1"})])
+    # SSDP alone is weak evidence for both; no gateway claim is forced.
+    assert result.role in (DeviceRole.CAMERA, DeviceRole.GATEWAY)
+    assert result.confidence <= 0.5

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from ..core import kb
 from ..core.models import Confidence, Finding, Severity
 from ..core.net import grab_banner
@@ -134,11 +136,19 @@ async def unauth_admin(ctx: CheckContext) -> list[Finding]:
     """Request configuration endpoints anonymously and flag any that return real data."""
     out: list[Finding] = []
     for base in ctx.bases():
+        # A server that answers a URL which cannot exist with the same page it
+        # serves for real paths leaks no information through 200 responses.
+        dummy = await ctx.probe.get(base + "/kamkatz-probe-nonexistent-page-9f3c1a")
+        catch_all = (
+            dummy.text[:4000] if dummy is not None and dummy.status_code == 200 else None
+        )
         for path in _ADMIN_PATHS:
             resp = await ctx.probe.get(base + path)
             if resp is None or resp.status_code != 200:
                 continue
             text = resp.text[:4000]
+            if catch_all is not None and text == catch_all:
+                continue
             if not _looks_like_config(text):
                 continue
             out.append(
@@ -156,10 +166,27 @@ async def unauth_admin(ctx: CheckContext) -> list[Finding]:
     return out
 
 
-def _looks_like_config(text: str) -> str | bool:
-    """Reject login pages and generic 200-with-HTML error handlers."""
+#: structural markers of machine-readable configuration
+_CFG_SECTION = re.compile(r"^\s*\[[^\]\n]+\]\s*$", re.M)
+_CFG_PAIR = re.compile(r"[\"']?[\w.\-]+[\"']?\s*[:=]\s*\S+")
+
+
+def _looks_like_config(text: str) -> bool:
+    """Reject login pages and generic 200-with-HTML error handlers.
+
+    A page is only accepted as configuration data when it is structurally
+    key/value-like *and* does not present an interactive login form.  A login
+    page mentioning users and passwords is not an information leak.
+    """
     lowered = text.lower()
-    if "<html" in lowered[:200] and "password" not in lowered:
+    if "<form" in lowered and ("password" in lowered or "passwd" in lowered):
         return False
-    markers = ("user", "pass", "admin", "ssid", "=", ":")
-    return len(text) > 24 and sum(m in lowered for m in markers) >= 3
+    if "password" in lowered and "login" in lowered:
+        return False
+    structural = bool(
+        _CFG_SECTION.search(text) or _CFG_PAIR.search(text) or "<?xml" in lowered[:200]
+    )
+    if not structural:
+        return False
+    markers = ("user", "pass", "admin", "ssid")
+    return len(text) > 24 and sum(m in lowered for m in markers) >= 2

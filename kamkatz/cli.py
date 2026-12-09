@@ -3467,7 +3467,7 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         elif stage == "host-fingerprinted" and data.get("vendor") != "unknown":
             console.print(f"  [dim]{data['host']}[/dim] -> {data['vendor']}")
         elif stage == "fingerprint-done":
-            console.print(f"identified [green]{data['identified']}[/green] device(s)")
+            console.print(f"identified [green]{data['identified']}[/green] camera-class device(s)")
         elif stage == "rtsp-media-done":
             console.print(
                 f"  [dim]{data['host']}[/dim] media: {data['streams']} stream(s)"
@@ -3843,7 +3843,7 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
         elif stage == "portscan-done":
             console.print(f"[green]{data['alive']}[/green] host(s) responding of {data['scanned']}")
         elif stage == "fingerprint-done":
-            console.print(f"identified [green]{data['identified']}[/green] device(s)")
+            console.print(f"identified [green]{data['identified']}[/green] camera-class device(s)")
         elif stage == "rtsp-media-done":
             console.print(f"  [dim]{data['host']}[/dim] media: {data['streams']} stream(s)")
         elif stage == "ssdp-done":

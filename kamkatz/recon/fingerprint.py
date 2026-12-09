@@ -26,6 +26,21 @@ from ..scope import ScopePolicy
 
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _REALM = re.compile(r'realm="?([^",]+)"?', re.I)
+#: a needle that is one alphanumeric token (a brand or field name)
+_WORDLIKE_NEEDLE = re.compile(r"[a-z0-9]+\Z")
+
+
+def _contains(needle: str, haystack: str) -> bool:
+    """Match brand words as whole tokens, phrases and paths as substrings.
+
+    A plain substring test identifies almost any web page as "ACTi", because
+    ``"acti"`` occurs inside "action", "active" and "authentication".
+    """
+    if not needle:
+        return False
+    if _WORDLIKE_NEEDLE.match(needle):
+        return re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", haystack) is not None
+    return needle in haystack
 #: bodies on these devices are small; more than this is almost certainly not useful
 _MAX_BODY = 200_000
 #: snippet exposed in service extra (session tokens redacted, never full HTML)
@@ -141,6 +156,24 @@ DEVICE_TYPE_HINTS = {
     "camera": ("ipc", "ip camera", "network camera", "webcam", "ipcam", "camera"),
 }
 
+#: phrases that only appear on router / modem / gateway management surfaces.
+#: Checked before the camera hints because ISP routers often ship GoAhead-style
+#: login pages that look nothing like a camera but share its generic web stack.
+_GATEWAY_HINTS = (
+    "internetgatewaydevice",
+    "wanipconnection",
+    "wanpppconnection",
+    "port forwarding",
+    "virtual server",
+    "dhcp server",
+    "wireless settings",
+    "wireless configuration",
+    "mac filter",
+    "wlan configuration",
+    "router configuration",
+    "modem configuration",
+)
+
 
 class Evidence:
     """Bag of observations collected from a device, scored against the vendor DB."""
@@ -156,6 +189,11 @@ class Evidence:
         self.ports: set[int] = set()
         self.rtsp = ""
         self.onvif = ""
+        #: the web server answers every path with the same page, so path and body
+        #: evidence cannot discriminate between vendors (captive portals and many
+        #: consumer routers behave this way).
+        self.catch_all = False
+        self.catch_all_bodies: set[str] = set()
 
     def add_response(self, resp: object, body: str = "") -> None:
         headers = getattr(resp, "headers", {}) or {}
@@ -180,35 +218,42 @@ class Evidence:
     def _matches(self, rule: kb.Rule) -> bool:
         needle = rule.value.lower()
         if rule.kind == "server":
-            return needle in self.server.lower()
+            return _contains(needle, self.server.lower())
         if rule.kind == "realm":
-            return any(needle in r.lower() for r in self.realms)
+            return any(_contains(needle, r.lower()) for r in self.realms)
         if rule.kind == "title":
-            return any(needle in t.lower() for t in self.titles)
+            return any(_contains(needle, t.lower()) for t in self.titles)
         if rule.kind == "body":
-            return any(needle in b.lower() for b in self.bodies)
+            return any(
+                _contains(needle, b.lower())
+                for b in self.bodies
+                if hashlib.sha256(b.encode("utf-8", "replace")).hexdigest()
+                not in self.catch_all_bodies
+            )
         if rule.kind == "cookie":
-            return any(needle in c.lower() for c in self.cookies)
+            return any(_contains(needle, c.lower()) for c in self.cookies)
         if rule.kind == "header":
             if ":" not in rule.value:
-                return any(needle in f"{k}: {v}".lower() for k, v in self.headers)
+                return any(_contains(needle, f"{k}: {v}".lower()) for k, v in self.headers)
             name, _, val = rule.value.partition(":")
             name, val = name.strip().lower(), val.strip().lower()
-            return any(k == name and val in v.lower() for k, v in self.headers)
+            return any(k == name and _contains(val, v.lower()) for k, v in self.headers)
         if rule.kind == "port":
             return int(rule.value) in self.ports if rule.value.isdigit() else False
         if rule.kind == "rtsp":
-            return needle in self.rtsp.lower()
+            return _contains(needle, self.rtsp.lower())
         if rule.kind == "onvif":
-            return needle in self.onvif.lower()
+            return _contains(needle, self.onvif.lower())
         if rule.kind == "path":
+            if self.catch_all:
+                return False
             hit = self.paths.get(rule.value)
             if not hit:
                 return False
             status, body = hit
             if rule.status and status not in rule.status:
                 return False
-            return all(c.lower() in body.lower() for c in rule.contains)
+            return all(_contains(c.lower(), body.lower()) for c in rule.contains)
         return False
 
     def score(self) -> tuple[str, float, list[str], list[str]]:
@@ -233,6 +278,8 @@ class Evidence:
         parts += [b[:2000] for b in self.bodies[:3]]
         parts += [body for _, body in list(self.paths.values())[:6]]
         haystack = " ".join(parts).lower()
+        if any(hint in haystack for hint in _GATEWAY_HINTS):
+            return "gateway"
         for dtype, needles in DEVICE_TYPE_HINTS.items():
             if any(n in haystack for n in needles):
                 return dtype
@@ -363,6 +410,25 @@ async def _collect_http(device: Device, svc: Service, probe: HttpProbe, ev: Evid
         rules.extend(vendor.probe_paths())
     else:
         rules.extend(r for _, r in db.all_probe_paths())
+    # Probe a path that cannot exist.  If the server answers it with the same page
+    # it serves for real paths, its 200s carry no information (captive portals and
+    # many consumer routers answer everything), so path/body evidence is dropped.
+    catch_all_status: int | None = None
+    catch_all_text = ""
+    dummy = await probe.get(base + "/kamkatz-probe-nonexistent-page-9f3c1a")
+    if dummy is not None and dummy.status_code == 200:
+        catch_all_status = dummy.status_code
+        catch_all_text = _text(dummy)
+        dummy_hash = hashlib.sha256(catch_all_text.encode("utf-8", "replace")).hexdigest()
+        if any(
+            hashlib.sha256(b.encode("utf-8", "replace")).hexdigest() == dummy_hash
+            for b in ev.bodies
+        ):
+            # the page we fetched from a "real" URL is byte-identical to the page
+            # served for a URL that cannot exist - it carries no vendor signal.
+            ev.catch_all = True
+            ev.catch_all_bodies.add(dummy_hash)
+            extra["http_catch_all"] = True
     seen: set[str] = set()
     for rule in rules:
         if rule.value in seen or rule.value in ev.paths:
@@ -371,7 +437,19 @@ async def _collect_http(device: Device, svc: Service, probe: HttpProbe, ev: Evid
         r = await probe.get(base + rule.value)
         if r is None:
             continue
-        ev.paths[rule.value] = (r.status_code, _text(r)[:4000])
+        text = _text(r)
+        if (
+            catch_all_status is not None
+            and r.status_code == catch_all_status
+            and text == catch_all_text
+        ):
+            ev.catch_all = True
+            ev.catch_all_bodies.add(
+                hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+            )
+            extra["http_catch_all"] = True
+            continue
+        ev.paths[rule.value] = (r.status_code, text[:4000])
         ev.add_response(r)
 
 

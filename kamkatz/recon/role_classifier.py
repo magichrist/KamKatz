@@ -104,6 +104,8 @@ class DeviceRoleClassifier:
         )
         is_mgmt = svc.port in self.MGMT_PORTS or any(k in name for k in ("http", "https"))
         is_sip = svc.port in self.SIP_PORTS or "sip" in name
+        is_dns = svc.port == 53 or "dns" in name
+        is_dhcp = svc.port in (67, 68) or "dhcp" in name
 
         open_ = svc.state is not None and svc.state.value == "open"
         weight = self._STRONG if open_ else self._WEAK
@@ -126,6 +128,14 @@ class DeviceRoleClassifier:
             scores[DeviceRole.INTERCOM] += weight
             scores[DeviceRole.GATEWAY] += weight * 0.5
             reasons.append(f"SIP/intercom signalling on {svc.host}:{svc.port}")
+        if is_dns:
+            # a host answering DNS for the network is a router/gateway far more
+            # often than it is a camera.
+            scores[DeviceRole.GATEWAY] += self._MODERATE if open_ else self._WEAK
+            reasons.append(f"DNS service on {svc.host}:{svc.port}")
+        if is_dhcp:
+            scores[DeviceRole.GATEWAY] += weight
+            reasons.append(f"DHCP service on {svc.host}:{svc.port}")
 
         if "onvif" in text:
             scores[DeviceRole.CAMERA] += self._STRONG
@@ -176,6 +186,14 @@ class DeviceRoleClassifier:
             scores[DeviceRole.CAMERA] += self._WEAK
             scores[DeviceRole.GATEWAY] += self._WEAK
             reasons.append("SSDP UPnP device advertised")
+        attrs = " ".join(str(v) for v in (obs.attributes or {}).values()).lower()
+        if any(
+            marker in attrs
+            for marker in ("internetgatewaydevice", "wanipconnection", "wanpppconnection")
+        ):
+            # UPnP IGD is a router/modem role, not a camera role.
+            scores[DeviceRole.GATEWAY] += self._STRONG
+            reasons.append("UPnP internet-gateway device advertised")
         if "rtsp" in text:
             scores[DeviceRole.CAMERA] += self._MODERATE
             reasons.append("RTSP media observed")
