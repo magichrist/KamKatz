@@ -1,8 +1,7 @@
 """Behaviour of the reconciled KAMKATZ 2.0 CLI families.
 
 The new spellings must reuse the existing machinery instead of forking it:
-``scope`` shares the ``profile`` renderer, ``targets`` shares the scan
-expansion, ``plan`` is ``scan --dry-run``, ``vuln`` reads the existing
+expansion, ``vuln`` reads the existing
 knowledge base and ``assets`` delegates to the inventory and traffic-history
 handlers.
 """
@@ -15,64 +14,6 @@ from pathlib import Path
 import pytest
 
 from kamkatz.cli import main
-from kamkatz.scope import parse_scope, save_scope
-
-SCOPE_DOC = {
-    "schema_version": 1,
-    "scope_id": "test-lab",
-    "operator": "tester",
-    "engagement": "unit-test",
-    "authorized": ["192.0.2.0/24"],
-    "exclusions": ["192.0.2.250"],
-    "allowed_interfaces": ["en0"],
-    "discovery_methods": ["tcp-connect"],
-    "allowed_action_classes": ["safe-read-only"],
-    "allowed_ports": [80, 443],
-    "allowed_protocols": ["tcp", "http"],
-    "credentials": [],
-    "external_services": [],
-    "max_hosts": 512,
-    "max_requests": 5,
-    "rate_limit": 2.0,
-    "concurrency": 2,
-    "max_response_bytes": 262144,
-    "max_duration_seconds": 60.0,
-    "approvals": [{"approver": "lead", "decision": "approved"}],
-}
-
-
-def _scope_file(tmp_path: Path) -> Path:
-    path = tmp_path / "scope.yaml"
-    save_scope(parse_scope(SCOPE_DOC), path)
-    return path
-
-
-# ------------------------------------------------------------------ scope family
-
-
-@pytest.mark.parametrize("action", ["validate", "explain"])
-def test_scope_matches_profile_output(
-    action: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    path = _scope_file(tmp_path)
-
-    assert main(["profile", action, str(path)]) == 0
-    profile_out = capsys.readouterr().out
-
-    assert main(["scope", action, str(path)]) == 0
-    scope_out = capsys.readouterr().out
-
-    assert scope_out == profile_out
-
-
-def test_scope_rejects_garbage(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    bad = tmp_path / "bad.yaml"
-    bad.write_text("not: a-scope\n", encoding="utf-8")
-    assert main(["scope", "validate", str(bad)]) == 2
-    assert "invalid scope/policy profile" in capsys.readouterr().out
-
 
 # ---------------------------------------------------------------- targets family
 
@@ -105,34 +46,6 @@ def test_targets_validate_accepts_and_rejects(capsys: pytest.CaptureFixture[str]
 
     assert main(["targets", "validate", "not a target!"]) == 2
     assert "unrecognised target" in capsys.readouterr().out
-
-
-# ------------------------------------------------------------------- plan family
-
-
-def test_plan_reuses_scan_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
-    from kamkatz import cli as cli_module
-
-    captured: dict[str, object] = {}
-
-    def fake_scan(_console, args):
-        captured["args"] = args
-        return 0
-
-    monkeypatch.setattr(cli_module, "cmd_scan", fake_scan)
-    assert main(["plan", "192.0.2.0/30", "--profile", "quick"]) == 0
-
-    args = captured["args"]
-    assert args.dry_run is True
-    assert args.profile == "quick"
-    assert args.targets == ["192.0.2.0/30"]
-
-
-def test_plan_prints_a_plan_without_scanning(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["plan", "192.0.2.0/30"]) == 0
-    out = capsys.readouterr().out
-    assert "no network activity" in out
-    assert "2 host(s) in the plan" in out
 
 
 # ------------------------------------------------------------------- vuln family

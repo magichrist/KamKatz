@@ -18,17 +18,16 @@ Every command also supports `-h` / `--help`.
 1. [Conventions](#1-conventions)
 2. [Targets and scan options](#2-targets-and-scan-options)
 3. [Scan modes: scan, assess, discover, inspect](#3-scan-modes)
-4. [Planning and scope: plan, targets, scope, profile](#4-planning-and-scope)
+4. [Targets and profiles](#4-targets-and-profiles)
 5. [Knowledge and adapters: checks, protocols, vendors, vuln](#5-knowledge-and-adapters)
 6. [Artifact import: templates, nse, poc](#6-artifact-import)
 7. [Camera and media: camera, capture, traffic, replay, playback](#7-camera-and-media)
-8. [Assets and evidence: assets, inventory, evidence, suppress](#8-assets-and-evidence)
-9. [Bundles: export, import](#9-bundles)
-10. [Firmware](#10-firmware)
-11. [Metasploit and integrations](#11-metasploit-and-integrations)
-12. [Operations: data, release, config, doctor, version, completion, tui](#12-operations)
-13. [Default locations](#13-default-locations)
-14. [Exit codes](#14-exit-codes)
+8. [Assets and evidence: assets, inventory, evidence](#8-assets-and-evidence)
+9. [Firmware](#9-firmware)
+10. [Metasploit and integrations](#10-metasploit-and-integrations)
+11. [Operations: data, config, doctor, version, completion, tui](#11-operations)
+12. [Default locations](#12-default-locations)
+13. [Exit codes](#13-exit-codes)
 
 ---
 
@@ -180,24 +179,9 @@ Focused single-target recon summary. `--dry-run` only validates and prints the t
 
 ---
 
-## 4. Planning and scope
+## 4. Targets and profiles
 
-### 4.1 `kamkatz plan`
-
-```
-kamkatz plan [targets ...] [-f FILE] [--profile PROFILE] [--scope FILE]
-```
-
-Dry-run of the scan plan. It validates targets and scope and prints the host plan without opening a socket. Same target syntax as a scan.
-
-| Argument | Meaning |
-| --- | --- |
-| `targets ...` | Targets to plan |
-| `-f FILE`, `--file FILE` | Target list file |
-| `--profile PROFILE` | Port profile to plan |
-| `--scope FILE` | Scope YAML file |
-
-### 4.2 `kamkatz targets`
+### 4.1 `kamkatz targets`
 
 ```
 kamkatz targets expand [targets ...] [-f FILE]
@@ -209,19 +193,7 @@ kamkatz targets validate [targets ...] [-f FILE]
 | `expand` | Print every host a target list expands to |
 | `validate` | Check that a target list parses and print the host count |
 
-### 4.3 `kamkatz scope`
-
-```
-kamkatz scope validate FILE
-kamkatz scope explain FILE
-```
-
-| Subcommand | Meaning |
-| --- | --- |
-| `validate` | Validate a scope/policy YAML file |
-| `explain` | Explain what the file permits |
-
-### 4.4 `kamkatz profile`
+### 4.2 `kamkatz profile`
 
 ```
 kamkatz profile list
@@ -570,59 +542,9 @@ kamkatz evidence verify EVIDENCE_ID [--dir DIR]
 
 `verify` re-hashes the artifact and compares it with its stored SHA-256.
 
-### 8.4 `kamkatz suppress`
-
-```
-kamkatz suppress [--registry FILE] add FINDING_KEY --reason TEXT --expires DAYS [--operator NAME] [--scope ID] [--not-accepted-risk]
-kamkatz suppress [--registry FILE] list [--active | --expired] [--json]
-kamkatz suppress [--registry FILE] remove SUPPRESSION_ID
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--registry FILE` | `.kamkatz-suppressions.json` | Suppression registry |
-| `FINDING_KEY` | required | `host/port/cve/source` |
-| `--reason TEXT` | required | Why the risk is accepted |
-| `--expires DAYS` | required | Expiry in days |
-| `--operator NAME` | current user | Who accepted the risk |
-| `--scope ID` | none | Engagement scope id |
-| `--not-accepted-risk` | off | Mark as suppressed/false-positive instead of accepted-risk |
-
 ---
 
-## 9. Bundles
-
-### 9.1 `kamkatz export`
-
-```
-kamkatz export bundle --out FILE [--run PATH ...] [--inventory DIR] [--suppressions FILE] [--evidence FILE] [--schema-version N]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--out FILE` | required | Bundle file to write |
-| `--run PATH` | none | Run document file or directory (repeatable) |
-| `--inventory DIR` | `.kamkatz-inventory` | Asset inventory directory |
-| `--suppressions FILE` | `.kamkatz-suppressions.json` | Suppression registry |
-| `--evidence FILE` | none | Evidence manifest JSON |
-| `--schema-version N` | current | Bundle schema version |
-
-### 9.2 `kamkatz import`
-
-```
-kamkatz import bundle FILE [--to-version N] [--out DIR] [--json]
-```
-
-| Argument | Meaning |
-| --- | --- |
-| `FILE` | Bundle file to import |
-| `--to-version N` | Migrate every document to this schema version |
-| `--out DIR` | Materialize the bundle into this directory |
-| `--json` | Machine-readable summary |
-
----
-
-## 10. Firmware
+## 9. Firmware
 
 `kamkatz firmware` is an offline analysis workspace. Firmware is untrusted input and is never executed. Emulation only runs through an isolated, resource-limited external tool (FirmAE).
 
@@ -655,9 +577,9 @@ kamkatz firmware report ANALYSIS_ID [--out DIR] [--json]
 
 ---
 
-## 11. Metasploit and integrations
+## 10. Metasploit and integrations
 
-### 11.1 `kamkatz msf`
+### 10.1 `kamkatz msf`
 
 ```
 kamkatz msf status [--path DIR] [--rpc-url URL]
@@ -675,7 +597,7 @@ RPC options for `check` and `run`: `--scope FILE`, `--rpc-host` (default `127.0.
 
 The RPC token is never accepted on the command line: use a `0600` secret file or an OS-keychain credential reference. `check` runs `module.check` only. `run` is intrusive, needs `--confirm-impact` plus an interactive confirmation, and is recorded in the append-only audit log. `--dry-run` prints the impact preview and stops.
 
-### 11.2 `kamkatz integrations`
+### 10.2 `kamkatz integrations`
 
 ```
 kamkatz integrations list
@@ -684,9 +606,9 @@ kamkatz integrations doctor [--path DIR] [--json]
 
 ---
 
-## 12. Operations
+## 11. Operations
 
-### 12.1 `kamkatz data`
+### 11.1 `kamkatz data`
 
 ```
 kamkatz data list [--store DIR] [--json]
@@ -708,19 +630,7 @@ kamkatz data verify PATH [--key-file FILE] [--env NAME] [--json]
 
 The HMAC key is never passed as an argument.
 
-### 12.2 `kamkatz release`
-
-```
-kamkatz release check [--root DIR] [--json]
-kamkatz release notes [--path FILE]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--root DIR` | this checkout | Repository root |
-| `--path FILE` | `RELEASE_NOTES.md` | Release notes file |
-
-### 12.3 `kamkatz config`
+### 11.2 `kamkatz config`
 
 ```
 kamkatz config show [--file FILE]
@@ -736,7 +646,7 @@ kamkatz config validate [FILE]
 
 Configuration provides defaults only; explicit command-line flags always win.
 
-### 12.4 `kamkatz doctor`
+### 11.3 `kamkatz doctor`
 
 ```
 kamkatz doctor [--json]
@@ -744,13 +654,13 @@ kamkatz doctor [--json]
 
 Reports platform support, required runtime libraries and optional external tools.
 
-### 12.5 `kamkatz version`
+### 11.4 `kamkatz version`
 
 ```
 kamkatz version [--json]
 ```
 
-### 12.6 `kamkatz completion`
+### 11.5 `kamkatz completion`
 
 ```
 kamkatz completion {bash|zsh|fish}
@@ -758,7 +668,7 @@ kamkatz completion {bash|zsh|fish}
 
 Prints a shell completion script generated from the argparse parsers.
 
-### 12.7 TUI
+### 11.6 TUI
 
 ```
 kamkatz tui
@@ -769,7 +679,7 @@ Keyboard-first terminal UI. It accepts the same target list, `--profile`, `--con
 
 ---
 
-## 13. Default locations
+## 12. Default locations
 
 | Path | Used by |
 | --- | --- |
@@ -793,7 +703,7 @@ All of these are local. Nothing is uploaded.
 
 ---
 
-## 14. Exit codes
+## 13. Exit codes
 
 | Code | Meaning |
 | --- | --- |

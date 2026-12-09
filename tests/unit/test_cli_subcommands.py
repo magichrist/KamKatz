@@ -35,8 +35,7 @@ def test_spec_command_families_are_wired() -> None:
     for name in (
         "scan", "assess", "discover", "inspect", "inventory", "profile", "checks",
         "protocols", "vendors", "firmware", "msf", "integrations", "templates", "nse",
-        "poc", "evidence", "suppress", "export", "import", "doctor", "data",
-        "release", "completion", "version", "config",
+        "poc", "evidence", "doctor", "data", "completion", "version", "config",
     ):
         assert name in SUBCOMMANDS
 
@@ -279,3 +278,16 @@ def test_config_parsers_build() -> None:
     assert _build_profile_parser().prog == "kamkatz profile"
     assert _build_protocols_parser().prog == "kamkatz protocols"
     assert _build_config_parser().prog == "kamkatz config"
+
+
+def test_removed_command_families_are_not_registered() -> None:
+    """These families were deliberately removed; they must stay unavailable."""
+    for name in ("plan", "scope", "export", "import", "suppress", "release"):
+        assert name not in SUBCOMMANDS
+
+
+def test_removed_command_names_are_treated_as_targets() -> None:
+    # They are no longer subcommands; an unrecognized token falls through to
+    # the ordinary target parser instead of dispatching to a dead family.
+    for name in ("plan", "scope", "export", "import", "suppress", "release"):
+        assert build_parser().parse_args([name]).targets == [name]

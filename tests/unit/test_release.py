@@ -1,12 +1,10 @@
 """Unit tests for release readiness checks.
 
 Code only: the checks inspect the repository tree and the installed runtime, and
-the CLI tests read only a temporary release-notes file.
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -187,38 +185,3 @@ def test_cli_help_smoke_passes() -> None:
     assert result["status"] == "pass", result
 
 
-# ------------------------------------------------------------------------ CLI
-def test_release_cli_check_is_blocked(capsys) -> None:
-    from kamkatz.cli import main
-
-    assert main(["release", "check"]) == 1
-    output = capsys.readouterr().out
-    assert "mechanical checks" in output
-    assert "release blocked" in output
-
-
-def test_release_cli_check_json(capsys) -> None:
-    from kamkatz.cli import main
-
-    assert main(["release", "check", "--json"]) == 1
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["ready"] is False
-    assert payload["blocked_reasons"]
-
-
-def test_release_cli_notes_prints_the_file(tmp_path: Path, capsys) -> None:
-    from kamkatz.cli import main
-
-    notes = tmp_path / "notes.md"
-    notes.write_text("# Notes\n\nComplete device coverage is NOT claimed.\n", encoding="utf-8")
-    assert main(["release", "notes", "--path", str(notes)]) == 0
-    output = capsys.readouterr().out
-    assert "Notes" in output
-    assert "NOT claimed" in output
-
-
-def test_release_cli_notes_missing_file(tmp_path: Path, capsys) -> None:
-    from kamkatz.cli import main
-
-    assert main(["release", "notes", "--path", str(tmp_path / "absent.md")]) == 1
-    assert "not found" in capsys.readouterr().out

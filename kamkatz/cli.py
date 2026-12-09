@@ -23,7 +23,6 @@ from .core import kb
 from .core.engine import ScanOptions
 from .core.models import Device, Severity
 from .core.net import PORT_PROFILES, NetConfig, profile_ports
-from .core.runmeta import default_operator
 from .core.targets import TargetError, iter_targets
 from .firmware.coverage import generate_coverage_report, load_vendor_profiles
 from .recon.fingerprint_fusion import FingerprintFusion
@@ -38,19 +37,6 @@ from .report import console as console_report
 from .scope import ScopeError, ScopePolicy, load_scope
 from .services import AssessmentService, ScopeService
 from .storage.asset_history import DEFAULT_HISTORY_PATH, AssetHistory
-from .storage.io import write_private_json
-from .storage.migrations import (
-    DEFAULT_BUNDLE_VERSION,
-    Bundle,
-    export_bundle,
-    import_bundle,
-)
-from .storage.suppression import (
-    DEFAULT_SUPPRESSION_PATH,
-    Suppression,
-    SuppressionError,
-    SuppressionRegistry,
-)
 from .templates import loader as template_loader
 
 USAGE = """\
@@ -86,19 +72,12 @@ USAGE = """\
   kamkatz evidence list [--run ID]      list stored evidence artifacts
   kamkatz evidence show <evidence-id>   show one evidence record
   kamkatz evidence verify <evidence-id> verify stored evidence against its hash
-  kamkatz suppress add <key> --reason TEXT --expires DAYS
-  kamkatz suppress list [--active|--expired]
-  kamkatz suppress remove <id>          delete one accepted-risk decision
-  kamkatz export bundle --out FILE      export runs, assets, evidence, suppressions
-  kamkatz import bundle FILE           verify (and optionally restore) a bundle
   kamkatz data list                    installed offline data packs
   kamkatz data validate DIR            validate a pack before installing it
   kamkatz data update DIR --offline    install/update a pack from a local bundle
   kamkatz data rollback PACK           restore the previous pack version
   kamkatz data sign DIR --key-id ID    sign a pack (key from env/file, never argv)
   kamkatz data verify DIR              verify a pack signature
-  kamkatz release check                mechanical release checks and blockers
-  kamkatz release notes                print the release notes
   kamkatz completion bash|zsh|fish      print a shell completion script
   kamkatz version                      version and runtime information
   kamkatz capture interfaces           bounded, scope-checked camera traffic capture
@@ -108,9 +87,7 @@ USAGE = """\
   kamkatz playback FILE                play a recorded media file
   kamkatz camera streams <asset>       live view; camera capabilities/controls/ptz
   kamkatz assets list|show             inventoried assets; assets traffic-history <asset>
-  kamkatz scope validate|explain FILE  validate or explain a scope/policy file
   kamkatz targets expand|validate ...  expand or validate target specifications
-  kamkatz plan 192.168.1.0/24           dry-run the scan plan (no network activity)
   kamkatz vuln list|search|show         browse the vulnerability knowledge base
 """
 
@@ -149,12 +126,8 @@ SUBCOMMANDS: tuple[str, ...] = (
     "nse",
     "poc",
     "evidence",
-    "suppress",
-    "export",
-    "import",
     "doctor",
     "data",
-    "release",
     "completion",
     "version",
     "config",
@@ -165,9 +138,7 @@ SUBCOMMANDS: tuple[str, ...] = (
     "replay",
     "playback",
     "assets",
-    "scope",
     "targets",
-    "plan",
     "vuln",
 )
 
@@ -335,76 +306,7 @@ def _build_evidence_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _build_suppress_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for accepted-risk suppression management."""
-    p = argparse.ArgumentParser(prog="kamkatz suppress", add_help=True)
-    p.add_argument(
-        "--registry", default=str(DEFAULT_SUPPRESSION_PATH), help="suppression registry file"
-    )
-    sub = p.add_subparsers(dest="suppress_command")
-    add = sub.add_parser("add", help="accept the risk of one finding key")
-    add.add_argument("finding_key", help="host/port/cve/source")
-    add.add_argument("--reason", required=True, help="why the risk is accepted")
-    add.add_argument(
-        "--expires", type=int, required=True, metavar="DAYS",
-        help="expire after DAYS days",
-    )
-    add.add_argument(
-        "--operator", default="", help="who accepted the risk (default: current user)"
-    )
-    add.add_argument("--scope", default="", dest="scope_id", help="engagement scope id")
-    add.add_argument(
-        "--not-accepted-risk", action="store_true",
-        help="mark as suppressed/false-positive instead of accepted-risk",
-    )
-    listing = sub.add_parser("list", help="list suppressions")
-    group = listing.add_mutually_exclusive_group()
-    group.add_argument("--active", action="store_true", help="only entries still in effect")
-    group.add_argument("--expired", action="store_true", help="only expired entries")
-    listing.add_argument("--json", action="store_true", help="machine-readable output")
-    remove = sub.add_parser("remove", help="delete one suppression by id")
-    remove.add_argument("suppression_id")
-    return p
 
-
-def _build_export_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``export`` (currently only ``bundle``)."""
-    p = argparse.ArgumentParser(prog="kamkatz export", add_help=True)
-    sub = p.add_subparsers(dest="export_command")
-    bundle = sub.add_parser("bundle", help="export runs, assets, evidence and suppressions")
-    bundle.add_argument("--out", required=True, help="bundle file to write")
-    bundle.add_argument(
-        "--run", action="append", default=[], dest="runs",
-        help="run report file or directory (repeatable)",
-    )
-    bundle.add_argument(
-        "--inventory", default=".kamkatz-inventory", help="asset inventory directory"
-    )
-    bundle.add_argument(
-        "--suppressions", default=str(DEFAULT_SUPPRESSION_PATH),
-        help="suppression registry file",
-    )
-    bundle.add_argument("--evidence", default="", help="evidence manifest JSON file")
-    bundle.add_argument(
-        "--schema-version", type=int, default=DEFAULT_BUNDLE_VERSION,
-        help=f"bundle schema version (default {DEFAULT_BUNDLE_VERSION})",
-    )
-    return p
-
-
-def _build_import_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``import`` (currently only ``bundle``)."""
-    p = argparse.ArgumentParser(prog="kamkatz import", add_help=True)
-    sub = p.add_subparsers(dest="import_command")
-    bundle = sub.add_parser("bundle", help="verify (and optionally restore) an engagement bundle")
-    bundle.add_argument("file", help="bundle file to import")
-    bundle.add_argument(
-        "--to-version", type=int, default=None,
-        help="migrate every document to this schema version",
-    )
-    bundle.add_argument("--out", default="", help="materialize the bundle into this directory")
-    bundle.add_argument("--json", action="store_true", help="machine-readable summary")
-    return p
 
 
 def _build_vendors_parser() -> argparse.ArgumentParser:
@@ -869,29 +771,6 @@ def _build_data_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _build_release_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``release`` (readiness checks and notes)."""
-    p = argparse.ArgumentParser(
-        prog="kamkatz release",
-        add_help=True,
-        description=(
-            "Release discipline: run the mechanical readiness checks or print the "
-            "release notes. A release is never claimed automatically."
-        ),
-    )
-    sub = p.add_subparsers(dest="release_command")
-
-    check = sub.add_parser("check", help="run the mechanical release checks")
-    check.add_argument("--root", default=None, help="repository root (default: this checkout)")
-    check.add_argument("--json", action="store_true", dest="as_json",
-                       help="machine-readable output")
-
-    notes = sub.add_parser("notes", help="print the release notes")
-    notes.add_argument(
-        "--path", default="RELEASE_NOTES.md", help="release notes file (default RELEASE_NOTES.md)"
-    )
-    return p
-
 
 def _build_version_parser() -> argparse.ArgumentParser:
     """Dedicated parser for ``version`` (version plus runtime information)."""
@@ -1068,19 +947,6 @@ def _build_assets_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _build_scope_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
-        prog="kamkatz scope",
-        add_help=True,
-        description="Validate or explain a scope/policy YAML file.",
-    )
-    sub = p.add_subparsers(dest="scope_command", metavar="COMMAND")
-    validate = sub.add_parser("validate", help="validate a scope/policy YAML file")
-    validate.add_argument("file")
-    explain = sub.add_parser("explain", help="explain what a scope/policy YAML file permits")
-    explain.add_argument("file")
-    return p
-
 
 def _add_target_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
@@ -1104,22 +970,6 @@ def _build_targets_parser() -> argparse.ArgumentParser:
     _add_target_arguments(validate)
     return p
 
-
-def _build_plan_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
-        prog="kamkatz plan",
-        add_help=True,
-        description=(
-            "Dry-run the scan plan: scope and targets are validated and the plan is "
-            "printed, with no network activity."
-        ),
-    )
-    _add_target_arguments(p)
-    p.add_argument(
-        "--profile", choices=sorted(PORT_PROFILES), default=None, help="port profile to plan"
-    )
-    p.add_argument("--scope", metavar="FILE", default=None, help="scope YAML file")
-    return p
 
 
 def _add_vuln_filters(command: argparse.ArgumentParser) -> None:
@@ -4062,193 +3912,9 @@ def cmd_evidence(console: Console, args: argparse.Namespace) -> int:
     return 2
 
 
-def cmd_suppress(console: Console, args: argparse.Namespace) -> int:
-    registry = SuppressionRegistry(args.registry)
-    if args.suppress_command == "add":
-        if args.expires is not None and args.expires < 0:
-            console.print("[red]--expires must be zero or more days[/red]")
-            return 2
-        now = time.time()
-        suppression = Suppression(
-            finding_key=args.finding_key,
-            reason=args.reason,
-            operator=args.operator or default_operator(),
-            created_at=now,
-            expires_at=None if args.expires is None else now + args.expires * 86400,
-            accepted_risk=not args.not_accepted_risk,
-            scope_id=args.scope_id,
-        )
-        try:
-            registry.add(suppression)
-        except SuppressionError as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 2
-        console.print(
-            f"[green]suppressed[/green] {suppression.finding_key} "
-            f"({suppression.suppression_id}), expires {suppression.expires_at_iso or 'never'}"
-        )
-        return 0
-    if args.suppress_command == "list":
-        if args.active:
-            entries = registry.active()
-        elif args.expired:
-            entries = registry.expired()
-        else:
-            entries = registry.all()
-        if args.json:
-            console.print(
-                json.dumps([item.to_dict() for item in entries], indent=2), soft_wrap=True
-            )
-            return 0
-        if not entries:
-            console.print("[dim]no suppressions[/dim]")
-            return 0
-        now = time.time()
-        for item in entries:
-            state = "expired" if item.is_expired(now) else "active"
-            label = "accepted-risk" if item.accepted_risk else "suppressed"
-            console.print(
-                f"{item.suppression_id}  {state}  {label}  {item.finding_key}  "
-                f"expires {item.expires_at_iso or 'never'}  {item.reason} ({item.operator})"
-            )
-        return 0
-    if args.suppress_command == "remove":
-        if registry.remove(args.suppression_id):
-            console.print(f"removed {args.suppression_id}")
-            return 0
-        console.print(f"[red]suppression not found: {args.suppression_id}[/red]")
-        return 1
-    console.print("[red]suppress subcommand required: add | list | remove[/red]")
-    return 2
 
 
-def cmd_export(console: Console, args: argparse.Namespace) -> int:
-    if args.export_command != "bundle":
-        console.print("[red]export subcommand required: bundle[/red]")
-        return 2
-    try:
-        runs = [_load_run_document(item) for item in args.runs]
-        assets = AssetStore(args.inventory).list()
-        suppression_path = Path(args.suppressions)
-        suppressions = (
-            SuppressionRegistry(suppression_path).all() if suppression_path.is_file() else []
-        )
-        evidence = _read_json(Path(args.evidence)) if args.evidence else []
-    except (OSError, ValueError) as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 1
-    try:
-        path = export_bundle(
-            runs,
-            assets,
-            evidence,
-            suppressions,
-            args.out,
-            schema_version=args.schema_version,
-            tool_version=__version__,
-        )
-    except (OSError, ValueError) as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 1
-    console.print(
-        f"exported bundle: [bold]{path}[/bold] "
-        f"({len(runs)} run(s), {len(assets)} asset(s), {len(suppressions)} suppression(s))"
-    )
-    return 0
 
-
-def _run_identity(document: Any, fallback: str = "run") -> str:
-    """Stable human label for a run document: explicit id/label first."""
-    data = document if isinstance(document, dict) else {}
-    run = data.get("run") if isinstance(data.get("run"), dict) else {}
-    for candidate in (
-        data.get("run_id"),
-        run.get("run_id"),
-        run.get("label"),
-        data.get("label"),
-    ):
-        text = "" if candidate is None else str(candidate).strip()
-        if text:
-            return text
-    return fallback
-
-
-def _materialize_bundle(bundle: Bundle, directory: Path) -> list[Path]:
-    """Restore a bundle's documents under ``directory`` with private permissions."""
-    written: list[Path] = []
-    for index, document in enumerate(bundle.runs):
-        run_id = _run_identity(document, f"run-{index:02d}")
-        safe = "".join(char if char.isalnum() or char in ("-", "_") else "_" for char in run_id)
-        written.append(
-            write_private_json(directory / "runs" / f"{index:02d}-{safe}.json", document)
-        )
-    for index, asset in enumerate(bundle.assets):
-        asset_id = str(asset.get("asset_id") or asset.get("host") or f"asset-{index:02d}")
-        safe = "".join(char if char.isalnum() or char in ("-", "_") else "_" for char in asset_id)
-        written.append(write_private_json(directory / "inventory" / f"{safe}.json", asset))
-    if bundle.suppressions:
-        written.append(
-            write_private_json(
-                directory / "suppressions.json",
-                {
-                    "kind": "suppression_registry",
-                    "schema_version": max(
-                        (int(item.get("schema_version", 1)) for item in bundle.suppressions),
-                        default=1,
-                    ),
-                    "suppressions": bundle.suppressions,
-                },
-            )
-        )
-    if bundle.evidence_manifest:
-        written.append(
-            write_private_json(directory / "evidence-manifest.json", bundle.evidence_manifest)
-        )
-    return written
-
-
-def cmd_import(console: Console, args: argparse.Namespace) -> int:
-    if args.import_command != "bundle":
-        console.print("[red]import subcommand required: bundle[/red]")
-        return 2
-    try:
-        bundle = import_bundle(args.file)
-        if args.to_version is not None:
-            bundle = bundle.migrate_to(args.to_version)
-    except (OSError, ValueError) as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 1
-    problems = bundle.validate()
-    if problems:
-        console.print("[red]bundle validation failed:[/red]")
-        for problem in problems:
-            console.print(f"  - {problem}")
-        return 1
-    counts = bundle.counts()
-    if args.json:
-        console.print(
-            json.dumps(
-                {
-                    "source": bundle.source_path,
-                    "schema_version": bundle.schema_version,
-                    "created_at": bundle.created_at,
-                    "tool_version": bundle.tool_version,
-                    "counts": counts,
-                },
-                indent=2,
-            ),
-            soft_wrap=True,
-        )
-    else:
-        console.print(f"bundle {bundle.source_path} (schema v{bundle.schema_version})")
-        console.print(
-            f"  runs: {counts['runs']}  assets: {counts['assets']}  "
-            f"evidence: {counts['evidence']}  suppressions: {counts['suppressions']}"
-        )
-    if args.out:
-        written = _materialize_bundle(bundle, Path(args.out))
-        console.print(f"[dim]{len(written)} file(s) restored under {args.out}[/dim]")
-    return 0
 
 
 def cmd_completion(console: Console, args: argparse.Namespace) -> int:
@@ -4735,46 +4401,6 @@ def cmd_data(console: Console, args: argparse.Namespace) -> int:
     return 2
 
 
-def cmd_release(console: Console, args: argparse.Namespace) -> int:
-    """Release readiness: mechanical checks or the release notes."""
-    from rich.markup import escape
-
-    if args.release_command == "check":
-        from .app.release import check_release
-
-        result = check_release(args.root)
-        if args.as_json:
-            console.print(json.dumps(result, indent=2), markup=False, soft_wrap=True)
-            return 0 if result["ready"] else 1
-        console.print("[bold]mechanical checks[/bold]")
-        for name, item in result["mechanical"].items():
-            marker = "[green]pass[/green]" if item["status"] == "pass" else "[red]fail[/red]"
-            console.print(f"  {marker} {name}: {escape(item['detail'])}")
-        console.print("[bold]release checklist[/bold]")
-        for name, status in result["items"].items():
-            style = {"pass": "green", "confirmed": "green", "fail": "red"}.get(status, "yellow")
-            console.print(f"  [{style}]{status}[/{style}] {name}")
-        if result["ready"]:
-            console.print("[green]all checks pass and every item is confirmed[/green]")
-            return 0
-        console.print(f"[red]release blocked: {len(result['blocked_reasons'])} reason(s)[/red]")
-        for reason in result["blocked_reasons"]:
-            console.print(f"  - {escape(reason)}", markup=False)
-        return 1
-
-    if args.release_command == "notes":
-        from pathlib import Path
-
-        path = Path(args.path)
-        if not path.is_file():
-            console.print(f"[red]{path}: release notes file not found[/red]")
-            return 1
-        console.print(path.read_text(encoding="utf-8"), markup=False, highlight=False, end="")
-        return 0
-
-    console.print("[red]release subcommand required: check | notes[/red]")
-    return 2
-
 
 def _apply_config_defaults(args: argparse.Namespace, argv: list[str]) -> argparse.Namespace:
     """Apply ``kamkatz.toml`` defaults for options the operator did not pass.
@@ -4843,13 +4469,6 @@ def cmd_assets(console: Console, args: argparse.Namespace) -> int:
     return 2
 
 
-def cmd_scope(console: Console, args: argparse.Namespace) -> int:
-    action = getattr(args, "scope_command", None)
-    if action not in ("validate", "explain"):
-        console.print("[red]scope subcommand required: validate | explain[/red]")
-        return 2
-    return _render_scope_profile(console, args.file, action)
-
 
 def cmd_targets(console: Console, args: argparse.Namespace) -> int:
     action = getattr(args, "targets_command", None)
@@ -4867,19 +4486,6 @@ def cmd_targets(console: Console, args: argparse.Namespace) -> int:
     console.print("[red]targets subcommand required: expand | validate[/red]")
     return 2
 
-
-def cmd_plan(console: Console, args: argparse.Namespace) -> int:
-    """Print the scan plan by reusing ``scan --dry-run`` (scope checks, no sockets)."""
-    argv = list(args.targets)
-    if getattr(args, "target_file", None):
-        argv += ["--file", args.target_file]
-    if getattr(args, "profile", None):
-        argv += ["--profile", args.profile]
-    if getattr(args, "scope", None):
-        argv += ["--scope", args.scope]
-    argv.append("--dry-run")
-    scan_args = build_parser().parse_args(argv)
-    return cmd_scan(console, scan_args)
 
 
 def _vuln_table(console: Console, entries: list[Any]) -> None:
@@ -5047,15 +4653,9 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "assets":
             args = _build_assets_parser().parse_args(argv)
             return cmd_assets(console, args)
-        if subcommand == "scope":
-            args = _build_scope_parser().parse_args(argv)
-            return cmd_scope(console, args)
         if subcommand == "targets":
             args = _build_targets_parser().parse_args(argv)
             return cmd_targets(console, args)
-        if subcommand == "plan":
-            args = _build_plan_parser().parse_args(argv)
-            return cmd_plan(console, args)
         if subcommand == "vuln":
             args = _build_vuln_parser().parse_args(argv)
             return cmd_vuln(console, args)
@@ -5086,24 +4686,12 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "evidence":
             args = _build_evidence_parser().parse_args(argv)
             return cmd_evidence(console, args)
-        if subcommand == "suppress":
-            args = _build_suppress_parser().parse_args(argv)
-            return cmd_suppress(console, args)
-        if subcommand == "export":
-            args = _build_export_parser().parse_args(argv)
-            return cmd_export(console, args)
-        if subcommand == "import":
-            args = _build_import_parser().parse_args(argv)
-            return cmd_import(console, args)
         if subcommand == "doctor":
             args = _build_doctor_parser().parse_args(argv)
             return cmd_doctor(console, args)
         if subcommand == "data":
             args = _build_data_parser().parse_args(argv)
             return cmd_data(console, args)
-        if subcommand == "release":
-            args = _build_release_parser().parse_args(argv)
-            return cmd_release(console, args)
         if subcommand == "completion":
             args = _build_completion_parser().parse_args(argv)
             return cmd_completion(console, args)

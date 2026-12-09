@@ -25,9 +25,7 @@ FAMILIES = (
     "replay",
     "playback",
     "assets",
-    "scope",
     "targets",
-    "plan",
     "vuln",
 )
 
@@ -35,8 +33,7 @@ FAMILIES = (
 EXISTING_FAMILIES = (
     "scan", "assess", "discover", "inspect", "inventory", "profile", "checks",
     "protocols", "vendors", "firmware", "msf", "integrations", "templates", "nse",
-    "poc", "evidence", "suppress", "export", "import", "doctor", "data",
-    "release", "completion", "version", "config",
+    "poc", "evidence", "doctor", "data", "completion", "version", "config",
 )
 
 
@@ -58,7 +55,7 @@ def test_family_help_shows_its_own_usage(family: str, capsys: pytest.CaptureFixt
     assert f"usage: kamkatz {family}" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("family", [name for name in FAMILIES if name != "plan"])
+@pytest.mark.parametrize("family", [name for name in FAMILIES])
 def test_family_name_is_never_treated_as_a_target(
     family: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
