@@ -224,32 +224,3 @@ def test_update_and_rollback_never_touch_the_network(tmp_path: Path, monkeypatch
     assert list_data_packs(store)
 
 
-# ------------------------------------------------------------------------- CLI
-def test_data_cli_validate_update_list_rollback(tmp_path: Path, capsys) -> None:
-    from kamkatz.cli import main
-
-    pack = _write_pack(tmp_path, version="1.0")
-    store = tmp_path / "store"
-
-    assert main(["data", "validate", str(pack)]) == 0
-    assert "valid data pack" in capsys.readouterr().out
-
-    assert main(["data", "update", str(pack), "--offline", "--store", str(store)]) == 0
-    assert "installed acme-pack 1.0" in capsys.readouterr().out
-
-    assert main(["data", "list", "--store", str(store)]) == 0
-    assert "acme-pack 1.0" in capsys.readouterr().out
-
-    _write_pack(tmp_path, version="2.0")
-    assert main(["data", "update", str(pack), "--store", str(store)]) == 0
-
-    assert main(["data", "rollback", "acme-pack", "--store", str(store)]) == 0
-    assert "restored acme-pack" in capsys.readouterr().out
-
-
-def test_data_cli_invalid_pack_returns_one(tmp_path: Path, capsys) -> None:
-    from kamkatz.cli import main
-
-    pack = _write_pack(tmp_path, schema_version=99)
-    assert main(["data", "validate", str(pack)]) == 1
-    assert "problem(s)" in capsys.readouterr().out

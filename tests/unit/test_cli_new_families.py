@@ -2,8 +2,7 @@
 
 The new spellings must reuse the existing machinery instead of forking it:
 expansion, ``vuln`` reads the existing
-knowledge base and ``assets`` delegates to the inventory and traffic-history
-handlers.
+knowledge base handlers.
 """
 
 from __future__ import annotations
@@ -78,26 +77,3 @@ def test_vuln_list_filters_by_severity(capsys: pytest.CaptureFixture[str]) -> No
     assert all(item["severity"] == "critical" for item in payload)
 
 
-# ------------------------------------------------------------------ assets family
-
-
-def test_assets_list_reuses_inventory(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert main(["assets", "--dir", str(tmp_path), "list"]) == 0
-    assert "0 asset(s)" in capsys.readouterr().out
-
-
-def test_assets_traffic_history_dispatches(monkeypatch: pytest.MonkeyPatch) -> None:
-    from kamkatz.network.correlation import cli as correlation_cli
-
-    calls: list[str | None] = []
-    monkeypatch.setattr(
-        correlation_cli,
-        "cmd_traffic_history",
-        lambda _console, args: calls.append(args.traffic_command) or 0,
-    )
-
-    assert main(["assets", "traffic-history", "cam-1"]) == 0
-    assert main(["assets", "traffic-diff", "cam-1", "cap-1", "cap-2"]) == 0
-    assert calls == ["history", "diff"]

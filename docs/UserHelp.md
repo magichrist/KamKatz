@@ -22,12 +22,11 @@ Every command also supports `-h` / `--help`.
 5. [Knowledge and adapters: checks, protocols, vendors, vuln](#5-knowledge-and-adapters)
 6. [Artifact import: templates, nse, poc](#6-artifact-import)
 7. [Camera and media: camera, capture, traffic, replay, playback](#7-camera-and-media)
-8. [Assets and evidence: assets, inventory, evidence](#8-assets-and-evidence)
-9. [Firmware](#9-firmware)
-10. [Metasploit and integrations](#10-metasploit-and-integrations)
-11. [Operations: data, config, doctor, version, completion, tui](#11-operations)
-12. [Default locations](#12-default-locations)
-13. [Exit codes](#13-exit-codes)
+8. [Firmware](#8-firmware)
+9. [Metasploit and integrations](#9-metasploit-and-integrations)
+10. [Operations: config, doctor, version, tui](#10-operations)
+11. [Default locations](#11-default-locations)
+12. [Exit codes](#12-exit-codes)
 
 ---
 
@@ -495,56 +494,7 @@ Play a recorded media file through VLC or the embedded backend.
 
 ---
 
-## 8. Assets and evidence
-
-### 8.1 `kamkatz assets`
-
-```
-kamkatz assets [--dir DIR] list [--dry-run]
-kamkatz assets [--dir DIR] show ASSET_ID [--dry-run]
-kamkatz assets traffic-history ASSET [--root DIR] [--limit N] [--json]
-kamkatz assets traffic-diff ASSET FROM_CAPTURE TO_CAPTURE [--root DIR] [--json]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--dir DIR` | `.kamkatz-inventory` | Inventory directory |
-| `--root DIR` | `.kamkatz-traffic` | Traffic history directory |
-| `--limit N` | `50` | Maximum records to show, newest kept |
-
-### 8.2 `kamkatz inventory`
-
-```
-kamkatz inventory [--dir DIR] list [--dry-run]
-kamkatz inventory [--dir DIR] show ASSET_ID [--dry-run]
-kamkatz inventory history ASSET_ID [--history FILE] [--json]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--dir DIR` | `.kamkatz-inventory` | Inventory directory |
-| `--history FILE` | `.kamkatz-history/asset_history.json` | Asset history file |
-| `--json` | off | Machine-readable timeline |
-
-### 8.3 `kamkatz evidence`
-
-```
-kamkatz evidence list [--dir DIR] [--run RUN_ID] [--json]
-kamkatz evidence show EVIDENCE_ID [--dir DIR]
-kamkatz evidence verify EVIDENCE_ID [--dir DIR]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--dir DIR` | `.kamkatz-evidence` | Evidence store |
-| `--run RUN_ID` | all | Only artifacts from this run |
-| `EVIDENCE_ID` | required | Evidence record id |
-
-`verify` re-hashes the artifact and compares it with its stored SHA-256.
-
----
-
-## 9. Firmware
+## 8. Firmware
 
 `kamkatz firmware` is an offline analysis workspace. Firmware is untrusted input and is never executed. Emulation only runs through an isolated, resource-limited external tool (FirmAE).
 
@@ -577,9 +527,9 @@ kamkatz firmware report ANALYSIS_ID [--out DIR] [--json]
 
 ---
 
-## 10. Metasploit and integrations
+## 9. Metasploit and integrations
 
-### 10.1 `kamkatz msf`
+### 9.1 `kamkatz msf`
 
 ```
 kamkatz msf status [--path DIR] [--rpc-url URL]
@@ -597,7 +547,7 @@ RPC options for `check` and `run`: `--scope FILE`, `--rpc-host` (default `127.0.
 
 The RPC token is never accepted on the command line: use a `0600` secret file or an OS-keychain credential reference. `check` runs `module.check` only. `run` is intrusive, needs `--confirm-impact` plus an interactive confirmation, and is recorded in the append-only audit log. `--dry-run` prints the impact preview and stops.
 
-### 10.2 `kamkatz integrations`
+### 9.2 `kamkatz integrations`
 
 ```
 kamkatz integrations list
@@ -606,31 +556,9 @@ kamkatz integrations doctor [--path DIR] [--json]
 
 ---
 
-## 11. Operations
+## 10. Operations
 
-### 11.1 `kamkatz data`
-
-```
-kamkatz data list [--store DIR] [--json]
-kamkatz data validate PATH [--json]
-kamkatz data update PATH [--offline] [--require-signed] [--key-file FILE] [--env NAME] [--store DIR] [--json]
-kamkatz data rollback PACK_ID [--store DIR] [--json]
-kamkatz data sign PATH --key-id ID [--key-file FILE] [--env NAME] [--json]
-kamkatz data verify PATH [--key-file FILE] [--env NAME] [--json]
-```
-
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `--store DIR` | `.kamkatz-data` | Data pack store |
-| `--offline` | off | Declare offline operation (updates never use the network) |
-| `--require-signed` | off | Refuse a bundle whose HMAC signature does not verify |
-| `--key-file FILE` | none | File containing the HMAC key |
-| `--env NAME` | `KAMKATZ_DATA_HMAC_KEY` | Environment variable holding the HMAC key |
-| `--key-id ID` | required for `sign` | Operator-facing key name, never the key |
-
-The HMAC key is never passed as an argument.
-
-### 11.2 `kamkatz config`
+### 10.1 `kamkatz config`
 
 ```
 kamkatz config show [--file FILE]
@@ -646,7 +574,7 @@ kamkatz config validate [FILE]
 
 Configuration provides defaults only; explicit command-line flags always win.
 
-### 11.3 `kamkatz doctor`
+### 10.2 `kamkatz doctor`
 
 ```
 kamkatz doctor [--json]
@@ -654,21 +582,13 @@ kamkatz doctor [--json]
 
 Reports platform support, required runtime libraries and optional external tools.
 
-### 11.4 `kamkatz version`
+### 10.3 `kamkatz version`
 
 ```
 kamkatz version [--json]
 ```
 
-### 11.5 `kamkatz completion`
-
-```
-kamkatz completion {bash|zsh|fish}
-```
-
-Prints a shell completion script generated from the argparse parsers.
-
-### 11.6 TUI
+### 10.4 TUI
 
 ```
 kamkatz tui
@@ -679,7 +599,7 @@ Keyboard-first terminal UI. It accepts the same target list, `--profile`, `--con
 
 ---
 
-## 12. Default locations
+## 11. Default locations
 
 | Path | Used by |
 | --- | --- |
@@ -703,7 +623,7 @@ All of these are local. Nothing is uploaded.
 
 ---
 
-## 13. Exit codes
+## 12. Exit codes
 
 | Code | Meaning |
 | --- | --- |

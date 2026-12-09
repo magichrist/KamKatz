@@ -1,4 +1,4 @@
-"""Unit tests for the recon CLI commands (discover / inspect / inventory).
+"""Unit tests for the recon CLI commands (discover / inspect).
 
 Only dry-run paths are exercised so no network activity occurs.
 """
@@ -8,7 +8,7 @@ from __future__ import annotations
 import io
 from argparse import Namespace
 
-from kamkatz.cli import cmd_discover, cmd_inspect, cmd_inventory, main
+from kamkatz.cli import cmd_discover, cmd_inspect, main
 from kamkatz.recon.planner import Observation
 
 
@@ -50,36 +50,12 @@ def test_inspect_dry_run() -> None:
     assert "dry run" in out.getvalue().lower()
 
 
-def test_inventory_list_dry_run() -> None:
-    out = _console()
-    from rich.console import Console
-    console = Console(file=out)
-    rc = cmd_inventory(console, _ns(command="inventory", inventory_command="list",
-                                     dry_run=True))
-    assert rc == 0
-    assert "dry run" in out.getvalue().lower()
-
-
-def test_inventory_show_dry_run() -> None:
-    out = _console()
-    from rich.console import Console
-    console = Console(file=out)
-    rc = cmd_inventory(console, _ns(command="inventory", inventory_command="show",
-                                     asset_id="cam-1", dry_run=True))
-    assert rc == 0
-    assert "dry run" in out.getvalue().lower()
-
-
 def test_main_dispatches_discover_dry_run() -> None:
     assert main(["discover", "--dry-run", "--no-banner", "--quiet", "127.0.0.1"]) == 0
 
 
 def test_main_dispatches_inspect_dry_run() -> None:
     assert main(["inspect", "--dry-run", "127.0.0.1"]) == 0
-
-
-def test_main_dispatches_inventory_dry_run() -> None:
-    assert main(["inventory", "list", "--dry-run"]) == 0
 
 
 def test_observation_is_plain_data() -> None:

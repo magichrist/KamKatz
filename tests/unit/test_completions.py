@@ -43,28 +43,18 @@ def test_scripts_include_options_discovered_from_argparse(shell: str) -> None:
 
 
 def test_scripts_include_sub_commands_and_nested_commands() -> None:
+    from kamkatz.cli import SUBCOMMANDS
+
     bash = generate_completion("bash")
     assert "firmware" in bash
-    assert "data" in bash
+    # Removed families must not be offered as top-level commands.
+    for removed in (
+        "plan", "scope", "export", "import", "suppress", "release",
+        "assets", "data", "evidence", "inventory", "completion",
+    ):
+        assert removed not in SUBCOMMANDS
     # nested sub-command words come from the dedicated parsers
-    assert "status" in bash and "rollback" in bash
-
-
-def test_completion_cli_prints_the_script(capsys) -> None:
-    from kamkatz.cli import main
-
-    assert main(["completion", "bash"]) == 0
-    output = capsys.readouterr().out
-    assert "kamkatz" in output
-    assert "complete -o default -F _kamkatz kamkatz" in output
-
-
-def test_completion_cli_rejects_an_unknown_shell(capsys) -> None:
-    from kamkatz.cli import main
-
-    with pytest.raises(SystemExit) as excinfo:
-        main(["completion", "powershell"])
-    assert excinfo.value.code == 2
+    assert "status" in bash and "coverage" in bash
 
 
 def test_importing_completions_does_not_import_the_tui() -> None:

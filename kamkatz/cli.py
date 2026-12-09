@@ -9,7 +9,6 @@ import argparse
 import asyncio
 import json
 import sys
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +35,6 @@ from .recon.unknown_device import UnknownDeviceResearcher
 from .report import console as console_report
 from .scope import ScopeError, ScopePolicy, load_scope
 from .services import AssessmentService, ScopeService
-from .storage.asset_history import DEFAULT_HISTORY_PATH, AssetHistory
 from .templates import loader as template_loader
 
 USAGE = """\
@@ -67,18 +65,6 @@ USAGE = """\
   kamkatz firmware analyze FILE         static workspace: extraction, rootfs, ELF, SBOM
   kamkatz firmware tools                optional firmware tool availability
   kamkatz firmware report ANALYSIS_ID   re-print a stored firmware analysis
-  kamkatz inventory diff A B            what changed between two run reports
-  kamkatz inventory history <asset>     one asset's timeline and lifecycle
-  kamkatz evidence list [--run ID]      list stored evidence artifacts
-  kamkatz evidence show <evidence-id>   show one evidence record
-  kamkatz evidence verify <evidence-id> verify stored evidence against its hash
-  kamkatz data list                    installed offline data packs
-  kamkatz data validate DIR            validate a pack before installing it
-  kamkatz data update DIR --offline    install/update a pack from a local bundle
-  kamkatz data rollback PACK           restore the previous pack version
-  kamkatz data sign DIR --key-id ID    sign a pack (key from env/file, never argv)
-  kamkatz data verify DIR              verify a pack signature
-  kamkatz completion bash|zsh|fish      print a shell completion script
   kamkatz version                      version and runtime information
   kamkatz capture interfaces           bounded, scope-checked camera traffic capture
   kamkatz capture media FILE           reconstruct RTP media from a capture
@@ -86,7 +72,6 @@ USAGE = """\
   kamkatz replay inspect FILE          replay a capture offline, semantically or in a lab
   kamkatz playback FILE                play a recorded media file
   kamkatz camera streams <asset>       live view; camera capabilities/controls/ptz
-  kamkatz assets list|show             inventoried assets; assets traffic-history <asset>
   kamkatz targets expand|validate ...  expand or validate target specifications
   kamkatz vuln list|search|show         browse the vulnerability knowledge base
 """
@@ -114,7 +99,6 @@ SUBCOMMANDS: tuple[str, ...] = (
     "assess",
     "discover",
     "inspect",
-    "inventory",
     "profile",
     "checks",
     "protocols",
@@ -125,10 +109,7 @@ SUBCOMMANDS: tuple[str, ...] = (
     "templates",
     "nse",
     "poc",
-    "evidence",
     "doctor",
-    "data",
-    "completion",
     "version",
     "config",
     # KAMKATZ 2.0 families
@@ -137,7 +118,6 @@ SUBCOMMANDS: tuple[str, ...] = (
     "traffic",
     "replay",
     "playback",
-    "assets",
     "targets",
     "vuln",
 )
@@ -251,56 +231,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _add_inventory_asset_commands(sub: argparse._SubParsersAction) -> None:
-    """Register ``list`` and ``show`` (shared by ``inventory`` and ``assets``)."""
-    inv_list = sub.add_parser("list", help="list inventoried assets")
-    inv_list.add_argument("--dry-run", action="store_true", help="no filesystem writes")
-    inv_show = sub.add_parser("show", help="show one inventoried asset")
-    inv_show.add_argument("asset_id", help="asset id to show")
-    inv_show.add_argument("--dry-run", action="store_true", help="no filesystem reads")
 
-
-def _build_inventory_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for the ``inventory`` command (it has list/show sub-commands)."""
-    p = argparse.ArgumentParser(prog="kamkatz inventory", add_help=True)
-    p.add_argument("--dir", default=".kamkatz-inventory", help="inventory directory")
-    sub = p.add_subparsers(dest="inventory_command")
-    _add_inventory_asset_commands(sub)
-    inv_history = sub.add_parser("history", help="show one asset's history timeline")
-    inv_history.add_argument("asset_id", help="asset id (host) to show")
-    inv_history.add_argument(
-        "--history", default=str(DEFAULT_HISTORY_PATH), help="asset history file"
-    )
-    inv_history.add_argument("--json", action="store_true", help="machine-readable timeline")
-    return p
-
-
-def _build_evidence_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for inspecting and verifying stored evidence."""
-    from .evidence.storage import DEFAULT_EVIDENCE_ROOT
-
-    p = argparse.ArgumentParser(prog="kamkatz evidence", add_help=True)
-    sub = p.add_subparsers(dest="evidence_command")
-    listing = sub.add_parser("list", help="list stored evidence artifacts")
-    listing.add_argument(
-        "--dir", default=str(DEFAULT_EVIDENCE_ROOT),
-        help=f"evidence store (default {DEFAULT_EVIDENCE_ROOT})",
-    )
-    listing.add_argument("--run", default="", help="only artifacts from this run id")
-    listing.add_argument("--json", action="store_true", help="machine-readable output")
-    show = sub.add_parser("show", help="show one evidence record")
-    show.add_argument("evidence_id")
-    show.add_argument(
-        "--dir", default=str(DEFAULT_EVIDENCE_ROOT),
-        help=f"evidence store (default {DEFAULT_EVIDENCE_ROOT})",
-    )
-    verify = sub.add_parser("verify", help="verify an artifact against its SHA-256")
-    verify.add_argument("evidence_id")
-    verify.add_argument(
-        "--dir", default=str(DEFAULT_EVIDENCE_ROOT),
-        help=f"evidence store (default {DEFAULT_EVIDENCE_ROOT})",
-    )
-    return p
 
 
 
@@ -677,95 +608,6 @@ def _build_firmware_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _build_completion_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``completion`` (print a shell completion script)."""
-    from .app.completions import SHELLS
-
-    p = argparse.ArgumentParser(
-        prog="kamkatz completion",
-        add_help=True,
-        description="Print a shell completion script generated from the argparse parsers.",
-    )
-    p.add_argument("shell", choices=SHELLS, help="shell to generate the completion script for")
-    return p
-
-
-def _build_data_parser() -> argparse.ArgumentParser:
-    """Dedicated parser for ``data`` (offline data packs)."""
-    from .app.data_packs import DEFAULT_PACK_STORE
-    from .app.data_signing import DEFAULT_HMAC_ENV
-
-    p = argparse.ArgumentParser(
-        prog="kamkatz data",
-        add_help=True,
-        description=(
-            "Offline data packs (vendor profiles, vulnerability catalog, templates). "
-            "Nothing here downloads anything."
-        ),
-    )
-    sub = p.add_subparsers(dest="data_command")
-
-    def add_store(parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "--store",
-            default=str(DEFAULT_PACK_STORE),
-            help=f"data pack store directory (default {DEFAULT_PACK_STORE})",
-        )
-
-    def add_key_source(
-        parser: argparse.ArgumentParser, *, env_help: str = "environment variable holding the HMAC key"
-    ) -> None:
-        parser.add_argument(
-            "--key-file",
-            default=None,
-            help="file containing the HMAC key (the key itself is never an argument)",
-        )
-        parser.add_argument(
-            "--env",
-            default=DEFAULT_HMAC_ENV,
-            help=f"{env_help} (default {DEFAULT_HMAC_ENV})",
-        )
-
-    listing = sub.add_parser("list", help="list installed data packs")
-    add_store(listing)
-    listing.add_argument("--json", action="store_true", dest="as_json",
-                         help="machine-readable output")
-
-    validate = sub.add_parser("validate", help="validate a local data pack directory")
-    validate.add_argument("path", help="data pack directory containing manifest.yaml")
-    validate.add_argument("--json", action="store_true", dest="as_json",
-                          help="machine-readable output")
-
-    update = sub.add_parser("update", help="install or update a pack from a local bundle")
-    update.add_argument("path", help="data pack directory containing manifest.yaml")
-    update.add_argument("--offline", action="store_true",
-                        help="declare offline operation (updates never use the network)")
-    update.add_argument("--require-signed", action="store_true",
-                        help="refuse a bundle whose HMAC signature does not verify")
-    add_key_source(update)
-    add_store(update)
-    update.add_argument("--json", action="store_true", dest="as_json",
-                        help="machine-readable output")
-
-    rollback = sub.add_parser("rollback", help="restore the previous installed pack version")
-    rollback.add_argument("pack_id", help="data pack id")
-    add_store(rollback)
-    rollback.add_argument("--json", action="store_true", dest="as_json",
-                          help="machine-readable output")
-
-    sign = sub.add_parser("sign", help="sign a data pack with a shared HMAC key")
-    sign.add_argument("path", help="data pack directory containing manifest.yaml")
-    sign.add_argument("--key-id", required=True, help="operator-facing name of the key (not the key)")
-    add_key_source(sign)
-    sign.add_argument("--json", action="store_true", dest="as_json",
-                      help="machine-readable output")
-
-    verify = sub.add_parser("verify", help="verify a data pack signature")
-    verify.add_argument("path", help="signed data pack directory")
-    add_key_source(verify)
-    verify.add_argument("--json", action="store_true", dest="as_json",
-                        help="machine-readable output")
-    return p
 
 
 
@@ -927,21 +769,6 @@ def _build_camera_parser() -> argparse.ArgumentParser:
     add_hardware_commands(sub)
     return p
 
-
-def _build_assets_parser() -> argparse.ArgumentParser:
-    """``assets`` group: inventory list/show plus linked traffic history."""
-    from .network.correlation.cli import add_traffic_history_commands
-
-    p = argparse.ArgumentParser(
-        prog="kamkatz assets",
-        add_help=True,
-        description="Browse inventoried assets and the traffic history linked to them.",
-    )
-    p.add_argument("--dir", default=".kamkatz-inventory", help="inventory directory")
-    sub = p.add_subparsers(dest="assets_command", metavar="COMMAND")
-    _add_inventory_asset_commands(sub)
-    add_traffic_history_commands(sub)
-    return p
 
 
 
@@ -3793,138 +3620,12 @@ def _load_run_document(argument: str) -> dict[str, Any]:
     return data
 
 
-def cmd_inventory(console: Console, args: argparse.Namespace) -> int:
-    if args.inventory_command == "history":
-        history = AssetHistory(args.history)
-        timeline = history.timeline(args.asset_id)
-        if not timeline:
-            console.print(f"[red]no history for asset: {args.asset_id}[/red]")
-            return 1
-        changes = history.changes(args.asset_id)
-        if args.json:
-            console.print(
-                json.dumps(
-                    {
-                        "asset_id": args.asset_id,
-                        "lifecycle": history.lifecycle(args.asset_id),
-                        "aliases": history.aliases(args.asset_id),
-                        "timeline": [snapshot.to_dict() for snapshot in timeline],
-                        "changes": [change.to_dict() for change in changes],
-                    },
-                    indent=2,
-                ),
-                soft_wrap=True,
-            )
-            return 0
-        console.print(
-            f"[bold]{args.asset_id}[/bold] lifecycle: {history.lifecycle(args.asset_id)}"
-        )
-        aliases = history.aliases(args.asset_id)
-        if aliases:
-            console.print(f"  aliases (same hardware fingerprint): {', '.join(aliases)}")
-        for snapshot in timeline:
-            services = ", ".join(
-                f"{service['port']}/{service['protocol']}" for service in snapshot.services
-            ) or "-"
-            vendor = snapshot.identity.get("vendor") or "unknown"
-            model = snapshot.identity.get("model") or ""
-            console.print(
-                f"  [dim]{time.strftime('%Y-%m-%d %H:%M', time.gmtime(snapshot.timestamp))}[/dim] "
-                f"{snapshot.run_id}  {vendor} {model}  services: {services}"
-            )
-        if changes:
-            console.print("[bold]changes[/bold]")
-            for change in changes:
-                console.print(
-                    f"  {change.run_b or change.run_a}  {change.change_type}: "
-                    f"{change.field} {change.old_value!r} -> {change.new_value!r}"
-                )
-        return 0
-    store = AssetStore(args.dir)
-    if args.inventory_command == "list":
-        if args.dry_run:
-            console.print(f"[dim]dry run: would list inventory in {args.dir}[/dim]")
-            return 0
-        assets = store.list()
-        for asset in assets:
-            console.print(f"{asset.get('asset_id')}  {asset.get('type','')}  {asset.get('host','')}")
-        console.print(f"[dim]{len(assets)} asset(s)[/dim]")
-        return 0
-    if args.inventory_command == "show":
-        if args.dry_run:
-            console.print(f"[dim]dry run: would show {args.asset_id}[/dim]")
-            return 0
-        data = store.get(args.asset_id)
-        if data is None:
-            console.print(f"[red]asset not found: {args.asset_id}[/red]")
-            return 1
-        console.print(json.dumps(data, indent=2))
-        return 0
-    console.print(
-        "[red]inventory subcommand required: list | show | diff | history[/red]"
-    )
-    return 2
-
-
-def cmd_evidence(console: Console, args: argparse.Namespace) -> int:
-    from .evidence.storage import EvidenceStore
-
-    store = EvidenceStore(args.dir)
-    if args.evidence_command == "list":
-        artifacts = store.list_for_run(args.run) if args.run else store.artifacts()
-        if args.json:
-            console.print(
-                json.dumps([artifact.to_dict() for artifact in artifacts], indent=2), markup=False
-            )
-            return 0
-        if not artifacts:
-            console.print("[dim]no evidence artifacts[/dim]")
-            return 0
-        for artifact in artifacts:
-            console.print(
-                f"{artifact.evidence_id}  {artifact.redaction_state}  "
-                f"{artifact.size:>8}  {artifact.mime_type}  {artifact.run_id}",
-                markup=False,
-            )
-        return 0
-    if args.evidence_command == "show":
-        artifact = store.get(args.evidence_id)
-        if artifact is None:
-            console.print(f"[red]evidence not found: {args.evidence_id}[/red]")
-            return 1
-        payload = artifact.to_dict()
-        payload["verified"] = store.verify(args.evidence_id)
-        console.print(json.dumps(payload, indent=2, sort_keys=True), markup=False, soft_wrap=True)
-        return 0
-    if args.evidence_command == "verify":
-        if store.get(args.evidence_id) is None:
-            console.print(f"[red]evidence not found: {args.evidence_id}[/red]")
-            return 1
-        if store.verify(args.evidence_id):
-            console.print(f"[green]verified[/green] {args.evidence_id}")
-            return 0
-        console.print(f"[red]verification failed[/red] {args.evidence_id}")
-        return 1
-    console.print("[red]evidence subcommand required: list | show | verify[/red]")
-    return 2
 
 
 
 
 
 
-
-def cmd_completion(console: Console, args: argparse.Namespace) -> int:
-    """Print a shell completion script. Pure string rendering, no sockets."""
-    from .app.completions import CompletionError, generate_completion
-
-    try:
-        script = generate_completion(args.shell)
-    except CompletionError as exc:
-        console.print(f"[red]{exc}[/red]")
-        return 2
-    console.print(script.rstrip("\n"), soft_wrap=True, markup=False, highlight=False)
-    return 0
 
 
 def cmd_version(console: Console, args: argparse.Namespace) -> int:
@@ -4248,155 +3949,6 @@ def cmd_doctor(console: Console, args: argparse.Namespace) -> int:
     return 1 if any(d.required and not d.found for d in diags) else 0
 
 
-def cmd_data(console: Console, args: argparse.Namespace) -> int:
-    """Manage offline data packs: list, validate, update, rollback."""
-    from .app.data_packs import (
-        DataPackError,
-        list_data_packs,
-        rollback_data_pack,
-        update_from_bundle,
-        validate_data_pack,
-    )
-
-    if args.data_command == "list":
-        packs = list_data_packs(args.store)
-        if getattr(args, "as_json", False):
-            console.print(json.dumps(packs, indent=2), markup=False, soft_wrap=True)
-            return 0
-        if not packs:
-            console.print("no data packs installed")
-            return 0
-        for pack in packs:
-            console.print(
-                f"{pack['pack_id']} {pack['version']} "
-                f"({pack['files']} file(s), installed {pack['installed_at'] or 'unknown'})",
-                markup=False,
-            )
-        return 0
-
-    if args.data_command == "validate":
-        from rich.markup import escape
-
-        report = validate_data_pack(args.path)
-        if args.as_json:
-            console.print(json.dumps(report.to_dict(), indent=2), markup=False, soft_wrap=True)
-            return 0 if report.valid else 1
-        if report.manifest is not None:
-            console.print(
-                f"pack {report.manifest.pack_id} {report.manifest.version} "
-                f"(schema v{report.manifest.schema_version}, {len(report.files)} file(s))"
-            )
-        for warning in report.warnings:
-            console.print(f"[yellow]warning[/yellow]: {escape(warning)}")
-        for error in report.errors:
-            console.print(f"[red]error[/red]: {escape(error)}")
-        if report.valid:
-            console.print(f"[green]{escape(args.path)}: valid data pack[/green]")
-            return 0
-        console.print(f"[red]{escape(args.path)}: {len(report.errors)} problem(s)[/red]")
-        return 1
-
-    if args.data_command == "update":
-        from .app.data_signing import DataPackSignatureError, load_hmac_key
-
-        hmac_key = None
-        if args.require_signed or args.key_file:
-            try:
-                hmac_key = load_hmac_key(key_file=args.key_file, env_var=args.env)
-            except DataPackSignatureError as exc:
-                console.print(f"[red]{exc}[/red]")
-                return 1
-        try:
-            result = update_from_bundle(
-                args.path,
-                args.store,
-                offline=args.offline,
-                require_signed=args.require_signed,
-                hmac_key=hmac_key,
-            )
-        except DataPackError as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 1
-        if args.as_json:
-            console.print(json.dumps(result.to_dict(), indent=2), markup=False, soft_wrap=True)
-            return 0
-        if not result.changed:
-            console.print(
-                f"{result.pack_id} {result.version} is already installed and unchanged"
-            )
-            return 0
-        console.print(
-            f"installed {result.pack_id} {result.version} "
-            f"(was {result.previous_version or 'not installed'})"
-        )
-        console.print(f"  diff: {result.diff.summary()}")
-        console.print(f"  path: {result.installed_path}", markup=False)
-        if result.backup_path is not None:
-            console.print(f"  backup: {result.backup_path}", markup=False)
-        console.print("[dim]offline update: only local files were read[/dim]")
-        return 0
-
-    if args.data_command == "rollback":
-        try:
-            restored = rollback_data_pack(args.pack_id, args.store)
-        except DataPackError as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 1
-        if args.as_json:
-            console.print(json.dumps({"pack_id": args.pack_id, "path": str(restored)}, indent=2),
-                          markup=False, soft_wrap=True)
-            return 0
-        console.print(f"restored {args.pack_id} to {restored}", markup=False)
-        return 0
-
-    if args.data_command == "sign":
-        from .app.data_signing import DataPackSignatureError, load_hmac_key, sign_pack
-
-        try:
-            key = load_hmac_key(key_file=args.key_file, env_var=args.env)
-            signature = sign_pack(args.path, args.key_id, key)
-        except DataPackSignatureError as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 1
-        if args.as_json:
-            console.print(json.dumps(signature.to_dict(), indent=2), markup=False, soft_wrap=True)
-            return 0
-        console.print(
-            f"signed {signature.pack_id} {signature.version} with key {signature.key_id}",
-            markup=False,
-        )
-        console.print(f"  manifest sha256: {signature.manifest_sha256}", markup=False)
-        console.print(f"  signature: {signature.signature}", markup=False)
-        console.print("[dim]symmetric integrity only: this is not vendor PKI[/dim]")
-        return 0
-
-    if args.data_command == "verify":
-        from .app.data_signing import DataPackSignatureError, load_hmac_key, verify_pack
-
-        try:
-            key = load_hmac_key(key_file=args.key_file, env_var=args.env)
-        except DataPackSignatureError as exc:
-            console.print(f"[red]{exc}[/red]")
-            return 1
-        verified = verify_pack(args.path, hmac_key=key)
-        if args.as_json:
-            console.print(
-                json.dumps({"path": args.path, "verified": verified}, indent=2),
-                markup=False,
-                soft_wrap=True,
-            )
-            return 0 if verified else 1
-        if verified:
-            console.print(f"[green]{args.path}: signature verified[/green]")
-            return 0
-        console.print(f"[red]{args.path}: signature did NOT verify[/red]")
-        return 1
-
-    console.print(
-        "[red]data subcommand required: list | validate | update | rollback | sign | verify[/red]"
-    )
-    return 2
-
 
 
 def _apply_config_defaults(args: argparse.Namespace, argv: list[str]) -> argparse.Namespace:
@@ -4449,21 +4001,6 @@ def cmd_camera(console: Console, args: argparse.Namespace) -> int:
     )
     return 2
 
-
-def cmd_assets(console: Console, args: argparse.Namespace) -> int:
-    """Dispatch ``assets`` to traffic history or the existing inventory handler."""
-    if getattr(args, "traffic_command", None):
-        from .network.correlation.cli import cmd_traffic_history
-
-        return cmd_traffic_history(console, args)
-    if getattr(args, "assets_command", None) in ("list", "show"):
-        # reuse cmd_inventory unchanged by giving it the dest it expects
-        args.inventory_command = args.assets_command
-        return cmd_inventory(console, args)
-    console.print(
-        "[red]assets subcommand required: list | show | traffic-history | traffic-diff[/red]"
-    )
-    return 2
 
 
 
@@ -4647,18 +4184,12 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "camera":
             args = _build_camera_parser().parse_args(argv)
             return cmd_camera(console, args)
-        if subcommand == "assets":
-            args = _build_assets_parser().parse_args(argv)
-            return cmd_assets(console, args)
         if subcommand == "targets":
             args = _build_targets_parser().parse_args(argv)
             return cmd_targets(console, args)
         if subcommand == "vuln":
             args = _build_vuln_parser().parse_args(argv)
             return cmd_vuln(console, args)
-        if subcommand == "inventory":
-            args = _build_inventory_parser().parse_args(argv)
-            return cmd_inventory(console, args)
         if subcommand == "vendors":
             args = _build_vendors_parser().parse_args(argv)
             return cmd_vendor_profiles(console, args)
@@ -4680,18 +4211,9 @@ def main(argv: list[str] | None = None) -> int:
         if subcommand == "poc":
             args = _build_poc_parser().parse_args(argv)
             return cmd_poc(console, args)
-        if subcommand == "evidence":
-            args = _build_evidence_parser().parse_args(argv)
-            return cmd_evidence(console, args)
         if subcommand == "doctor":
             args = _build_doctor_parser().parse_args(argv)
             return cmd_doctor(console, args)
-        if subcommand == "data":
-            args = _build_data_parser().parse_args(argv)
-            return cmd_data(console, args)
-        if subcommand == "completion":
-            args = _build_completion_parser().parse_args(argv)
-            return cmd_completion(console, args)
         if subcommand == "version":
             args = _build_version_parser().parse_args(argv)
             return cmd_version(console, args)
