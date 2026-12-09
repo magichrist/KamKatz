@@ -3459,7 +3459,6 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         if stage == "start":
             console.print(
                 f"[dim]scanning {data['hosts']} host(s) across {data['ports']} port(s)"
-                f" - operator {meta.operator}"
                 + (f", label {meta.label}" if meta.label else "") + "[/dim]"
             )
         elif stage == "portscan-done":
@@ -3837,8 +3836,7 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
         if stage == "start":
             console.print(
                 f"[dim]discovering {data['hosts']} host(s) across {data['ports']} port(s)"
-                f" - operator {meta.operator}" + (f", label {meta.label}" if meta.label else "")
-                + "[/dim]"
+                + (f", label {meta.label}" if meta.label else "") + "[/dim]"
             )
         elif stage == "portscan-done":
             console.print(f"[green]{data['alive']}[/green] host(s) responding of {data['scanned']}")
