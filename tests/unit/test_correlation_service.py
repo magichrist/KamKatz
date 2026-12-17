@@ -80,9 +80,7 @@ def _flow(
     transport: int = 6,
     index: int = 0,
 ) -> Flow:
-    key = FlowKey(
-        Endpoint(source, source_port), Endpoint(destination, destination_port), transport
-    )
+    key = FlowKey(Endpoint(source, source_port), Endpoint(destination, destination_port), transport)
     return Flow(
         key=key,
         first_packet=PacketRef(index, float(index)),
@@ -175,9 +173,7 @@ def test_manifest_asset_ids_come_first_then_resolved_endpoints(tmp_path: Path) -
         ]
     )
     service = _service(tmp_path, resolver)
-    report = _report(
-        flows=[_flow(CAMERA, 50000, NVR, 554), _flow(CAMERA, 50001, EXTERNAL, 443)]
-    )
+    report = _report(flows=[_flow(CAMERA, 50000, NVR, 554), _flow(CAMERA, 50001, EXTERNAL, 443)])
     records = service.correlate_manifest(_manifest(asset_ids=("cam-1",)), report)
     assert len(records) == 1
     record = records[0]
@@ -318,9 +314,7 @@ def test_reconstruction_artifacts_and_hardware_refs_are_kept(tmp_path: Path) -> 
         artifacts=(artifact,),
         artifact_sha256="d" * 64,
     )
-    snapshot = StateSnapshot(
-        asset_id="cam-1", created_at="2026-01-01T00:00:00Z", provider="onvif"
-    )
+    snapshot = StateSnapshot(asset_id="cam-1", created_at="2026-01-01T00:00:00Z", provider="onvif")
     record = _service(tmp_path).correlate_manifest(
         _manifest(), reconstruction=reconstruction, hardware_snapshots=[snapshot]
     )[0]
@@ -350,9 +344,7 @@ def test_history_and_diff_across_two_captures(tmp_path: Path) -> None:
     assert diff.from_capture == "cap-1"
     assert diff.to_capture == "cap-2"
     assert ("added", "protocol") in [(change.kind.value, change.field) for change in diff.changes]
-    assert ("removed", "protocol") in [
-        (change.kind.value, change.field) for change in diff.changes
-    ]
+    assert ("removed", "protocol") in [(change.kind.value, change.field) for change in diff.changes]
 
 
 def test_diff_unknown_capture_is_a_lookup_error(tmp_path: Path) -> None:

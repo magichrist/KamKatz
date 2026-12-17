@@ -202,10 +202,9 @@ def _contains(text: str, marker: str) -> bool:
 
 # ------------------------------------------------------------------ finding helpers
 def _bases(device: Device) -> list[str]:
-    return [
-        f"{'https' if svc.tls else 'http'}://{device.host}:{svc.port}"
-        for svc in device.web_services()
-    ][:_MAX_BASES]
+    return [f"{'https' if svc.tls else 'http'}://{device.host}:{svc.port}" for svc in device.web_services()][
+        :_MAX_BASES
+    ]
 
 
 def _proof(
@@ -414,17 +413,17 @@ def _auth_findings(device: Device, base: str, records: list[_AuthRecord]) -> lis
                 port=port,
                 matched_at=anonymous[0].url,
                 evidence=(
-                    "protected: " + ", ".join(r.path for r in protected[:4])
-                    + " | anonymous: " + ", ".join(r.path for r in anonymous[:4])
+                    "protected: "
+                    + ", ".join(r.path for r in protected[:4])
+                    + " | anonymous: "
+                    + ", ".join(r.path for r in anonymous[:4])
                 ),
                 remediation="Apply one authentication policy to every web root on the device.",
                 tags=["authentication", "access-control-consistency"],
             )
         )
 
-    schemes = sorted(
-        {r.scheme for r in protected if r.scheme not in ("none", "form", "unknown")}
-    )
+    schemes = sorted({r.scheme for r in protected if r.scheme not in ("none", "form", "unknown")})
     if "basic" in schemes and not base.startswith("https://"):
         proof = _proof(
             "posture_auth",
@@ -441,8 +440,7 @@ def _auth_findings(device: Device, base: str, records: list[_AuthRecord]) -> lis
                 port=port,
                 matched_at=base + "/",
                 evidence=(
-                    "The device challenges with Basic auth over HTTP; "
-                    "credentials are base64, not encrypted."
+                    "The device challenges with Basic auth over HTTP; credentials are base64, not encrypted."
                 ),
                 remediation="Serve management over HTTPS and disable Basic auth on cleartext ports.",
                 tags=["authentication", "cleartext"],
@@ -599,7 +597,8 @@ async def check_media_access(device: Device, probe: HttpProbe) -> list[Finding]:
                     matched_at=base + protected[0],
                     evidence=(
                         _aggregate("anonymous", [a.split(" ")[0] for a in anonymous])
-                        + " | protected: " + ", ".join(protected[:4])
+                        + " | protected: "
+                        + ", ".join(protected[:4])
                     ),
                     remediation="Apply one authorization policy to every media profile.",
                     tags=["media", "access-control-consistency"],
@@ -656,9 +655,7 @@ async def check_tls_posture(device: Device, probe: HttpProbe) -> list[Finding]:
         if svc.tls:
             protocol = str(tls.get("protocol") or "")
             if protocol and protocol.lower() in _LEGACY_TLS:
-                severity = (
-                    Severity.HIGH if protocol.lower() in ("sslv2", "sslv3") else Severity.MEDIUM
-                )
+                severity = Severity.HIGH if protocol.lower() in ("sslv2", "sslv3") else Severity.MEDIUM
                 proof = _proof(
                     "posture_tls",
                     "the TLS handshake negotiated a deprecated protocol version",
@@ -995,9 +992,7 @@ async def check_api_authorization(
 
 
 # ------------------------------------------------- storage, recording and events
-async def _match_paths(
-    probe: HttpProbe, base: str, paths: tuple[tuple[str, str], ...]
-) -> list[str]:
+async def _match_paths(probe: HttpProbe, base: str, paths: tuple[tuple[str, str], ...]) -> list[str]:
     hits: list[str] = []
     for path, marker in paths:
         resp = await _get(probe, base + path)
@@ -1196,8 +1191,7 @@ async def check_camera_functions(device: Device, probe: HttpProbe) -> list[Findi
                     port=port,
                     matched_at=base + io_hits[0],
                     evidence=(
-                        _aggregate("I/O endpoints", io_hits)
-                        + " (read-only probe; no output was toggled)"
+                        _aggregate("I/O endpoints", io_hits) + " (read-only probe; no output was toggled)"
                     ),
                     remediation="Restrict alarm I/O control to authenticated operators.",
                     tags=["io", "permissions"],

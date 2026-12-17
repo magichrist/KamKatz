@@ -222,5 +222,3 @@ def test_update_and_rollback_never_touch_the_network(tmp_path: Path, monkeypatch
     update_from_bundle(pack, store)
     rollback_data_pack("acme-pack", store)
     assert list_data_packs(store)
-
-

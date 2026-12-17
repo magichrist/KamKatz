@@ -131,23 +131,33 @@ class PlatformMatrix:
 PLATFORM_MATRIX = PlatformMatrix(
     (
         PlatformSupport(
-            "darwin", "arm64", TESTED,
+            "darwin",
+            "arm64",
+            TESTED,
             "macOS Apple Silicon - the reference development platform",
         ),
         PlatformSupport(
-            "darwin", "x86_64", DOCUMENTED,
+            "darwin",
+            "x86_64",
+            DOCUMENTED,
             "macOS Intel - supported, not exercised by this project's test runs",
         ),
         PlatformSupport(
-            "linux", "x86_64", DOCUMENTED,
+            "linux",
+            "x86_64",
+            DOCUMENTED,
             "Linux x86_64 - supported; curses TUI and /proc profiling available",
         ),
         PlatformSupport(
-            "linux", "arm64", DOCUMENTED,
+            "linux",
+            "arm64",
+            DOCUMENTED,
             "Linux arm64 - supported; curses TUI and /proc profiling available",
         ),
         PlatformSupport(
-            "win32", "*", BEST_EFFORT,
+            "win32",
+            "*",
+            BEST_EFFORT,
             "Windows - CLI works best effort; curses TUI is unavailable",
         ),
     )
@@ -186,17 +196,14 @@ def validate_platform(info: PlatformInfo | None = None) -> list[str]:
 
     row = PLATFORM_MATRIX.lookup(info.os, info.arch)
     if row is None:
-        warnings.append(
-            f"unrecognised platform {info.os}/{info.arch}: treated as best-effort"
-        )
+        warnings.append(f"unrecognised platform {info.os}/{info.arch}: treated as best-effort")
     elif row.status == BEST_EFFORT:
         warnings.append(
             f"{info.os}/{info.arch} is best-effort: {row.note or 'unsupported features may fail'}"
         )
     elif row.status == DOCUMENTED:
         warnings.append(
-            f"{info.os}/{info.arch} is documented but not tested by this project's "
-            f"test runs: {row.note}"
+            f"{info.os}/{info.arch} is documented but not tested by this project's test runs: {row.note}"
         )
 
     try:
@@ -211,7 +218,6 @@ def validate_platform(info: PlatformInfo | None = None) -> list[str]:
 
     if not info.curses_available:
         warnings.append(
-            "curses is unavailable: the TUI cannot start on this platform "
-            "(the CLI and reports work normally)"
+            "curses is unavailable: the TUI cannot start on this platform (the CLI and reports work normally)"
         )
     return warnings

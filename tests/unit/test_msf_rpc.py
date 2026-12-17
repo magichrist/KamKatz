@@ -139,12 +139,8 @@ def test_remote_endpoint_requires_tls_and_explicit_opt_in() -> None:
     with pytest.raises(UnsafeRPCEndpoint):
         MetasploitRPC(host="203.0.113.5", port=55553, transport=transport)
     with pytest.raises(UnsafeRPCEndpoint):
-        MetasploitRPC(
-            host="203.0.113.5", port=55553, allow_remote=True, transport=transport
-        )
-    client = MetasploitRPC(
-        host="203.0.113.5", port=55553, allow_remote=True, tls=True, transport=transport
-    )
+        MetasploitRPC(host="203.0.113.5", port=55553, allow_remote=True, transport=transport)
+    client = MetasploitRPC(host="203.0.113.5", port=55553, allow_remote=True, tls=True, transport=transport)
     assert client.host == "203.0.113.5"
 
 
@@ -238,9 +234,7 @@ def test_module_check_rejects_payload_options(secret_file: Path) -> None:
     rpc = _rpc(transport, secret_file)
     rpc.login()
     with pytest.raises(OptionNotAllowed):
-        rpc.module_check(
-            "auxiliary", MODULE, "192.0.2.10", {"PAYLOAD": "cmd/unix/generic"}
-        )
+        rpc.module_check("auxiliary", MODULE, "192.0.2.10", {"PAYLOAD": "cmd/unix/generic"})
 
 
 def test_rpc_error_response_raises(secret_file: Path) -> None:
@@ -291,9 +285,7 @@ def test_module_execute_denied_with_incomplete_or_stale_approval(
     rpc = _rpc(transport, secret_file)
     rpc.login()
     with pytest.raises(ExecutionNotApproved):
-        rpc.module_execute(
-            "auxiliary", MODULE, "192.0.2.10", approval=_approval(**overrides)
-        )
+        rpc.module_execute("auxiliary", MODULE, "192.0.2.10", approval=_approval(**overrides))
     assert "module.execute" not in transport.methods()
 
 

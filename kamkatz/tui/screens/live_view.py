@@ -207,9 +207,7 @@ class LiveViewScreen(Screen):
     def _profile_rows(self) -> list[LiveViewRow]:
         rows: list[LiveViewRow] = []
         for profile in self._profiles:
-            profile_id = str(
-                _field(profile, "profile_id", "") or _field(profile, "name", "") or "(unnamed)"
-            )
+            profile_id = str(_field(profile, "profile_id", "") or _field(profile, "name", "") or "(unnamed)")
             name = str(_field(profile, "name", "") or "")
             resolution = str(_field(profile, "resolution", "") or "")
             codec = str(_field(profile, "codec", "") or "")
@@ -279,11 +277,7 @@ class LiveViewScreen(Screen):
         rows = self.rows
         if not needle:
             return rows
-        return [
-            row
-            for row in rows
-            if needle in f"{row.identifier} {row.primary} {row.secondary}".lower()
-        ]
+        return [row for row in rows if needle in f"{row.identifier} {row.primary} {row.secondary}".lower()]
 
     @property
     def item_count(self) -> int:

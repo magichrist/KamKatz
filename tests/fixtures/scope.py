@@ -56,6 +56,4 @@ def permissive_policy(asset: str) -> ScopePolicy:
 
 def read_only_policy(asset: str) -> ScopePolicy:
     """Authorize read-only operations only."""
-    return ScopePolicy(
-        _scope(asset, frozenset({ActionClass.SAFE_READ_ONLY}), (Approval(approver="tester"),))
-    )
+    return ScopePolicy(_scope(asset, frozenset({ActionClass.SAFE_READ_ONLY}), (Approval(approver="tester"),)))

@@ -96,9 +96,7 @@ SENSITIVE_TRAFFIC_WARNING = (
 _PCAP_MIME_TYPE = "application/vnd.tcpdump.pcap"
 #: Where manifest timestamps come from: wall clock UTC for absolute times,
 #: monotonic time for durations (never mixed silently).
-_CLOCK_SOURCE = (
-    "system wall clock (UTC) for start/end timestamps; monotonic clock for durations"
-)
+_CLOCK_SOURCE = "system wall clock (UTC) for start/end timestamps; monotonic clock for durations"
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,9 +208,7 @@ class CaptureService:
         self._evidence_store = evidence_store
         self._live_backend = live_backend if live_backend is not None else DumpcapBackend()
         self._import_backend = (
-            import_backend
-            if import_backend is not None
-            else ImportedFileBackend(max_bytes=max_import_bytes)
+            import_backend if import_backend is not None else ImportedFileBackend(max_bytes=max_import_bytes)
         )
         self._jobs = CaptureJobManager(self.root / "jobs", max_concurrent=max_concurrent)
         self._manifests = self.root / "manifests"
@@ -268,9 +264,7 @@ class CaptureService:
         else:
             effective_filter = filter
         if effective_filter.is_display:
-            errors.append(
-                "display filters cannot be used for capture; compile a BPF capture filter"
-            )
+            errors.append("display filters cannot be used for capture; compile a BPF capture filter")
         else:
             try:
                 validate_filter(effective_filter.expression)
@@ -302,8 +296,7 @@ class CaptureService:
             if not addresses:
                 scope_decision = "not-checked: no asset addresses supplied"
                 warnings.append(
-                    "a scope was supplied but no asset addresses were given; "
-                    "authorization was not evaluated"
+                    "a scope was supplied but no asset addresses were given; authorization was not evaluated"
                 )
             else:
                 denials: list[str] = []
@@ -483,9 +476,7 @@ class CaptureService:
         with self._lock:
             self._active[capture_id] = backend
         try:
-            job = self._jobs.transition(
-                capture_id, "running", note=result.message, pid=result.pid
-            )
+            job = self._jobs.transition(capture_id, "running", note=result.message, pid=result.pid)
         except CaptureJobError as exc:
             with suppress(CaptureError):
                 backend.stop()
@@ -609,9 +600,7 @@ class CaptureService:
                 byte_count=imported.size_bytes,
                 dropped_packets=None,
             ),
-            integrity=CaptureManifestIntegrity(
-                sha256=imported.sha256, size_bytes=imported.size_bytes
-            ),
+            integrity=CaptureManifestIntegrity(sha256=imported.sha256, size_bytes=imported.size_bytes),
             tool=CaptureManifestTool(
                 kamkatz_version=__version__,
                 backend=backend.name,
@@ -640,9 +629,7 @@ class CaptureService:
             ("complete", "import finished"),
         ):
             job = self._jobs.transition(capture_id, status, note=note)
-        self._jobs.update_counters(
-            capture_id, byte_count=imported.size_bytes, dropped_packets=None
-        )
+        self._jobs.update_counters(capture_id, byte_count=imported.size_bytes, dropped_packets=None)
         job = self._jobs.get(capture_id)
         self.register_evidence(job, source_path)
         self._audit(
@@ -728,9 +715,7 @@ class CaptureService:
         return dst
 
     # ------------------------------------------------------------------ evidence hook
-    def register_evidence(
-        self, job: CaptureJob, path: str | Path | None = None
-    ) -> EvidenceArtifact | None:
+    def register_evidence(self, job: CaptureJob, path: str | Path | None = None) -> EvidenceArtifact | None:
         """Register a finished/imported capture with the supplied EvidenceStore.
 
         The artifact records provenance and hashes only: packet payloads are
@@ -771,9 +756,7 @@ class CaptureService:
         return store.add(artifact, b"")
 
     # ------------------------------------------------------------------ internals
-    def _select_backend(
-        self, source_type: CaptureSourceType, backend_name: str | None
-    ) -> CaptureBackend:
+    def _select_backend(self, source_type: CaptureSourceType, backend_name: str | None) -> CaptureBackend:
         if source_type is CaptureSourceType.IMPORT:
             return self._import_backend
         live = self._live_backend
@@ -786,9 +769,7 @@ class CaptureService:
     def _manifest_path(self, capture_id: str) -> Path:
         return self._manifests / f"{capture_id}.json"
 
-    def _resolve_output_path(
-        self, output: str | Path | None, capture_id: str, limits: CaptureLimits
-    ) -> Path:
+    def _resolve_output_path(self, output: str | Path | None, capture_id: str, limits: CaptureLimits) -> Path:
         target = Path(output) if output is not None else self._captures / f"{capture_id}.pcapng"
         if limits.ring_enabled:
             if target.suffix:
@@ -855,9 +836,7 @@ class CaptureService:
             target_status,
             note="capture finalized" if stopped else "backend did not stop cleanly",
         )
-        self._update_manifest(
-            capture_id, status=manifest_status, integrity=integrity, ended=True
-        )
+        self._update_manifest(capture_id, status=manifest_status, integrity=integrity, ended=True)
         self.register_evidence(job)
         self._audit(
             "capture.finalize",
@@ -871,9 +850,7 @@ class CaptureService:
 
     def _fail_job(self, capture_id: str, message: str) -> CaptureJob:
         try:
-            job = self._jobs.transition(
-                capture_id, "failed", note="capture failed", error=message
-            )
+            job = self._jobs.transition(capture_id, "failed", note="capture failed", error=message)
         except CaptureJobError:
             job = self._jobs.get(capture_id)
         self._update_manifest(capture_id, status=ManifestStatus.FAILED, ended=True)
@@ -924,11 +901,7 @@ class CaptureService:
             status=status if status is not None else manifest.status,
             capture=counters,
             integrity=integrity if integrity is not None else manifest.integrity,
-            timing=(
-                replace(manifest.timing, ended_at=utc_now())
-                if ended
-                else manifest.timing
-            ),
+            timing=(replace(manifest.timing, ended_at=utc_now()) if ended else manifest.timing),
         )
         try:
             write_manifest(path, updated)

@@ -210,11 +210,7 @@ class OperationValidator:
 
     def action_class(self, request: OperationRequest) -> ActionClass:
         """Writes are intrusive; reads are safe read-only."""
-        return (
-            ActionClass.INTRUSIVE_STATE_CHANGE
-            if request.value is not None
-            else ActionClass.SAFE_READ_ONLY
-        )
+        return ActionClass.INTRUSIVE_STATE_CHANGE if request.value is not None else ActionClass.SAFE_READ_ONLY
 
     def authorize(self, asset_id: str, action_class: ActionClass) -> tuple[bool, str]:
         """Ask the scope policy.
@@ -310,9 +306,7 @@ class OperationValidator:
                 action_class=action_class,
                 normalized_value=provider_validation.normalized_value,
                 requires_confirmation=True,
-                preview=self._preview(
-                    capability, request, provider_validation.normalized_value
-                ),
+                preview=self._preview(capability, request, provider_validation.normalized_value),
             )
         return ValidationOutcome(
             allowed=True,
@@ -328,8 +322,8 @@ class OperationValidator:
     def _preview(capability: Capability, request: OperationRequest, normalized: Any) -> str:
         current = capability.current_value
         current_text = "unknown" if current is None else repr(current)
-        target = "read" if request.value is None else repr(
-            request.value if normalized is None else normalized
+        target = (
+            "read" if request.value is None else repr(request.value if normalized is None else normalized)
         )
         return (
             f"{capability.name} [{capability.capability_id}] via {capability.provider}: "
@@ -402,9 +396,7 @@ class OperationExecutor:
 
         if request.value is not None and self._emergency.stopped:
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(
-                    provider.stop_operation(request.capability_id), timeout=STOP_TIMEOUT
-                )
+                await asyncio.wait_for(provider.stop_operation(request.capability_id), timeout=STOP_TIMEOUT)
             return self._finish(
                 OperationResult(
                     outcome=OperationOutcome.STOPPED,
@@ -463,9 +455,7 @@ class OperationExecutor:
         result = self._classify(result, validation)
         if result.before is None and before is not None:
             result = replace(result, before=before)
-        result = replace(
-            result, restore_offer=before_snapshot, operation_id=operation_id
-        )
+        result = replace(result, restore_offer=before_snapshot, operation_id=operation_id)
         return self._finish(result, request, validation, asset_id, started)
 
     def _next_operation_id(self) -> str:
@@ -519,19 +509,13 @@ class OperationExecutor:
 
     async def _safety_stop(self, provider: CameraControlProvider, capability_id: str) -> None:
         try:
-            await asyncio.wait_for(
-                provider.stop_operation(capability_id), timeout=STOP_TIMEOUT
-            )
+            await asyncio.wait_for(provider.stop_operation(capability_id), timeout=STOP_TIMEOUT)
         except Exception as exc:
             _log.warning("safety stop failed for %s: %s", capability_id, exc)
 
-    async def _read_before(
-        self, provider: CameraControlProvider, capability_id: str
-    ) -> ControlState | None:
+    async def _read_before(self, provider: CameraControlProvider, capability_id: str) -> ControlState | None:
         try:
-            return await asyncio.wait_for(
-                provider.read_state(capability_id), timeout=STOP_TIMEOUT
-            )
+            return await asyncio.wait_for(provider.read_state(capability_id), timeout=STOP_TIMEOUT)
         except (ProviderError, UnsupportedOperationError, asyncio.TimeoutError):
             return None
         except Exception as exc:
@@ -581,10 +565,7 @@ class OperationExecutor:
             result,
             outcome=OperationOutcome.UNVERIFIED,
             readback=after.value,
-            reason=(
-                f"readback {after.value!r} does not match requested "
-                f"{validation.normalized_value!r}"
-            ),
+            reason=(f"readback {after.value!r} does not match requested {validation.normalized_value!r}"),
         )
 
     def _finish(

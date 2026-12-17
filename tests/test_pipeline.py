@@ -141,8 +141,6 @@ def test_findings_are_deduplicated(scan):
     assert len(keys) == len(set(keys))
 
 
-
-
 def test_unreachable_host_is_handled(tmp_path):
     """A dead target must produce a clean empty result, not an exception."""
     import asyncio
@@ -160,8 +158,11 @@ def test_templates_run_in_process_and_corroborate_the_check(mock_camera, tmp_pat
     import asyncio
 
     options = ScanOptions(
-        ports=[mock_camera.port], run_templates=True, run_screenshots=False,
-        outdir=tmp_path, cred_delay=0.0,
+        ports=[mock_camera.port],
+        run_templates=True,
+        run_screenshots=False,
+        outdir=tmp_path,
+        cred_delay=0.0,
     )
     meta, _ = prepare(["127.0.0.1"], label="TPL")
     engine = Engine(NetConfig(timeout=3.0, connect_timeout=1.0), options, meta)
@@ -179,8 +180,7 @@ def test_templates_run_in_process_and_corroborate_the_check(mock_camera, tmp_pat
 def test_templates_can_be_skipped(mock_camera, tmp_path):
     import asyncio
 
-    options = ScanOptions(ports=[mock_camera.port], run_templates=False, outdir=tmp_path,
-                          cred_delay=0.0)
+    options = ScanOptions(ports=[mock_camera.port], run_templates=False, outdir=tmp_path, cred_delay=0.0)
     meta, _ = prepare(["127.0.0.1"])
     result = asyncio.run(
         Engine(NetConfig(timeout=3.0, connect_timeout=1.0), options, meta).run(["127.0.0.1"])

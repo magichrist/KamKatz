@@ -226,8 +226,6 @@ async def test_restore_only_applies_writable_known_controls() -> None:
 async def test_restore_reports_unverified_when_readback_disagrees() -> None:
     provider = FakeProvider(readback="auto")
     restorer = _restorer(_registry(), provider)
-    results = await restorer.restore(
-        _snapshot({CAPABILITY_DAY_NIGHT: "night"}), confirm=True
-    )
+    results = await restorer.restore(_snapshot({CAPABILITY_DAY_NIGHT: "night"}), confirm=True)
     assert results[0].outcome is OperationOutcome.UNVERIFIED
     assert results[0].readback == "auto"

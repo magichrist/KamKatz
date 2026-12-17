@@ -120,9 +120,7 @@ def test_kev_disabled_by_default_never_uses_network() -> None:
 # -------------------------------------------------------------- NVD fetching
 def test_nvd_fetch_enabled_returns_payload_and_caches(tmp_path: Path) -> None:
     seen: list[httpx.Request] = []
-    client = NVDClient(
-        enabled=True, cache_dir=tmp_path, transport=_json_transport(NVD_PAYLOAD, seen)
-    )
+    client = NVDClient(enabled=True, cache_dir=tmp_path, transport=_json_transport(NVD_PAYLOAD, seen))
     assert client.fetch("cve-2021-12345") == NVD_PAYLOAD
     assert len(seen) == 1
     assert seen[0].url.params["cveId"] == "CVE-2021-12345"
@@ -154,9 +152,7 @@ def test_nvd_empty_cve_id_returns_empty() -> None:
 
 # --------------------------------------------------------------- KEV fetching
 def test_kev_fetch_enabled_returns_payload_and_caches(tmp_path: Path) -> None:
-    client = CISAKEVClient(
-        enabled=True, cache_dir=tmp_path, transport=_json_transport(KEV_PAYLOAD)
-    )
+    client = CISAKEVClient(enabled=True, cache_dir=tmp_path, transport=_json_transport(KEV_PAYLOAD))
     assert client.fetch() == KEV_PAYLOAD
     assert json.loads((tmp_path / "kev.json").read_text(encoding="utf-8")) == KEV_PAYLOAD
 
@@ -257,9 +253,7 @@ def test_apply_nvd_enrichment_fills_empty_fields() -> None:
     parsed = parse_nvd_item(NVD_PAYLOAD)
     enriched = apply_nvd_enrichment(_entry(), parsed)
     assert enriched.cvss == [
-        CVSSScore(
-            "3.1", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", 9.8, "critical"
-        ),
+        CVSSScore("3.1", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", 9.8, "critical"),
         CVSSScore("2.0", "AV:N/AC:L/Au:N/C:P/I:P/A:P", 7.5, ""),
     ]
     assert enriched.cwe == ["CWE-287"]

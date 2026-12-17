@@ -156,10 +156,7 @@ class _Budget:
         self.bytes = 0
 
     def can_take(self, size: int) -> bool:
-        return (
-            self.files < self.limits.max_files
-            and self.bytes + size <= self.limits.max_total_bytes
-        )
+        return self.files < self.limits.max_files and self.bytes + size <= self.limits.max_total_bytes
 
     def take(self, size: int) -> None:
         self.files += 1
@@ -247,9 +244,7 @@ class _ExtractionState:
                         self._safe_mkdir(member.name, depth)
                         continue
                     if member.issym() or member.islnk():
-                        self.warnings.add(
-                            f"skipped link member (never created or followed): {member.name}"
-                        )
+                        self.warnings.add(f"skipped link member (never created or followed): {member.name}")
                         continue
                     if not member.isfile():
                         self.warnings.add(f"skipped special member: {member.name}")
@@ -258,9 +253,7 @@ class _ExtractionState:
                     if stream is None:
                         self.warnings.add(f"cannot read member: {member.name}")
                         continue
-                    written = self._write_member(
-                        member.name, stream, depth=depth, declared_size=member.size
-                    )
+                    written = self._write_member(member.name, stream, depth=depth, declared_size=member.size)
                     if written is not None:
                         self._maybe_recurse(written, depth)
         except (tarfile.TarError, OSError) as exc:
@@ -322,9 +315,7 @@ class _ExtractionState:
         if declared_size is not None:
             if declared_size > self.limits.max_member_bytes:
                 self.truncated = True
-                self.warnings.add(
-                    f"member exceeds the per-file cap and was not written: {relative}"
-                )
+                self.warnings.add(f"member exceeds the per-file cap and was not written: {relative}")
                 return None
             if not self.budget.can_take(declared_size):
                 self.truncated = True
@@ -358,8 +349,7 @@ class _ExtractionState:
                 if self.budget.bytes + written + len(chunk) > self._ratio_cap:
                     self.truncated = True
                     self.warnings.add(
-                        "possible decompression bomb: ratio cap reached, member truncated: "
-                        f"{relative}"
+                        f"possible decompression bomb: ratio cap reached, member truncated: {relative}"
                     )
                     break
                 os.write(descriptor, chunk)
@@ -449,10 +439,7 @@ class _ExtractionState:
 
 
 def _is_archive(kind: str) -> bool:
-    return (
-        kind.startswith(("gzip", "bzip2", "xz", "zip"))
-        or "tar archive" in kind
-    )
+    return kind.startswith(("gzip", "bzip2", "xz", "zip")) or "tar archive" in kind
 
 
 def _safe_stem(name: str) -> str:

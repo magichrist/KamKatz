@@ -151,15 +151,11 @@ class MediaClient:
         return MEDIA2_NS if self.media2 else MEDIA1_NS
 
     async def _request(self, action: str, body: str, header: str = "") -> tuple[int, str]:
-        envelope = _soap_envelope(
-            f"<{action} xmlns=\"{self.ns}\">{body}</{action}>", header
-        )
+        envelope = _soap_envelope(f'<{action} xmlns="{self.ns}">{body}</{action}>', header)
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_profiles(
-        self, credentials: tuple[str, str] | None = None
-    ) -> GetProfilesResult:
+    async def get_profiles(self, credentials: tuple[str, str] | None = None) -> GetProfilesResult:
         """List media profiles and their encoder/source configurations."""
         from .onvif_device_mgmt import ws_username_token
 

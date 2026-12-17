@@ -42,9 +42,7 @@ _STREAM_FIELDS: tuple[str, ...] = (
 def _set_changes(field: str, before: tuple[str, ...], after: tuple[str, ...]) -> list[TrafficChange]:
     old, new = set(before), set(after)
     changes = [TrafficChange(ChangeKind.ADDED, field, None, item) for item in sorted(new - old)]
-    changes.extend(
-        TrafficChange(ChangeKind.REMOVED, field, item, None) for item in sorted(old - new)
-    )
+    changes.extend(TrafficChange(ChangeKind.REMOVED, field, item, None) for item in sorted(old - new))
     return changes
 
 
@@ -83,9 +81,7 @@ def _stream_changes(
             old_value = getattr(old[stream_id], name)
             new_value = getattr(new[stream_id], name)
             if old_value != new_value:
-                changes.append(
-                    TrafficChange(ChangeKind.CHANGED, f"{field}.{name}", old_value, new_value)
-                )
+                changes.append(TrafficChange(ChangeKind.CHANGED, f"{field}.{name}", old_value, new_value))
     return changes
 
 
@@ -117,15 +113,11 @@ def diff_records(
     changes: list[TrafficChange] = []
     changes.extend(_set_changes("protocol", before.protocols, after.protocols))
     changes.extend(
-        _set_changes(
-            "external_destination", before.external_destinations, after.external_destinations
-        )
+        _set_changes("external_destination", before.external_destinations, after.external_destinations)
     )
     changes.extend(_set_changes("dns", before.dns_observations, after.dns_observations))
     changes.extend(_set_changes("ntp", before.ntp_observations, after.ntp_observations))
-    changes.extend(
-        _set_changes("hardware_snapshot", before.hardware_snapshots, after.hardware_snapshots)
-    )
+    changes.extend(_set_changes("hardware_snapshot", before.hardware_snapshots, after.hardware_snapshots))
     changes.extend(_finding_changes(before.finding_counts, after.finding_counts))
     changes.extend(_stream_changes(before.media_streams, after.media_streams))
     return TrafficDiff(

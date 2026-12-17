@@ -65,9 +65,7 @@ class Workspace:
         needle = needle.strip().casefold()
         if not needle:
             return True
-        haystack = " ".join(
-            (self.workspace_id, self.title, self.description, *self.screens)
-        ).casefold()
+        haystack = " ".join((self.workspace_id, self.title, self.description, *self.screens)).casefold()
         return needle in haystack
 
 

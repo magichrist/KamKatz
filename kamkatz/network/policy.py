@@ -197,16 +197,12 @@ def authorize_request(
     """Return the structured :class:`Decision` for one prospective request."""
     preset = PolicyClasses.preset(policy_class)
     if preset is None:
-        return Decision.deny(
-            f"unknown policy class: {policy_class!r}", rule="policy_class.unknown"
-        )
+        return Decision.deny(f"unknown policy class: {policy_class!r}", rule="policy_class.unknown")
 
     gateway = policy if policy is not None else NetworkPolicy()  # deny-all without a scope
     klass = coerce_action_class(action_class)
     if klass is None:
-        return Decision.deny(
-            f"unknown action class: {action_class!r}", rule="action_class.unknown"
-        )
+        return Decision.deny(f"unknown action class: {action_class!r}", rule="action_class.unknown")
     if klass not in preset.action_classes:
         return Decision.deny(
             f"action class {klass.value} not permitted by policy class {policy_class}",
@@ -279,8 +275,10 @@ class NetworkPolicy:
             if max_response_bytes is not None
             else getattr(scope, "max_response_bytes", DEFAULT_MAX_RESPONSE_BYTES)
         )
-        effective_connect = connect_timeout if connect_timeout is not None else min(
-            float(timeout), float(DEFAULT_CONNECT_TIMEOUT)
+        effective_connect = (
+            connect_timeout
+            if connect_timeout is not None
+            else min(float(timeout), float(DEFAULT_CONNECT_TIMEOUT))
         )
 
         errors: list[str] = []
@@ -422,9 +420,7 @@ class NetworkPolicy:
                 policy_version=self.policy_version,
             )
         try:
-            decision = self.scope_policy.authorize(
-                target, action_class, protocol=protocol, port=port
-            )
+            decision = self.scope_policy.authorize(target, action_class, protocol=protocol, port=port)
         except Exception:
             return Decision.deny(
                 "authorization error",
@@ -455,12 +451,7 @@ class NetworkPolicy:
 
     def consume(self, count: int = 1) -> bool:
         """Explicitly spend ``count`` requests from the shared budget."""
-        if (
-            self._config_error is not None
-            or self.cancelled
-            or self.stopped
-            or self.scope_policy is None
-        ):
+        if self._config_error is not None or self.cancelled or self.stopped or self.scope_policy is None:
             return False
         try:
             return bool(self.scope_policy.consume(count))

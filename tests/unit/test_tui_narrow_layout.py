@@ -70,9 +70,7 @@ class FakeStdscr:
 
 
 @pytest.mark.parametrize("width,height", NARROW_SIZES)
-def test_shell_draws_home_palette_dashboard_and_integrations_at_narrow_size(
-    width: int, height: int
-) -> None:
+def test_shell_draws_home_palette_dashboard_and_integrations_at_narrow_size(width: int, height: int) -> None:
     shell = KAMKATZTUI()
     shell.stdscr = FakeStdscr(height, width)
 

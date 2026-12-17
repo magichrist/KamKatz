@@ -107,7 +107,7 @@ class ISAPISimulator:
 
     def status_xml(self) -> str:
         return self._cap(
-            f"<DeviceStatus xmlns=\"{ISAPI_NS}\">"
+            f'<DeviceStatus xmlns="{ISAPI_NS}">'
             "<currentDeviceTime>2025-01-01T00:00:00Z</currentDeviceTime>"
             "<deviceUpTime>123456</deviceUpTime>"
             "<PTZ><supported>true</supported></PTZ>"
@@ -129,9 +129,7 @@ class ISAPISimulator:
             "</InputProxyChannel>"
             for channel in self.channels
         )
-        return self._cap(
-            f"<InputProxyChannelList xmlns=\"{ISAPI_NS}\">{entries}</InputProxyChannelList>"
-        )
+        return self._cap(f'<InputProxyChannelList xmlns="{ISAPI_NS}">{entries}</InputProxyChannelList>')
 
     def streaming_channels_xml(self) -> str:
         entries = "".join(
@@ -150,18 +148,13 @@ class ISAPISimulator:
             "</StreamingChannel>"
             for channel in self.channels
         )
-        return self._cap(
-            f"<StreamingChannelList xmlns=\"{ISAPI_NS}\">{entries}</StreamingChannelList>"
-        )
+        return self._cap(f'<StreamingChannelList xmlns="{ISAPI_NS}">{entries}</StreamingChannelList>')
 
     # ------------------------------------------------------------------ auth
     def challenge_header(self) -> str:
         if self.auth_scheme == "basic":
             return f'Basic realm="{self.realm}"'
-        return (
-            f'Digest qop="auth", realm="{self.realm}", nonce="{self.nonce}", '
-            "stale=FALSE"
-        )
+        return f'Digest qop="auth", realm="{self.realm}", nonce="{self.nonce}", stale=FALSE'
 
     def unauthorized(self, path: str) -> tuple[int, dict[str, str], str]:
         return (
@@ -214,9 +207,7 @@ class ISAPISimulator:
         auth_header = ""
         if credentials is not None and auth is not AuthScheme.NONE:
             auth_header = f"{auth.value} credentials-present"
-        status, response_headers, body = self.handle(
-            url, auth_header=auth_header, authorized=authorized
-        )
+        status, response_headers, body = self.handle(url, auth_header=auth_header, authorized=authorized)
         return AdapterHttpResponse(
             status_code=status,
             headers=dict(response_headers),

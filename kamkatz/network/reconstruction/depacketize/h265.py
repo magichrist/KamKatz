@@ -58,9 +58,7 @@ class _Fragments:
         )
 
 
-def _aggregated_units(
-    payload: bytes, packet: RtpPacket, issues: list[DepacketizationIssue]
-) -> list[bytes]:
+def _aggregated_units(payload: bytes, packet: RtpPacket, issues: list[DepacketizationIssue]) -> list[bytes]:
     """Split an AP payload into validated NAL units (each keeps its 2-byte header)."""
     units: list[bytes] = []
     offset = 2
@@ -79,15 +77,11 @@ def _aggregated_units(
         offset += size
         unit_type = (unit[0] >> 1) & 0x3F
         if unit[0] & 0x80:
-            issues.append(
-                DepacketizationIssue(packet.packet, "AP aggregated NAL has forbidden_zero_bit set")
-            )
+            issues.append(DepacketizationIssue(packet.packet, "AP aggregated NAL has forbidden_zero_bit set"))
             continue
         if unit_type > _MAX_NAL_TYPE:
             issues.append(
-                DepacketizationIssue(
-                    packet.packet, f"AP aggregates invalid NAL unit type {unit_type}"
-                )
+                DepacketizationIssue(packet.packet, f"AP aggregates invalid NAL unit type {unit_type}")
             )
             continue
         units.append(unit)
@@ -109,9 +103,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
     def emit(nal: NalUnit, timestamp: int, marker: bool) -> None:
         access_units.extend(assembler.add(NalEvent(nal=nal, timestamp=timestamp, marker=marker)))
 
-    def close_fragments(
-        *, complete: bool, reason: str = "", packet: PacketRef | None = None
-    ) -> None:
+    def close_fragments(*, complete: bool, reason: str = "", packet: PacketRef | None = None) -> None:
         nonlocal fragments
         if fragments is None:
             return
@@ -172,9 +164,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
             fragment_type = fu_header & 0x3F
             if fragment_type > _MAX_NAL_TYPE:
                 issues.append(
-                    DepacketizationIssue(
-                        packet.packet, f"invalid FU fragment type {fragment_type}"
-                    )
+                    DepacketizationIssue(packet.packet, f"invalid FU fragment type {fragment_type}")
                 )
                 close_fragments(complete=False)
                 assembler.mark_incomplete()
@@ -185,9 +175,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
                     reason="new FU start before the previous fragment ended",
                     packet=packet.packet,
                 )
-                header = bytes(
-                    [(payload[0] & 0x81) | (fragment_type << 1), payload[1]]
-                )
+                header = bytes([(payload[0] & 0x81) | (fragment_type << 1), payload[1]])
                 fragments = _Fragments(
                     nal_header=header,
                     nal_type=fragment_type,
@@ -196,9 +184,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
                     refs=[packet.packet],
                 )
             elif fragments is None:
-                issues.append(
-                    DepacketizationIssue(packet.packet, "FU continuation without a start fragment")
-                )
+                issues.append(DepacketizationIssue(packet.packet, "FU continuation without a start fragment"))
                 assembler.mark_incomplete()
                 continue
             elif fragments.nal_type != fragment_type or fragments.timestamp != packet.timestamp:
@@ -215,14 +201,10 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
                 emit(fragments.close(complete=True), fragments.timestamp, packet.marker)
                 fragments = None
         elif nal_type == _PACI:
-            issues.append(
-                DepacketizationIssue(packet.packet, "PACI packets are not supported")
-            )
+            issues.append(DepacketizationIssue(packet.packet, "PACI packets are not supported"))
             assembler.mark_incomplete()
         else:
-            issues.append(
-                DepacketizationIssue(packet.packet, f"reserved H.265 NAL unit type {nal_type}")
-            )
+            issues.append(DepacketizationIssue(packet.packet, f"reserved H.265 NAL unit type {nal_type}"))
             assembler.mark_incomplete()
 
     last_packet = packets[-1].packet if packets else None

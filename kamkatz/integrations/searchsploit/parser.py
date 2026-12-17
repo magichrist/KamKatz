@@ -30,9 +30,7 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _EDB_FROM_PATH_RE = re.compile(r"(\d+)(?:\.[A-Za-z0-9]+)?$")
 _DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _SEPARATOR_RE = re.compile(r"^[\s\-=_]+$")
-_NO_RESULTS_RE = re.compile(
-    r"\b(no results|no matches)\b", re.IGNORECASE
-)
+_NO_RESULTS_RE = re.compile(r"\b(no results|no matches)\b", re.IGNORECASE)
 _HEADER_TOKENS = ("exploit title", "edb-id", "path", "url", "date")
 
 
@@ -230,9 +228,7 @@ def parse_text_output(raw: str) -> SearchSploitOutput:
         )
     if malformed:
         warnings.append(f"{len(malformed)} malformed row(s) were skipped")
-    return SearchSploitOutput(
-        raw=raw, format="text", results=tuple(results), warnings=tuple(warnings)
-    )
+    return SearchSploitOutput(raw=raw, format="text", results=tuple(results), warnings=tuple(warnings))
 
 
 # ------------------------------------------------------------------------ JSON
@@ -309,16 +305,12 @@ def parse_json_output(raw: str) -> SearchSploitOutput:
                     path=path,
                     date=_item_value(item, "date"),
                     cves=extract_cves(codes, title),
-                    content_hash=content_sha256(
-                        json.dumps(item, sort_keys=True, separators=(",", ":"))
-                    ),
+                    content_hash=content_sha256(json.dumps(item, sort_keys=True, separators=(",", ":"))),
                     raw=json.dumps(item, sort_keys=True),
                     metadata={key_: value for key_, value in metadata.items() if value},
                 )
             )
-    return SearchSploitOutput(
-        raw=raw, format="json", results=tuple(results), warnings=tuple(warnings)
-    )
+    return SearchSploitOutput(raw=raw, format="json", results=tuple(results), warnings=tuple(warnings))
 
 
 def parse_output(raw: str, *, format: str = "text") -> SearchSploitOutput:

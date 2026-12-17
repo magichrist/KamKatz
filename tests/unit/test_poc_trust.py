@@ -52,10 +52,7 @@ def test_unknown_language_fails_closed_to_untrusted() -> None:
 
 def test_data_only_yaml_template_is_a_safe_candidate() -> None:
     artifact = _artifact(kind=ArtifactKind.KAMKATZ_TEMPLATE, language="yaml")
-    assert (
-        classify_trust(artifact, _report(language="yaml"))
-        is TrustStatus.DECLARATIVE_SAFE_CANDIDATE
-    )
+    assert classify_trust(artifact, _report(language="yaml")) is TrustStatus.DECLARATIVE_SAFE_CANDIDATE
 
 
 def test_intrusive_template_is_review_required() -> None:

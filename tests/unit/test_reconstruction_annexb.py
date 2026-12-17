@@ -26,11 +26,7 @@ def test_start_codes_precede_every_nal_unit():
         [_unit(_nal(7, SPS), _nal(8, PPS)), _unit(_nal(5, IDR), timestamp=2000)],
         codec=Codec.H264,
     )
-    expected = (
-        ANNEX_B_START_CODE + SPS
-        + ANNEX_B_START_CODE + PPS
-        + ANNEX_B_START_CODE + IDR
-    )
+    expected = ANNEX_B_START_CODE + SPS + ANNEX_B_START_CODE + PPS + ANNEX_B_START_CODE + IDR
     assert result.data == expected
     assert result.nal_units == 3
     assert result.skipped_incomplete == 0
@@ -71,9 +67,7 @@ def test_incomplete_nals_are_skipped_by_default():
     assert result.skipped_incomplete == 1
     assert result.nal_units == 1
     assert IDR not in result.data
-    included = to_annex_b(
-        [_unit(_nal(5, IDR, complete=False))], codec=Codec.H264, include_incomplete=True
-    )
+    included = to_annex_b([_unit(_nal(5, IDR, complete=False))], codec=Codec.H264, include_incomplete=True)
     assert included.data == ANNEX_B_START_CODE + IDR
     assert included.nal_units == 1
 

@@ -248,9 +248,7 @@ class FindingsScreen(Screen):
         ]
         evidence = self._evidence_text() or "(none recorded)"
         lines.extend(textwrap.wrap(evidence, width=max(20, self.width - 4)) or [""])
-        remediation = self.redactor.redact_text(
-            str(_field(row.finding, "remediation", "") or "")
-        )
+        remediation = self.redactor.redact_text(str(_field(row.finding, "remediation", "") or ""))
         if remediation:
             lines.extend(["", "remediation:"])
             lines.extend(textwrap.wrap(remediation, width=max(20, self.width - 4)))

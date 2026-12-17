@@ -129,9 +129,7 @@ def _signed_timestamp(value: int, base: int) -> int:
     return diff - 0x100000000 if diff >= 0x80000000 else diff
 
 
-def _endpoint_pair(
-    key: FlowKey, direction: FlowDirection
-) -> tuple[Endpoint, Endpoint]:
+def _endpoint_pair(key: FlowKey, direction: FlowDirection) -> tuple[Endpoint, Endpoint]:
     if direction is FlowDirection.REVERSE:
         return key.endpoint_b, key.endpoint_a
     return key.endpoint_a, key.endpoint_b
@@ -518,9 +516,7 @@ class TrafficAnalyzer:
             reconstruction=reconstruction,
             reconstruction_reason=reason,
             confidence=Confidence.HIGH if session is not None else Confidence.MEDIUM,
-            packet_refs=tuple(
-                item.packet_refs[0] for item in items[:_MAX_EVIDENCE_REFS] if item.packet_refs
-            ),
+            packet_refs=tuple(item.packet_refs[0] for item in items[:_MAX_EVIDENCE_REFS] if item.packet_refs),
         )
 
     @staticmethod

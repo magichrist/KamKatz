@@ -68,9 +68,7 @@ class BenchmarkResult:
             "value": self.value,
             "unit": self.unit,
             "inputs": dict(self.inputs),
-            "timing_seconds": (
-                None if self.timing_seconds is None else round(self.timing_seconds, 6)
-            ),
+            "timing_seconds": (None if self.timing_seconds is None else round(self.timing_seconds, 6)),
             "timing_kind": "informational-only" if self.timing_seconds is not None else "none",
             "note": self.note,
         }
@@ -153,9 +151,7 @@ def benchmark_vendor_fingerprinting(
         for profile in profiles
         for fingerprint in profile.fingerprints
     ]
-    hypotheses, timing = _timed(
-        lambda: registry.match_fingerprints(corpus), measure_time
-    )
+    hypotheses, timing = _timed(lambda: registry.match_fingerprints(corpus), measure_time)
     return BenchmarkResult(
         name="vendor_fingerprinting",
         metric="matched_hypotheses",
@@ -266,9 +262,7 @@ def benchmark_sbom_correlation(
         )
         for index in range(advisory_count)
     ]
-    report, timing = _timed(
-        lambda: correlate_components(components, advisories), measure_time
-    )
+    report, timing = _timed(lambda: correlate_components(components, advisories), measure_time)
     return BenchmarkResult(
         name="sbom_correlation",
         metric="correlations",

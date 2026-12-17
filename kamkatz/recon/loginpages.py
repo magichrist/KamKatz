@@ -14,12 +14,32 @@ from ..core.models import Confidence, Device, Finding, LoginSurface, Severity
 from ..core.net import HttpProbe
 
 LOGIN_PATHS: tuple[str, ...] = (
-    "/", "/index.html", "/login.html", "/login", "/login.asp", "/doc/page/login.asp",
-    "/admin", "/admin.html", "/admin/", "/webadmin", "/setup", "/config",
-    "/viewer", "/view/index.shtml", "/view/viewer_index.shtml", "/home.htm",
-    "/cgi-bin/", "/cgi-bin/guest/Login.cgi", "/ssi.cgi/Login.htm", "/web/index.html",
-    "/doc/index.html", "/ISAPI/Security/sessionLogin/capabilities", "/RPC2_Login",
-    "/api/login", "/LAPI/V1.0/System/DeviceBasicInfo", "/onvif/device_service",
+    "/",
+    "/index.html",
+    "/login.html",
+    "/login",
+    "/login.asp",
+    "/doc/page/login.asp",
+    "/admin",
+    "/admin.html",
+    "/admin/",
+    "/webadmin",
+    "/setup",
+    "/config",
+    "/viewer",
+    "/view/index.shtml",
+    "/view/viewer_index.shtml",
+    "/home.htm",
+    "/cgi-bin/",
+    "/cgi-bin/guest/Login.cgi",
+    "/ssi.cgi/Login.htm",
+    "/web/index.html",
+    "/doc/index.html",
+    "/ISAPI/Security/sessionLogin/capabilities",
+    "/RPC2_Login",
+    "/api/login",
+    "/LAPI/V1.0/System/DeviceBasicInfo",
+    "/onvif/device_service",
 )
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _REALM = re.compile(r'realm="?([^",]+)"?', re.I)
@@ -49,8 +69,7 @@ async def discover(device: Device, probe: HttpProbe) -> list[Finding]:
             if m := _TITLE.search(body):
                 title = " ".join(m.group(1).split())[:120]
             device.login_surfaces.append(
-                LoginSurface(url=url, status=resp.status_code, scheme=scheme,
-                             realm=realm, title=title)
+                LoginSurface(url=url, status=resp.status_code, scheme=scheme, realm=realm, title=title)
             )
     return [_summary_finding(device)] if device.login_surfaces else []
 
@@ -74,9 +93,7 @@ def _is_interesting(path: str, status: int) -> bool:
         return False
     if path in ("/", "/index.html"):
         return True
-    return any(
-        k in path.lower() for k in ("admin", "setup", "config", "login", "cgi", "api", "onvif")
-    )
+    return any(k in path.lower() for k in ("admin", "setup", "config", "login", "cgi", "api", "onvif"))
 
 
 def _port_of(url: str) -> int | None:

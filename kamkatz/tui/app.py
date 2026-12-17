@@ -32,7 +32,8 @@ NARROW_WIDTH = 80
 
 #: Dependencies the diagnostics view reports on.  (module_name, human label,
 #: is_runtime_dep)
-_DEPS = [    ("httpx", "httpx HTTP client", True),
+_DEPS = [
+    ("httpx", "httpx HTTP client", True),
     ("yaml", "PyYAML", True),
     ("rich", "rich terminal rendering", True),
     ("node", "Node.js (screenshots)", False),
@@ -118,8 +119,7 @@ class KAMKATZTUI:
             print("curses is unavailable on this platform", file=sys.stderr)
             return 1
         if not sys.stdin.isatty() or not sys.stdout.isatty():
-            print("the TUI requires a terminal; run `kamkatz tui` interactively",
-                  file=sys.stderr)
+            print("the TUI requires a terminal; run `kamkatz tui` interactively", file=sys.stderr)
             return 1
 
         try:
@@ -129,9 +129,9 @@ class KAMKATZTUI:
 
     def _curses_main(self, stdscr) -> int:
         self.stdscr = stdscr
-        curses.curs_set(0)          # hide cursor
+        curses.curs_set(0)  # hide cursor
         stdscr.keypad(True)
-        stdscr.timeout(100)         # non-blocking getch, 100 ms tick
+        stdscr.timeout(100)  # non-blocking getch, 100 ms tick
         curses.use_default_colors()
 
         while True:
@@ -193,12 +193,10 @@ class KAMKATZTUI:
         elif self.screen == "home":
             self._footer_help(
                 height - 1,
-                "j/k ↑/↓ Tab next   Enter open   1-9,0 jump   "
-                ": palette   / search   ? help   q quit",
+                "j/k ↑/↓ Tab next   Enter open   1-9,0 jump   : palette   / search   ? help   q quit",
             )
         else:
-            self._footer_help(height - 1,
-                              "j/k ↑/↓ navigate   Enter open   Esc back   q quit   ? help")
+            self._footer_help(height - 1, "j/k ↑/↓ navigate   Enter open   Esc back   q quit   ? help")
 
         self.stdscr.refresh()
 
@@ -250,11 +248,7 @@ class KAMKATZTUI:
         items = self._home_items()
         if not needle:
             return items
-        return [
-            item
-            for item in items
-            if needle in f"{item[0]} {item[1]} {item[2]}".casefold()
-        ]
+        return [item for item in items if needle in f"{item[0]} {item[1]} {item[2]}".casefold()]
 
     def _draw_home(self, height: int, width: int, narrow: bool) -> None:
         items = self._filtered_home_items()
@@ -314,10 +308,8 @@ class KAMKATZTUI:
         if visible < 1:
             visible = 1
         if not self.reports:
-            self._addstr(start, 2, "No reports found in " + str(self.outdir),
-                         attr=curses.A_DIM)
-            self._addstr(start + 2, 2, "Run a scan first: kamkatz <targets>",
-                         attr=curses.A_DIM)
+            self._addstr(start, 2, "No reports found in " + str(self.outdir), attr=curses.A_DIM)
+            self._addstr(start + 2, 2, "Run a scan first: kamkatz <targets>", attr=curses.A_DIM)
             return
         # clamp selection
         if self.selected >= len(self.reports):
@@ -354,10 +346,14 @@ class KAMKATZTUI:
             dep_kind = "runtime" if runtime else "optional"
             self._addstr(row, 40, f"[{dep_kind}]", attr=curses.A_DIM)
             row += 1
-        self._addstr(row + 1, 2, "Screenshots are opt-in: the scan proceeds without "
-                         "Playwright.  When Playwright is unavailable, "
-                         "--screenshots reports a clear note and continues.",
-                         attr=curses.A_DIM)
+        self._addstr(
+            row + 1,
+            2,
+            "Screenshots are opt-in: the scan proceeds without "
+            "Playwright.  When Playwright is unavailable, "
+            "--screenshots reports a clear note and continues.",
+            attr=curses.A_DIM,
+        )
 
     def _draw_detail(self, height: int, width: int, narrow: bool) -> None:
         if not self.detail_text:
@@ -422,9 +418,7 @@ class KAMKATZTUI:
     # ------------------------------------------------------------------ helpers
     def _refresh_reports(self) -> None:
         try:
-            self.reports = sorted(
-                p for p in self.outdir.iterdir() if p.is_file()
-            )
+            self.reports = sorted(p for p in self.outdir.iterdir() if p.is_file())
         except FileNotFoundError:
             self.reports = []
         except NotADirectoryError:
@@ -547,12 +541,13 @@ class KAMKATZTUI:
                 )
         extras.extend(
             [
-                PaletteEntry("Dry-run plan", "plan", "action",
-                             "targets, profile and concurrency (no I/O)"),
-                PaletteEntry("Dependency diagnostics", "tool-diagnostics", "action",
-                             "tool availability (no network)"),
-                PaletteEntry("Output directory listing", "output-files", "action",
-                             "files in the output directory"),
+                PaletteEntry("Dry-run plan", "plan", "action", "targets, profile and concurrency (no I/O)"),
+                PaletteEntry(
+                    "Dependency diagnostics", "tool-diagnostics", "action", "tool availability (no network)"
+                ),
+                PaletteEntry(
+                    "Output directory listing", "output-files", "action", "files in the output directory"
+                ),
                 PaletteEntry("Quit", "quit", "action", "exit the TUI"),
             ]
         )
@@ -755,9 +750,12 @@ class KAMKATZTUI:
         return True
 
 
-def main(targets: list[str] | None = None, profile: str = "quick",
-         concurrency: int = 300, outdir: str | Path = DEFAULT_OUTDIR) -> int:
+def main(
+    targets: list[str] | None = None,
+    profile: str = "quick",
+    concurrency: int = 300,
+    outdir: str | Path = DEFAULT_OUTDIR,
+) -> int:
     """Entry point used by the CLI ``tui`` subcommand."""
-    app = KAMKATZTUI(targets=targets, profile=profile,
-                       concurrency=concurrency, outdir=Path(outdir))
+    app = KAMKATZTUI(targets=targets, profile=profile, concurrency=concurrency, outdir=Path(outdir))
     return app.run()

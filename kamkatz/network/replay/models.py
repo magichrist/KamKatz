@@ -256,9 +256,7 @@ def _networks(value: Any, label: str) -> tuple[str, ...]:
         try:
             result.append(str(ipaddress.ip_network(item, strict=False)))
         except ValueError as exc:
-            raise ReplayValidationError(
-                f"{label} contains an invalid address or network: {item!r}"
-            ) from exc
+            raise ReplayValidationError(f"{label} contains an invalid address or network: {item!r}") from exc
     return tuple(result)
 
 
@@ -552,9 +550,7 @@ class LabProfile:
         object.__setattr__(
             self,
             "allowed_interfaces",
-            tuple(
-                dict.fromkeys(_string_tuple(self.allowed_interfaces, "allowed_interfaces"))
-            ),
+            tuple(dict.fromkeys(_string_tuple(self.allowed_interfaces, "allowed_interfaces"))),
         )
         object.__setattr__(
             self, "receiver_identity", _text(self.receiver_identity, "receiver_identity", required=False)
@@ -580,9 +576,7 @@ class LabProfile:
         if self.profile_hash:
             declared = _sha256(self.profile_hash, "profile_hash")
             if declared != computed:
-                raise ReplayValidationError(
-                    "profile_hash does not match the canonical profile content"
-                )
+                raise ReplayValidationError("profile_hash does not match the canonical profile content")
         object.__setattr__(self, "profile_hash", computed)
 
     @property

@@ -126,17 +126,13 @@ class ONVIFPTZProvider(BaseControlProvider):
         self._profile_token = profile_token
         self._credentials = credentials
         self._sleep: SleepFn = sleep if sleep is not None else asyncio.sleep
-        self._client = PTZClient(
-            url, recording_send(send, self._diagnostics, self.provider_id)
-        )
+        self._client = PTZClient(url, recording_send(send, self._diagnostics, self.provider_id))
         self._spaces: list[PTZSpace] = []
         self._presets: list[tuple[str, str]] = []
 
     # -- SOAP ----------------------------------------------------------------
     async def _action(self, action: str, body: str) -> tuple[int, str]:
-        header = (
-            ws_username_token(*self._credentials) if self._credentials is not None else ""
-        )
+        header = ws_username_token(*self._credentials) if self._credentials is not None else ""
         envelope = (
             f'<?xml version="1.0" encoding="UTF-8"?>'
             f'<s:Envelope xmlns:s="{_SOAP_ENV_NS}" xmlns:t="{PTZ_NS}">'
@@ -144,9 +140,7 @@ class ONVIFPTZProvider(BaseControlProvider):
             f"<s:Body><t:{action}>{body}</t:{action}></s:Body>"
             f"</s:Envelope>"
         )
-        status, text = await self._send(
-            envelope, {"Content-Type": "application/soap+xml; charset=utf-8"}
-        )
+        status, text = await self._send(envelope, {"Content-Type": "application/soap+xml; charset=utf-8"})
         self._diagnostics.record(
             RawExchange(
                 exchange_id=f"onvif-ptz-{len(self._diagnostics) + 1}",
@@ -243,9 +237,7 @@ class ONVIFPTZProvider(BaseControlProvider):
                 category=CapabilityCategory.PRESET,
                 provider=self.provider_id,
                 protocol_version=self.metadata.protocol_version,
-                discovery_status=(
-                    DiscoveryStatus.OBSERVED if self._presets else DiscoveryStatus.ADVERTISED
-                ),
+                discovery_status=(DiscoveryStatus.OBSERVED if self._presets else DiscoveryStatus.ADVERTISED),
                 readable=True,
                 writable=True,
                 current_value=tuple(token for token, _ in self._presets),
@@ -343,9 +335,7 @@ class ONVIFPTZProvider(BaseControlProvider):
                 return ValidationResult.reject(
                     f"unknown preset {request.value!r}; available: {sorted(tokens) or 'none'}"
                 )
-            return ValidationResult(
-                allowed=True, reason="validated", normalized_value=request.value
-            )
+            return ValidationResult(allowed=True, reason="validated", normalized_value=request.value)
         return await super().validate_operation(request)
 
     def _validate_move(self, value: Any) -> ValidationResult:
@@ -370,9 +360,7 @@ class ONVIFPTZProvider(BaseControlProvider):
                 "a bounded duration is required for movement (no continuous movement)"
             )
         if not 0 < duration_value <= MAX_MOVE_DURATION:
-            return ValidationResult.reject(
-                f"duration must be in (0, {MAX_MOVE_DURATION:g}] seconds"
-            )
+            return ValidationResult.reject(f"duration must be in (0, {MAX_MOVE_DURATION:g}] seconds")
         return ValidationResult(
             allowed=True,
             reason="validated",
@@ -441,8 +429,7 @@ class ONVIFPTZProvider(BaseControlProvider):
         status, text = await self._action("ContinuousMove", body)
         if not 0 < status < 400:
             raise ProviderError(
-                f"{self.provider_id}: continuous move failed ({status}): "
-                f"{self._fault(text) or 'no detail'}"
+                f"{self.provider_id}: continuous move failed ({status}): {self._fault(text) or 'no detail'}"
             )
         return True
 
@@ -455,9 +442,7 @@ class ONVIFPTZProvider(BaseControlProvider):
             )
 
     async def _goto_preset(self, token: str) -> OperationResult:
-        body = (
-            self._profile_body() + f"<t:PresetToken>{token}</t:PresetToken>"
-        )
+        body = self._profile_body() + f"<t:PresetToken>{token}</t:PresetToken>"
         status, text = await self._action("GotoPreset", body)
         if not 0 < status < 400:
             return OperationResult(

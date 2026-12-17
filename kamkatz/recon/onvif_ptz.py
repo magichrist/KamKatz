@@ -87,6 +87,7 @@ def _extract_body(text: str) -> str | None:
 
 # ------------------------------------------------------------------ PTZ
 
+
 @dataclass(slots=True)
 class PTZSpace:
     uri: str = ""
@@ -132,9 +133,7 @@ class PTZClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> PTZResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> PTZResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -157,9 +156,7 @@ class PTZClient:
                     result.capabilities[_local(child.tag)] = child.text.strip()
         return result
 
-    async def get_nodes(
-        self, credentials: tuple[str, str] | None = None
-    ) -> PTZResult:
+    async def get_nodes(self, credentials: tuple[str, str] | None = None) -> PTZResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -188,9 +185,7 @@ class PTZClient:
             result.nodes.append(ptz_node)
         return result
 
-    async def get_status(
-        self, profile_token: str, credentials: tuple[str, str] | None = None
-    ) -> PTZStatus:
+    async def get_status(self, profile_token: str, credentials: tuple[str, str] | None = None) -> PTZStatus:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -217,6 +212,7 @@ class PTZClient:
 
 # ------------------------------------------------------------------ Imaging
 
+
 @dataclass(slots=True)
 class ImagingResult:
     capabilities: dict[str, str] = field(default_factory=dict)
@@ -238,9 +234,7 @@ class ImagingClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> ImagingResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> ImagingResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -288,6 +282,7 @@ class ImagingClient:
 
 # ------------------------------------------------------------------ Events
 
+
 @dataclass(slots=True)
 class EventsResult:
     capabilities: dict[str, str] = field(default_factory=dict)
@@ -311,9 +306,7 @@ class EventsClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_event_properties(
-        self, credentials: tuple[str, str] | None = None
-    ) -> EventsResult:
+    async def get_event_properties(self, credentials: tuple[str, str] | None = None) -> EventsResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -336,9 +329,7 @@ class EventsClient:
                     result.topics.append(t)
         return result
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> EventsResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> EventsResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -361,6 +352,7 @@ class EventsClient:
 
 # ------------------------------------------------------------------ Analytics
 
+
 @dataclass(slots=True)
 class AnalyticsResult:
     capabilities: dict[str, str] = field(default_factory=dict)
@@ -382,9 +374,7 @@ class AnalyticsClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> AnalyticsResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> AnalyticsResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -430,6 +420,7 @@ class AnalyticsClient:
 
 # ------------------------------------------------------------------ Recording / Replay
 
+
 @dataclass(slots=True)
 class RecordingResult:
     capabilities: dict[str, str] = field(default_factory=dict)
@@ -450,9 +441,7 @@ class RecordingClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> RecordingResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> RecordingResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -492,9 +481,7 @@ class ReplayClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> ReplayResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> ReplayResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -516,6 +503,7 @@ class ReplayClient:
 
 
 # ------------------------------------------------------------------ DeviceIO
+
 
 @dataclass(slots=True)
 class DigitalIO:
@@ -547,9 +535,7 @@ class DeviceIOClient:
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
-    async def get_service_capabilities(
-        self, credentials: tuple[str, str] | None = None
-    ) -> DeviceIOResult:
+    async def get_service_capabilities(self, credentials: tuple[str, str] | None = None) -> DeviceIOResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -569,9 +555,7 @@ class DeviceIOClient:
             result.capabilities = dict(caps.attrib)
         return result
 
-    async def get_digital_inputs(
-        self, credentials: tuple[str, str] | None = None
-    ) -> DeviceIOResult:
+    async def get_digital_inputs(self, credentials: tuple[str, str] | None = None) -> DeviceIOResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -590,9 +574,7 @@ class DeviceIOClient:
             result.io.inputs.append({_local(c.tag): (c.text or "").strip() for c in inp})
         return result
 
-    async def get_digital_outputs(
-        self, credentials: tuple[str, str] | None = None
-    ) -> DeviceIOResult:
+    async def get_digital_outputs(self, credentials: tuple[str, str] | None = None) -> DeviceIOResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""
@@ -611,9 +593,7 @@ class DeviceIOClient:
             result.io.outputs.append({_local(c.tag): (c.text or "").strip() for c in outp})
         return result
 
-    async def get_relays(
-        self, credentials: tuple[str, str] | None = None
-    ) -> DeviceIOResult:
+    async def get_relays(self, credentials: tuple[str, str] | None = None) -> DeviceIOResult:
         from .onvif_device_mgmt import ws_username_token
 
         header = ws_username_token(*credentials) if credentials else ""

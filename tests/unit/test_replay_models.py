@@ -87,9 +87,7 @@ def test_state_transitions_never_claim_receiver_success_from_a_run():
     assert can_transition(ReplayState.RUNNING, ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED)
     assert not can_transition(ReplayState.RUNNING, ReplayState.RECEIVER_OBSERVED)
     assert not can_transition(ReplayState.RUNNING, ReplayState.APPLICATION_ACCEPTED)
-    assert can_transition(
-        ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED, ReplayState.RECEIVER_OBSERVED
-    )
+    assert can_transition(ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED, ReplayState.RECEIVER_OBSERVED)
     assert can_transition(ReplayState.RECEIVER_OBSERVED, ReplayState.APPLICATION_ACCEPTED)
     assert not can_transition(ReplayState.FAILED, ReplayState.RUNNING)
     for state in ReplayState:

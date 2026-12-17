@@ -61,9 +61,7 @@ def test_default_scan_is_safe_and_conservative() -> None:
     assert DEFAULT_SCAN_PROFILE is ProfileName.SAFE
     profile = default_scan_profile()
     assert profile.name is ProfileName.SAFE
-    assert profile.allowed_action_classes == frozenset(
-        {ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}
-    )
+    assert profile.allowed_action_classes == frozenset({ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY})
     assert profile.use_credentials is False
     assert profile.credential_guessing is False
     assert profile.state_changes is False
@@ -151,9 +149,7 @@ def test_invalid_custom_declarations_are_rejected() -> None:
     with pytest.raises(ProfileValidationError, match="external lookups"):
         custom_profile(external_lookups=True)
     with pytest.raises(ProfileValidationError, match="credential use"):
-        custom_profile(
-            allowed_action_classes=frozenset({ActionClass.AUTHENTICATED_READ_ONLY})
-        )
+        custom_profile(allowed_action_classes=frozenset({ActionClass.AUTHENTICATED_READ_ONLY}))
     with pytest.raises(ProfileValidationError, match="credential guessing"):
         custom_profile(credential_guessing=True)
 

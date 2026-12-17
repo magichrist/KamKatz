@@ -75,9 +75,7 @@ class RTPStreamSimulator:
         valid = range(self.count)
         self.lost = tuple(sorted({offset for offset in self.lost if offset in valid}))
         self.reordered = tuple(sorted({offset for offset in self.reordered if offset in valid}))
-        self.duplicated = tuple(
-            sorted({offset for offset in self.duplicated if offset in valid})
-        )
+        self.duplicated = tuple(sorted({offset for offset in self.duplicated if offset in valid}))
 
     # ------------------------------------------------------------------ stream shape
     def canonical_offsets(self) -> list[int]:

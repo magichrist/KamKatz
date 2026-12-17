@@ -87,9 +87,7 @@ def test_true_positive_cases_are_confirmed(case: dict) -> None:
 
 
 # ----------------------------------------------------------------- camera corpus
-_CAMERA_CORPUS = (
-    Path(__file__).resolve().parents[1] / "fixtures" / "regression" / "camera_cases.yaml"
-)
+_CAMERA_CORPUS = Path(__file__).resolve().parents[1] / "fixtures" / "regression" / "camera_cases.yaml"
 
 
 def _camera_cases() -> list[dict]:

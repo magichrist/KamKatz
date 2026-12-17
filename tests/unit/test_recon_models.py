@@ -248,37 +248,73 @@ def test_slots_reject_unknown_attribute() -> None:
 
 def test_all_status_values() -> None:
     assert {s.value for s in models.AssetStatus} == {
-        "new", "known", "changed", "moved", "retired", "unknown",
+        "new",
+        "known",
+        "changed",
+        "moved",
+        "retired",
+        "unknown",
     }
 
 
 def test_all_service_states() -> None:
     assert {s.value for s in models.ServiceState} == {
-        "open", "closed", "filtered", "unknown-protocol", "timeout", "unreachable", "not-tested",
+        "open",
+        "closed",
+        "filtered",
+        "unknown-protocol",
+        "timeout",
+        "unreachable",
+        "not-tested",
     }
 
 
 def test_all_capability_types() -> None:
     assert {c.value for c in models.CapabilityType} == {
-        "media", "ptz", "audio", "events", "analytics", "recording", "storage", "io",
-        "update", "cloud", "management",
+        "media",
+        "ptz",
+        "audio",
+        "events",
+        "analytics",
+        "recording",
+        "storage",
+        "io",
+        "update",
+        "cloud",
+        "management",
     }
 
 
 def test_all_capability_states() -> None:
     assert {s.value for s in models.CapabilityState} == {
-        "observed", "not-observed", "unsupported", "unknown", "not-tested",
+        "observed",
+        "not-observed",
+        "unsupported",
+        "unknown",
+        "not-tested",
     }
 
 
 def test_all_relationship_types() -> None:
     assert {r.value for r in models.RelationshipType} == {
-        "camera-to-nvr", "encoder-to-camera", "vms-to-recorder", "nvr-to-camera",
-        "peer", "unknown",
+        "camera-to-nvr",
+        "encoder-to-camera",
+        "vms-to-recorder",
+        "nvr-to-camera",
+        "peer",
+        "unknown",
     }
 
 
 def test_all_roles() -> None:
     assert {r.value for r in models.DeviceRole} == {
-        "camera", "ptz", "encoder", "dvr", "nvr", "vms", "intercom", "gateway", "unknown",
+        "camera",
+        "ptz",
+        "encoder",
+        "dvr",
+        "nvr",
+        "vms",
+        "intercom",
+        "gateway",
+        "unknown",
     }

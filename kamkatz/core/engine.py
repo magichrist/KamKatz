@@ -73,13 +73,13 @@ class ScanOptions:
     deep_fingerprint: bool = True
     run_checks: bool = True
     run_templates: bool = True
-    run_creds: bool = False          # credential spraying is opt-in, never on by default
+    run_creds: bool = False  # credential spraying is opt-in, never on by default
     run_rtsp: bool = True
     run_onvif: bool = True
     run_adapters: bool = True
     allow_intrusive: bool = False
-    only: list[str] = field(default_factory=list)      # restrict to these KB entry ids
-    skip: list[str] = field(default_factory=list)      # skip these KB entry ids
+    only: list[str] = field(default_factory=list)  # restrict to these KB entry ids
+    skip: list[str] = field(default_factory=list)  # skip these KB entry ids
     min_severity: Severity = Severity.INFO
     cred_attempts: int = 8
     cred_delay: float = 0.3
@@ -93,9 +93,7 @@ class ScanOptions:
     run_geoip: bool = False
     geoip_provider: str = ""
     screenshot_timeout: float = 12.0
-    templates: template_loader.TemplateConfig = field(
-        default_factory=template_loader.TemplateConfig
-    )
+    templates: template_loader.TemplateConfig = field(default_factory=template_loader.TemplateConfig)
     outdir: Path = field(default_factory=lambda: Path("kamkatz-out"))
     scope_policy: ScopePolicy | None = None
     """Optional :class:`~kamkatz.scope.ScopePolicy`; when set the run is
@@ -153,16 +151,12 @@ class Engine:
                 async with build_client(self.cfg) as client:
                     probe = HttpProbe(client, self.cfg)
                     await self._fingerprint(alive, probe)
-                    self.progress(
-                        "fingerprint-done", {"identified": sum(1 for d in alive if d.vendor)}
-                    )
+                    self.progress("fingerprint-done", {"identified": sum(1 for d in alive if d.vendor)})
                     self._check_cancelled()
 
                     if self.options.run_checks:
                         await self._run_checks(alive, probe)
-                        self.progress(
-                            "checks-done", {"findings": sum(len(d.findings) for d in alive)}
-                        )
+                        self.progress("checks-done", {"findings": sum(len(d.findings) for d in alive)})
                         self._check_cancelled()
 
                     if self.options.run_adapters:
@@ -180,9 +174,7 @@ class Engine:
             # result.  A real task cancellation must always propagate.
             if not self.cancelled:
                 raise
-            reason = (
-                self.options.cancel_token.reason if self.options.cancel_token else "cancelled"
-            )
+            reason = self.options.cancel_token.reason if self.options.cancel_token else "cancelled"
             result.stats["cancelled"] = True
             result.stats["cancel_reason"] = reason
             self.progress(
@@ -201,8 +193,7 @@ class Engine:
         def on_host(device: Device) -> None:
             nonlocal done
             done += 1
-            self.progress("host-scanned", {"host": device.host, "done": done,
-                                           "open": len(device.services)})
+            self.progress("host-scanned", {"host": device.host, "done": done, "open": len(device.services)})
 
         return await scan_hosts(
             hosts,
@@ -226,8 +217,9 @@ class Engine:
                     raise
                 except Exception as exc:
                     device.errors.append(f"fingerprint failed: {type(exc).__name__}: {exc}")
-                self.progress("host-fingerprinted",
-                              {"host": device.host, "vendor": device.vendor or "unknown"})
+                self.progress(
+                    "host-fingerprinted", {"host": device.host, "vendor": device.vendor or "unknown"}
+                )
 
         await asyncio.gather(*(one(d) for d in devices))
 
@@ -269,10 +261,9 @@ class Engine:
                         result = await adapter.inspect(target, credentials)
                     except asyncio.CancelledError:
                         raise
-                    except Exception as exc:      # one adapter must not kill the host
+                    except Exception as exc:  # one adapter must not kill the host
                         device.errors.append(
-                            f"adapter {adapter_cls.protocol_id} failed: "
-                            f"{type(exc).__name__}: {exc}"
+                            f"adapter {adapter_cls.protocol_id} failed: {type(exc).__name__}: {exc}"
                         )
                         continue
                     invoked += 1
@@ -298,7 +289,7 @@ class Engine:
             return None
         for cred in device.credentials:
             if cred.password.startswith("<"):
-                continue                      # placeholder, not a real secret
+                continue  # placeholder, not a real secret
             return AdapterCredentials(cred.username, cred.password)
         return None
 
@@ -309,9 +300,7 @@ class Engine:
             web = device.primary_web()
             if web is None:
                 return None
-            return AdapterTarget(
-                host=device.host, port=web.port, transport="https" if web.tls else "http"
-            )
+            return AdapterTarget(host=device.host, port=web.port, transport="https" if web.tls else "http")
         if "tcp" in requirements:
             for service in device.services:
                 if service.proto != "tcp":
@@ -337,9 +326,7 @@ class Engine:
                 port=target.port,
                 title=observation.title,
                 severity=_ADAPTER_SEVERITY.get(observation.severity, Severity.INFO),
-                confidence=_ADAPTER_CONFIDENCE.get(
-                    observation.confidence, Confidence.POSSIBLE
-                ),
+                confidence=_ADAPTER_CONFIDENCE.get(observation.confidence, Confidence.POSSIBLE),
                 source=adapter_cls.protocol_id,
                 vendor=device.vendor,
                 evidence=observation.evidence,
@@ -372,9 +359,7 @@ class Engine:
                 continue
             if entry.id == "default-credentials" and not self.options.run_creds:
                 continue
-            if entry.id == "rtsp-no-auth" and (
-                not self.options.run_rtsp or self.options.run_streams
-            ):
+            if entry.id == "rtsp-no-auth" and (not self.options.run_rtsp or self.options.run_streams):
                 # the media stage covers RTSP across every port and transport, so running
                 # the standalone check as well would just probe the same paths twice
                 continue
@@ -398,9 +383,7 @@ class Engine:
 
     def _check_selected(self, check_id: str) -> bool:
         """Central --only/--skip decision for a non-KB check source."""
-        return check_id not in self.options.skip and (
-            not self.options.only or check_id in self.options.only
-        )
+        return check_id not in self.options.skip and (not self.options.only or check_id in self.options.only)
 
     async def _run_standalone_checks(self, devices: list[Device], probe: HttpProbe) -> None:
         """Banner review and posture checks, filtered exactly like the KB checks.
@@ -426,10 +409,8 @@ class Engine:
                     findings = await fn(ctx)
                 except asyncio.CancelledError:
                     raise
-                except Exception as exc:      # one check must not kill the host
-                    device.errors.append(
-                        f"check {check_id} failed: {type(exc).__name__}: {exc}"
-                    )
+                except Exception as exc:  # one check must not kill the host
+                    device.errors.append(f"check {check_id} failed: {type(exc).__name__}: {exc}")
                     continue
                 added = sum(1 for finding in findings if device.add_finding(finding))
                 counts[check_id] = added
@@ -498,7 +479,7 @@ class Engine:
         verified_cves = {c for f in device.findings for c in f.cve}
         for entry in kb.entries_for(device.vendor, stacks_for(device.host)):
             if "*" in entry.vendors and not entry.stacks:
-                continue                      # generic hygiene items are not "candidates"
+                continue  # generic hygiene items are not "candidates"
             if self.options.only and entry.id not in self.options.only:
                 continue
             if entry.id in self.options.skip or entry.id in verified_sources:
@@ -531,9 +512,7 @@ class Engine:
                 )
             )
 
-    async def _enrich(
-        self, devices: list[Device], probe: HttpProbe, result: ScanResult
-    ) -> None:
+    async def _enrich(self, devices: list[Device], probe: HttpProbe, result: ScanResult) -> None:
         """Attack-surface and context stages: login surfaces, media, OSINT, screenshots."""
         from ..recon import loginpages, osint, streams
 
@@ -544,13 +523,14 @@ class Engine:
                 self._check_cancelled()
                 creds = kb.cred_db().for_vendor(device.vendor, limit=self.options.cred_attempts)
                 if self.options.run_login_discovery:
-                    await self._safe(device, "login-discovery",
-                                     loginpages.discover(device, probe))
+                    await self._safe(device, "login-discovery", loginpages.discover(device, probe))
                 if self.options.run_streams:
                     await self._safe(
-                        device, "stream-discovery",
-                        streams.discover(device, probe, self.cfg,
-                                         credentials=creds if self.options.run_creds else None),
+                        device,
+                        "stream-discovery",
+                        streams.discover(
+                            device, probe, self.cfg, credentials=creds if self.options.run_creds else None
+                        ),
                     )
                     self.progress(
                         "rtsp-media-done",
@@ -592,18 +572,17 @@ class Engine:
                             self._check_cancelled()
                             try:
                                 inventory = await snmp.system_inventory(
-                                    device.host, community=community, timeout=self.cfg.timeout,
+                                    device.host,
+                                    community=community,
+                                    timeout=self.cfg.timeout,
                                 )
                             except asyncio.CancelledError:
                                 raise
                             except Exception as exc:
-                                device.errors.append(
-                                    f"snmp failed: {type(exc).__name__}: {exc}"
-                                )
+                                device.errors.append(f"snmp failed: {type(exc).__name__}: {exc}")
                                 inventory = snmp.SNMPInventory(error=str(exc))
                             if inventory.attempted and (
-                                inventory.sys_descr or inventory.sys_name
-                                or inventory.interfaces
+                                inventory.sys_descr or inventory.sys_name or inventory.interfaces
                             ):
                                 device.extra.setdefault("snmp_inventory", []).append(
                                     dataclasses.asdict(inventory)
@@ -612,7 +591,8 @@ class Engine:
                             self.progress(
                                 "snmp-done",
                                 {
-                                    "host": device.host, "community": "***",
+                                    "host": device.host,
+                                    "community": "***",
                                     "sys_descr": bool(inventory.sys_descr),
                                     "interfaces": len(inventory.interfaces),
                                     "error": inventory.error,
@@ -621,11 +601,13 @@ class Engine:
                             break  # one successful community is enough
                 if self.options.run_onvif:
                     await self._safe(
-                        device, "onvif-enrichment",
+                        device,
+                        "onvif-enrichment",
                         self._onvif_enrich(device, probe, creds if self.options.run_creds else None),
                     )
                 device.osint = osint.pivot_links(
-                    device.host, device.vendor,
+                    device.host,
+                    device.vendor,
                     device.primary_web().port if device.primary_web() else None,
                 )
                 if self.options.run_geoip:
@@ -647,7 +629,9 @@ class Engine:
             from ..recon import screenshot
 
             note = await screenshot.capture(
-                devices, self.options.outdir, timeout=self.options.screenshot_timeout,
+                devices,
+                self.options.outdir,
+                timeout=self.options.screenshot_timeout,
                 user_agent=self.cfg.user_agent,
             )
             result.stats["screenshots_note"] = note
@@ -660,8 +644,11 @@ class Engine:
             entries = []
             for resp in responses:
                 entry = {
-                    "st": resp.st, "usn": resp.usn, "server": resp.server,
-                    "location": resp.location, "source": f"{resp.source_host}:{resp.source_port}",
+                    "st": resp.st,
+                    "usn": resp.usn,
+                    "server": resp.server,
+                    "location": resp.location,
+                    "source": f"{resp.source_host}:{resp.source_port}",
                 }
                 entries.append(entry)
                 if resp.location:
@@ -684,8 +671,11 @@ class Engine:
         elif stage == "mdns":
             entries = [
                 {
-                    "name": r.name, "service_type": r.service_type, "host": r.host,
-                    "port": r.port, "txt": r.txt,
+                    "name": r.name,
+                    "service_type": r.service_type,
+                    "host": r.host,
+                    "port": r.port,
+                    "txt": r.txt,
                     "source": f"{r.source_host}:{r.source_port}",
                 }
                 for r in responses
@@ -732,8 +722,9 @@ class Engine:
         scheme = "https" if web.tls else "http"
         adapter = ONVIFAdapter(probe=probe, cfg=self.cfg)
         try:
-            result = await adapter.inspect_device(device.host, web.port, scheme=scheme,
-                                                  credentials=credentials[0] if credentials else None)
+            result = await adapter.inspect_device(
+                device.host, web.port, scheme=scheme, credentials=credentials[0] if credentials else None
+            )
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # pragma: no cover - defensive, recorded on device
@@ -766,12 +757,14 @@ class Engine:
                     evidence=(
                         "GetDeviceInformation succeeded without credentials: "
                         + ", ".join(
-                            f"{k}={v}" for k, v in {
+                            f"{k}={v}"
+                            for k, v in {
                                 "Manufacturer": info.manufacturer,
                                 "Model": info.model,
                                 "Firmware": info.firmware,
                                 "SerialNumber": info.serial,
-                            }.items() if v
+                            }.items()
+                            if v
                         )
                     ),
                     remediation="Restrict ONVIF device service access to authenticated operators.",
@@ -782,23 +775,32 @@ class Engine:
 
         # Record ONVIF-derived stream URIs (credentials required).
         for uri in result.stream_uris:
-            device.add_stream(StreamEndpoint(
-                url=uri, protocol="rtsp",
-                authenticated=bool(credentials), verified=True,
-                note="onvif get-stream-uri",
-            ))
+            device.add_stream(
+                StreamEndpoint(
+                    url=uri,
+                    protocol="rtsp",
+                    authenticated=bool(credentials),
+                    verified=True,
+                    note="onvif get-stream-uri",
+                )
+            )
         for uri in result.snapshot_uris:
-            device.add_stream(StreamEndpoint(
-                url=uri, protocol="http-snapshot",
-                authenticated=bool(credentials), verified=True,
-                note="onvif get-snapshot-uri",
-            ))
+            device.add_stream(
+                StreamEndpoint(
+                    url=uri,
+                    protocol="http-snapshot",
+                    authenticated=bool(credentials),
+                    verified=True,
+                    note="onvif get-snapshot-uri",
+                )
+            )
 
         # Surface observed capability evidence as lightweight info findings.
         for letter in result.profiles_observed:
             device.add_finding(
                 Finding(
-                    host=device.host, port=web.port,
+                    host=device.host,
+                    port=web.port,
                     title=f"ONVIF profile {letter} capability observed",
                     severity=Severity.INFO,
                     confidence=Confidence.CONFIRMED,
@@ -813,18 +815,16 @@ class Engine:
     async def _safe(self, device: Device, stage: str, coro: object) -> None:
         """Await a stage, recording failures on the device instead of aborting the scan."""
         try:
-            findings = await coro            # type: ignore[misc]
+            findings = await coro  # type: ignore[misc]
         except asyncio.CancelledError:
-            raise                            # cancellation is never a device error
+            raise  # cancellation is never a device error
         except Exception as exc:
             device.errors.append(f"{stage} failed: {type(exc).__name__}: {exc}")
             return
         for finding in findings or []:
             device.add_finding(finding)
 
-    async def _run_templates(
-        self, devices: list[Device], probe: HttpProbe, result: ScanResult
-    ) -> None:
+    async def _run_templates(self, devices: list[Device], probe: HttpProbe, result: ScanResult) -> None:
         cfg = self.options.templates
         cfg.allow_intrusive = self.options.allow_intrusive
         cfg.only = list(self.options.only)
@@ -836,8 +836,7 @@ class Engine:
             return
         self.progress(
             "templates-start",
-            {"templates": selected,
-             "targets": sum(len(template_loader.endpoints(d)) for d in devices)},
+            {"templates": selected, "targets": sum(len(template_loader.endpoints(d)) for d in devices)},
         )
         findings, stats = await template_loader.run(devices, probe, cfg)
         by_host = {d.host: d for d in devices}
@@ -872,20 +871,13 @@ class Engine:
                 "hosts_responding": len(result.alive),
                 "devices_identified": sum(1 for d in result.devices if d.vendor),
                 "findings_total": len(result.findings),
-                "findings_confirmed": sum(
-                    1 for f in result.findings if f.confidence == Confidence.CONFIRMED
-                ),
+                "findings_confirmed": sum(1 for f in result.findings if f.confidence == Confidence.CONFIRMED),
                 "by_severity": counts,
                 "credentials_found": sum(len(d.credentials) for d in result.devices),
-                "streams_found": sum(
-                    1 for d in result.devices for s in d.streams if s.verified
-                ),
-                "stream_leads": sum(
-                    1 for d in result.devices for s in d.streams if not s.verified
-                ),
+                "streams_found": sum(1 for d in result.devices for s in d.streams if s.verified),
+                "stream_leads": sum(1 for d in result.devices for s in d.streams if not s.verified),
                 "login_surfaces": sum(len(d.login_surfaces) for d in result.devices),
                 "screenshots": sum(len(d.screenshots) for d in result.devices),
                 "geolocated": sum(1 for d in result.devices if d.intel.get("country")),
             }
         )
-

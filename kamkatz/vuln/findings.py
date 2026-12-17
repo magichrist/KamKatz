@@ -58,6 +58,7 @@ TECHNICAL_STATES: frozenset[FindingState] = frozenset(
     }
 )
 
+
 #: Rank used for display only; it never upgrades a state.
 def state_rank(state: FindingState) -> int:
     """Display ordering for finding states; it never changes a state."""
@@ -70,7 +71,6 @@ def state_rank(state: FindingState) -> int:
         FindingState.MITIGATED: 0,
         FindingState.ACCEPTED_RISK: 0,
     }[state]
-
 
 
 def _utc_now() -> str:
@@ -199,9 +199,7 @@ def _strong_identity(result: StagedMatchResult) -> bool:
     return False
 
 
-def _derive_technical_state(
-    result: StagedMatchResult, *, validated: bool
-) -> tuple[FindingState, str]:
+def _derive_technical_state(result: StagedMatchResult, *, validated: bool) -> tuple[FindingState, str]:
     """Compute the technical applicability state and its rationale."""
     positives = result.positive_matches
     stages = {item.stage for item in positives}
@@ -211,14 +209,9 @@ def _derive_technical_state(
         return FindingState.CONFIRMED, "an approved validation check exercised the weakness"
 
     cpe_excluded = any(
-        item.stage is MatchStage.CPE and item.outcome is StageOutcome.EXCLUDED
-        for item in result.matches
+        item.stage is MatchStage.CPE and item.outcome is StageOutcome.EXCLUDED for item in result.matches
     )
-    if (
-        (result.has_range_exclusion or cpe_excluded)
-        and strong_identity
-        and not result.has_range_in_range
-    ):
+    if (result.has_range_exclusion or cpe_excluded) and strong_identity and not result.has_range_in_range:
         return (
             FindingState.NOT_APPLICABLE,
             "a strong product identity is paired with a proven version exclusion",
@@ -232,9 +225,11 @@ def _derive_technical_state(
             )
         return FindingState.UNKNOWN, "no matching product, component or version evidence was found"
 
-    if result.has_range_in_range and (
-        MatchStage.CPE in stages or MatchStage.COMPONENT_SBOM in stages
-    ) and len(stages) >= 2:
+    if (
+        result.has_range_in_range
+        and (MatchStage.CPE in stages or MatchStage.COMPONENT_SBOM in stages)
+        and len(stages) >= 2
+    ):
         return (
             FindingState.LIKELY,
             "the asset version is inside the affected range and an independent "
@@ -356,15 +351,9 @@ def build_finding(
     if result.hints and not result.positive_matches:
         rationale_parts.append("keyword hits are discovery hints only")
 
-    advisory_refs = _unique(
-        [advisory.advisory_id, advisory.cve, *advisory.references]
-    )
-    evidence = _unique(
-        link for item in result.matches for link in item.evidence
-    )
-    basis = _unique(
-        f"{item.stage.value}:{item.basis}" for item in result.positive_matches
-    )
+    advisory_refs = _unique([advisory.advisory_id, advisory.cve, *advisory.references])
+    evidence = _unique(link for item in result.matches for link in item.evidence)
+    basis = _unique(f"{item.stage.value}:{item.basis}" for item in result.positive_matches)
     timestamp = last_seen or _utc_now()
     id_parts = [advisory.advisory_id, asset.asset_id, component_ref]
     finding_id = ":".join(_slug(part) for part in id_parts if part)

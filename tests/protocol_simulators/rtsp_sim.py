@@ -162,9 +162,7 @@ class RTSPSimulator:
             "no-media": "v=0\r\ns=no media lines here\r\n",
             "truncated-m": "v=0\r\nm=video 554 RTP/AV\r\n",
             "junk": "\x00\x01\x02 not sdp at all \xff",
-            "bad-rtpmap": (
-                "v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96\r\na=control:\r\n"
-            ),
+            "bad-rtpmap": ("v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96\r\na=control:\r\n"),
             "empty": "",
         }
         return self._cap(variants.get(variant, variants["no-media"]))
@@ -225,14 +223,9 @@ class RTSPSimulator:
             ],
         )
 
-    def digest_challenge(
-        self, *, cseq: int = 1, nonce: str | None = None, stale: bool = False
-    ) -> str:
+    def digest_challenge(self, *, cseq: int = 1, nonce: str | None = None, stale: bool = False) -> str:
         active = nonce or self.nonce
-        challenge = (
-            f'Digest realm="{self.realm}", nonce="{active}", '
-            "algorithm=MD5"
-        )
+        challenge = f'Digest realm="{self.realm}", nonce="{active}", algorithm=MD5'
         if stale:
             challenge += ", stale=TRUE"
         if self.rotate_nonce_on_challenge:
@@ -264,9 +257,7 @@ class RTSPSimulator:
         content_length: int | None = None,
         uri: str | None = None,
     ) -> str:
-        if self.require_auth and not self.verify_auth(
-            auth_header, "DESCRIBE", uri or path
-        ):
+        if self.require_auth and not self.verify_auth(auth_header, "DESCRIBE", uri or path):
             if self.auth_scheme == "basic":
                 return self.basic_challenge(cseq=cseq)
             return self.digest_challenge(cseq=cseq)
@@ -286,9 +277,7 @@ class RTSPSimulator:
                 ("Content-Base", f"rtsp://{self.host}:{self.port}{path}/"),
             ],
             body=sdp,
-            content_length=(
-                content_length if content_length is not None else self.describe_content_length
-            ),
+            content_length=(content_length if content_length is not None else self.describe_content_length),
         )
 
     def verify_auth(self, auth_header: str, method: str, uri: str) -> bool:

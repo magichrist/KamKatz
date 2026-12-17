@@ -117,7 +117,7 @@ async def test_task_count_stays_bounded_by_max_workers() -> None:
 
     async with WorkerPool(max_workers=3) as pool:
         futures = [await pool.submit(job()) for _ in range(50)]
-        assert pool.open_tasks == 3          # fixed workers, not one task per job
+        assert pool.open_tasks == 3  # fixed workers, not one task per job
         gate.set()
         await asyncio.gather(*futures)
         assert pool.open_tasks == 3
@@ -208,7 +208,7 @@ async def test_submit_blocks_when_max_pending_reached() -> None:
         second = await pool.submit(job())
         third = asyncio.ensure_future(pool.submit(job()))
         await asyncio.sleep(0.01)
-        assert not third.done()             # backpressure: third waits for a slot
+        assert not third.done()  # backpressure: third waits for a slot
         gate.set()
         await asyncio.gather(first, second)
         third_future = await asyncio.wait_for(third, timeout=1.0)

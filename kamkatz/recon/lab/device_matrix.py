@@ -178,8 +178,7 @@ def _simulator_entry(
     """A lab-simulator row: no physical device, limitations always stated."""
     base = (
         "simulator-validated only: no physical device was tested",
-        "simulator output is deterministic and offline; it cannot prove runtime "
-        "quirks of real firmware",
+        "simulator output is deterministic and offline; it cannot prove runtime quirks of real firmware",
     )
     return DeviceMatrixEntry(
         vendor=vendor,
@@ -285,9 +284,7 @@ DEVICE_MATRIX: tuple[DeviceMatrixEntry, ...] = (
             model=f"{family.value} device (simulated)",
             role=role,
             capabilities=(f"{family.value}.adapter-inspection",),
-            limitations=(
-                "neutral HTTP surface only; no vendor-specific response fixture exists yet",
-            ),
+            limitations=("neutral HTTP surface only; no vendor-specific response fixture exists yet",),
         )
         for family, vendor, role in _ADAPTER_SIMULATORS
     ),
@@ -330,8 +327,7 @@ def validate_device_matrix(
     for family in families:
         if family not in covered:
             issues.append(
-                f"claimed supported protocol family {family.value!r} has no device "
-                "or simulator entry"
+                f"claimed supported protocol family {family.value!r} has no device or simulator entry"
             )
 
     seen: set[tuple[str, str, str]] = set()
@@ -354,13 +350,9 @@ def validate_device_matrix(
                 if not str(value).strip()
             ]
             if missing:
-                issues.append(
-                    f"physical device {entry.vendor} is missing {', '.join(missing)}"
-                )
+                issues.append(f"physical device {entry.vendor} is missing {', '.join(missing)}")
         if entry.simulator_validated_only and not entry.limitations:
-            issues.append(
-                f"simulator-only entry {entry.vendor} {entry.model} must state its limitations"
-            )
+            issues.append(f"simulator-only entry {entry.vendor} {entry.model} must state its limitations")
         if not entry.capabilities_tested:
             issues.append(f"entry {entry.vendor} {entry.model} lists no tested capabilities")
     return issues

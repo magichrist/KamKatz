@@ -218,16 +218,12 @@ PROFILES: Mapping[ProfileName, Profile] = MappingProxyType(
         ),
         ProfileName.DISCOVER: _profile(
             name=ProfileName.DISCOVER,
-            allowed_action_classes=frozenset(
-                {ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}
-            ),
+            allowed_action_classes=frozenset({ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}),
             description="Bounded discovery probes; no authentication attempts.",
         ),
         ProfileName.SAFE: _profile(
             name=ProfileName.SAFE,
-            allowed_action_classes=frozenset(
-                {ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}
-            ),
+            allowed_action_classes=frozenset({ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}),
             description="Camera-aware read-only probes; the general scan default.",
         ),
         ProfileName.AUTHENTICATED: _profile(
@@ -244,9 +240,7 @@ PROFILES: Mapping[ProfileName, Profile] = MappingProxyType(
         ),
         ProfileName.VERIFY: _profile(
             name=ProfileName.VERIFY,
-            allowed_action_classes=frozenset(
-                {ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}
-            ),
+            allowed_action_classes=frozenset({ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}),
             description="Selected non-destructive vulnerability checks; no state changes.",
         ),
         ProfileName.CREDENTIALS: _profile(
@@ -293,9 +287,7 @@ PROFILES: Mapping[ProfileName, Profile] = MappingProxyType(
             name=ProfileName.CUSTOM,
             allowed_action_classes=frozenset(),
             explicit_only=True,
-            description=(
-                "Locked template: declare an explicit policy with custom_profile()."
-            ),
+            description=("Locked template: declare an explicit policy with custom_profile()."),
         ),
     }
 )
@@ -316,9 +308,7 @@ def get_profile(name: ProfileName | str, *, explicit: bool = False) -> Profile:
     """
     profile_name = _coerce_name(name)
     if profile_name is ProfileName.CUSTOM:
-        raise ProfileSelectionError(
-            "custom is a declarative profile; define it with custom_profile()"
-        )
+        raise ProfileSelectionError("custom is a declarative profile; define it with custom_profile()")
     profile = PROFILES[profile_name]
     if profile_name in EXPLICIT_ONLY_PROFILES and not explicit:
         raise ProfileSelectionError(
@@ -340,8 +330,7 @@ def scan_profile(name: ProfileName | str | None = None) -> Profile:
     profile = get_profile(name)
     if profile.name not in GENERAL_SCAN_PROFILES:
         raise ProfileSelectionError(
-            f"profile {profile.name.value!r} is not a general scan profile; "
-            "use a dedicated command instead"
+            f"profile {profile.name.value!r} is not a general scan profile; use a dedicated command instead"
         )
     return profile
 

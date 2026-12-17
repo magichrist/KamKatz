@@ -203,10 +203,7 @@ def _destination_allowed(destination: str, allowed: tuple[str, ...]) -> bool:
 
 def _limits_complete(policy: ExecutionPolicy) -> bool:
     return (
-        policy.cpu_seconds > 0
-        and policy.memory_mb > 0
-        and policy.max_pids > 0
-        and policy.timeout_seconds > 0
+        policy.cpu_seconds > 0 and policy.memory_mb > 0 and policy.max_pids > 0 and policy.timeout_seconds > 0
     )
 
 
@@ -215,8 +212,11 @@ def _artifact_id(artifact: Any) -> str:
 
 
 def _artifact_hash(artifact: Any) -> str:
-    return _text(_dig(artifact, "source.sha256", "")) or _text(_dig(artifact, "source_hash", "")) \
+    return (
+        _text(_dig(artifact, "source.sha256", ""))
+        or _text(_dig(artifact, "source_hash", ""))
         or _text(_dig(artifact, "sha256", ""))
+    )
 
 
 # ---------------------------------------------------------------- policy check

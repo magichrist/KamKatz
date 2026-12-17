@@ -157,16 +157,12 @@ class PackSignature:
         for name in ("manifest_sha256", "signature"):
             value = str(getattr(self, name) or "").strip().lower()
             if not _is_hex_digest(value):
-                raise DataPackSignatureError(
-                    f"signature field {name} must be a 64-character hex digest"
-                )
+                raise DataPackSignatureError(f"signature field {name} must be a 64-character hex digest")
             object.__setattr__(self, name, value)
         try:
             version = int(self.schema_version)
         except (TypeError, ValueError) as exc:
-            raise DataPackSignatureError(
-                f"invalid signature schema_version {self.schema_version!r}"
-            ) from exc
+            raise DataPackSignatureError(f"invalid signature schema_version {self.schema_version!r}") from exc
         if version not in SUPPORTED_SIGNATURE_SCHEMA_VERSIONS:
             supported = ", ".join(str(item) for item in sorted(SUPPORTED_SIGNATURE_SCHEMA_VERSIONS))
             raise DataPackSignatureError(
@@ -192,9 +188,7 @@ class PackSignature:
     @classmethod
     def from_dict(cls, data: Any) -> PackSignature:
         if not isinstance(data, Mapping):
-            raise DataPackSignatureError(
-                f"signature document must be a mapping, got {type(data).__name__}"
-            )
+            raise DataPackSignatureError(f"signature document must be a mapping, got {type(data).__name__}")
         return cls(
             pack_id=str(data.get("pack_id") or ""),
             version=str(data.get("version") or ""),
@@ -316,7 +310,5 @@ def load_hmac_key(
     source = os.environ if environ is None else environ
     value = str(source.get(env_var) or "").strip()
     if not value:
-        raise DataPackSignatureError(
-            f"no HMAC key supplied: set {env_var} or pass a key file"
-        )
+        raise DataPackSignatureError(f"no HMAC key supplied: set {env_var} or pass a key file")
     return value

@@ -27,9 +27,7 @@ __all__ = ["add_traffic_history_commands", "cmd_traffic_history"]
 
 def add_traffic_history_commands(assets_parser: argparse._SubParsersAction) -> None:
     """Register ``traffic-history`` and ``traffic-diff`` under ``assets``."""
-    history = assets_parser.add_parser(
-        "traffic-history", help="show the traffic history linked to an asset"
-    )
+    history = assets_parser.add_parser("traffic-history", help="show the traffic history linked to an asset")
     history.add_argument("asset", help="asset id")
     history.add_argument(
         "--root",
@@ -39,14 +37,10 @@ def add_traffic_history_commands(assets_parser: argparse._SubParsersAction) -> N
     history.add_argument(
         "--limit", type=int, default=50, help="maximum records to show, newest kept (default 50)"
     )
-    history.add_argument(
-        "--json", action="store_true", dest="as_json", help="machine-readable output"
-    )
+    history.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
     history.set_defaults(traffic_command="history")
 
-    diff = assets_parser.add_parser(
-        "traffic-diff", help="compare two captures recorded for an asset"
-    )
+    diff = assets_parser.add_parser("traffic-diff", help="compare two captures recorded for an asset")
     diff.add_argument("asset", help="asset id")
     diff.add_argument("from_capture", help="earlier capture id")
     diff.add_argument("to_capture", help="later capture id")
@@ -115,14 +109,11 @@ def _cmd_diff(console: Console, args: argparse.Namespace) -> int:
     service = _service_from_args(args)
     diff = service.diff(args.asset, args.from_capture, args.to_capture)
     if getattr(args, "as_json", False):
-        console.print(
-            json.dumps(diff.to_dict(), indent=2, sort_keys=True), markup=False, highlight=False
-        )
+        console.print(json.dumps(diff.to_dict(), indent=2, sort_keys=True), markup=False, highlight=False)
         return 0
     if not diff.changes:
         console.print(
-            f"no semantic changes for {args.asset} between {args.from_capture} "
-            f"and {args.to_capture}",
+            f"no semantic changes for {args.asset} between {args.from_capture} and {args.to_capture}",
             style="dim",
             markup=False,
         )

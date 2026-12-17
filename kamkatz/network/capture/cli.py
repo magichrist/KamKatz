@@ -46,9 +46,22 @@ DEFAULT_RING_FILES = 10
 
 _DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*([smhd]?)$")
 _SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*([kmgt]?i?b?)$")
-_SIZE_UNITS = {"": 1, "b": 1, "k": 1024, "kb": 1024, "kib": 1024, "m": 1024**2,
-               "mb": 1024**2, "mib": 1024**2, "g": 1024**3, "gb": 1024**3,
-               "gib": 1024**3, "t": 1024**4, "tb": 1024**4, "tib": 1024**4}
+_SIZE_UNITS = {
+    "": 1,
+    "b": 1,
+    "k": 1024,
+    "kb": 1024,
+    "kib": 1024,
+    "m": 1024**2,
+    "mb": 1024**2,
+    "mib": 1024**2,
+    "g": 1024**3,
+    "gb": 1024**3,
+    "gib": 1024**3,
+    "t": 1024**4,
+    "tb": 1024**4,
+    "tib": 1024**4,
+}
 _DURATION_UNITS = {"": 1.0, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}
 
 
@@ -95,9 +108,7 @@ def _add_live_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--interface", "-i", default=None, help="interface name or stable id")
     parser.add_argument("--duration", type=_duration_seconds, default=None, help="e.g. 30s, 5m")
-    parser.add_argument(
-        "--output", "-o", default=None, help="output file, or directory with --ring-buffer"
-    )
+    parser.add_argument("--output", "-o", default=None, help="output file, or directory with --ring-buffer")
     parser.add_argument("--ring-buffer", action="store_true", help="rotate segments")
     parser.add_argument("--max-size", type=_byte_size, default=None, help="total size limit")
     parser.add_argument("--max-packets", type=int, default=None, help="packet count limit")
@@ -388,8 +399,12 @@ def _cmd_list(console: Console, args: argparse.Namespace) -> int:
     for job in jobs:
         packets = "unavailable" if job.packet_count is None else str(job.packet_count)
         table.add_row(
-            job.capture_id, job.status.value, job.backend or "-",
-            job.output_path or "-", packets, job.created_at,
+            job.capture_id,
+            job.status.value,
+            job.backend or "-",
+            job.output_path or "-",
+            packets,
+            job.created_at,
         )
     console.print(table)
     return 0

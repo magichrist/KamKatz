@@ -77,17 +77,13 @@ class ONVIFDeviceIOProvider(BaseControlProvider):
         self._url = url
         self._send = send
         self._credentials = credentials
-        self._client = DeviceIOClient(
-            url, recording_send(send, self._diagnostics, self.provider_id)
-        )
+        self._client = DeviceIOClient(url, recording_send(send, self._diagnostics, self.provider_id))
         self._relay_tokens: list[str] = []
         self._input_properties: dict[str, dict[str, str]] = {}
 
     # -- SOAP ----------------------------------------------------------------
     async def _action(self, action: str, body: str) -> tuple[int, str]:
-        header = (
-            ws_username_token(*self._credentials) if self._credentials is not None else ""
-        )
+        header = ws_username_token(*self._credentials) if self._credentials is not None else ""
         envelope = (
             f'<?xml version="1.0" encoding="UTF-8"?>'
             f'<s:Envelope xmlns:s="{_SOAP_ENV_NS}" xmlns:t="{DEVICEIO_NS}">'
@@ -95,9 +91,7 @@ class ONVIFDeviceIOProvider(BaseControlProvider):
             f"<s:Body><t:{action}>{body}</t:{action}></s:Body>"
             f"</s:Envelope>"
         )
-        status, text = await self._send(
-            envelope, {"Content-Type": "application/soap+xml; charset=utf-8"}
-        )
+        status, text = await self._send(envelope, {"Content-Type": "application/soap+xml; charset=utf-8"})
         self._diagnostics.record(
             RawExchange(
                 exchange_id=f"onvif-deviceio-{len(self._diagnostics) + 1}",
@@ -116,8 +110,7 @@ class ONVIFDeviceIOProvider(BaseControlProvider):
         outputs = await self._client.get_digital_outputs(self._credentials)
         relays = await self._client.get_relays(self._credentials)
         self._input_properties = {
-            f"input-{index}": dict(properties)
-            for index, properties in enumerate(inputs.io.inputs, start=1)
+            f"input-{index}": dict(properties) for index, properties in enumerate(inputs.io.inputs, start=1)
         }
         self._relay_tokens = await self._discover_relay_tokens()
         for index, properties in enumerate(inputs.io.inputs, start=1):
@@ -208,9 +201,7 @@ class ONVIFDeviceIOProvider(BaseControlProvider):
             return ValidationResult.reject(f"unknown relay token: {token!r}")
         state = str(request.value).strip().lower()
         if state not in RELAY_STATES:
-            return ValidationResult.reject(
-                f"relay value must be one of {', '.join(RELAY_STATES)}"
-            )
+            return ValidationResult.reject(f"relay value must be one of {', '.join(RELAY_STATES)}")
         return ValidationResult(allowed=True, reason="validated", normalized_value=state)
 
     # -- execution -----------------------------------------------------------

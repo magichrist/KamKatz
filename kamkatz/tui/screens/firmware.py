@@ -93,9 +93,7 @@ class FirmwareScreen(Screen):
             document = _as_mapping(item)
             if document:
                 documents.append(document)
-        self.documents = sorted(
-            documents, key=lambda document: str(document.get("analysis_id", ""))
-        )
+        self.documents = sorted(documents, key=lambda document: str(document.get("analysis_id", "")))
         self.selected = min(self.selected, max(0, len(self.documents) - 1))
         if self.detail is not None:
             current = str(self.detail.get("analysis_id", ""))
@@ -217,10 +215,7 @@ class FirmwareScreen(Screen):
         findings = document.get("findings") or []
         highest = _highest_severity(findings)
         vendor = artifact.get("vendor_hint") or ""
-        return (
-            f"{analysis_id:<28} {vendor or '-':<14} "
-            f"findings:{len(findings):<3} highest:{highest}"
-        )
+        return f"{analysis_id:<28} {vendor or '-':<14} findings:{len(findings):<3} highest:{highest}"
 
     def _row_secondary(self, document: Mapping[str, Any]) -> str:
         artifact = _as_mapping(document.get("artifact"))
@@ -238,9 +233,7 @@ class FirmwareScreen(Screen):
         document = self.detail
         assert document is not None
         header = [
-            self.title_line(
-                f"Firmware / {document.get('analysis_id') or '(unnamed)'}", width
-            ),
+            self.title_line(f"Firmware / {document.get('analysis_id') or '(unnamed)'}", width),
             self.separator(width),
         ]
         body = self._detail_lines(document)

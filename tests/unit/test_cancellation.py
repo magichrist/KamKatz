@@ -82,17 +82,14 @@ def test_token_raises_cancelled_error() -> None:
 
 
 # ------------------------------------------------------------------ engine
-async def test_engine_cancel_during_discovery_keeps_partial_results(
-    monkeypatch, tmp_path
-) -> None:
+async def test_engine_cancel_during_discovery_keeps_partial_results(monkeypatch, tmp_path) -> None:
     """A cancel after discovery stops the pipeline and keeps found devices."""
     token = CancellationToken()
     engine = _engine(tmp_path, token)
     progress: list[str] = []
     engine.progress = lambda stage, data: progress.append(stage)
 
-    async def fake_scan_hosts(hosts, ports, cfg, *, banners=True, on_host=None,
-                             cancel_token=None):
+    async def fake_scan_hosts(hosts, ports, cfg, *, banners=True, on_host=None, cancel_token=None):
         device = Device(host=hosts[0])
         device.services.append(Service(port=80, name="http"))
         if callable(on_host):
@@ -106,10 +103,10 @@ async def test_engine_cancel_during_discovery_keeps_partial_results(
     assert result.stats["cancelled"] is True
     assert result.stats["cancel_reason"] == "test cancel"
     assert [d.host for d in result.devices] == ["127.0.0.1"]
-    assert result.devices[0].services          # partial discovery retained
-    assert result.findings == []              # no later stage ran
+    assert result.devices[0].services  # partial discovery retained
+    assert result.findings == []  # no later stage ran
     assert "cancelled" in progress
-    assert "portscan-done" not in progress    # stopped before the stage completed
+    assert "portscan-done" not in progress  # stopped before the stage completed
 
 
 async def test_engine_already_cancelled_makes_no_probes(monkeypatch, tmp_path) -> None:
@@ -130,9 +127,7 @@ async def test_engine_already_cancelled_makes_no_probes(monkeypatch, tmp_path) -
     assert result.devices == []
 
 
-async def test_real_task_cancellation_is_not_converted_to_partial(
-    monkeypatch, tmp_path
-) -> None:
+async def test_real_task_cancellation_is_not_converted_to_partial(monkeypatch, tmp_path) -> None:
     """Cancelling the surrounding task must propagate, token or not."""
     engine = _engine(tmp_path, CancellationToken())
     started = asyncio.Event()
@@ -158,7 +153,7 @@ async def test_safe_stage_never_swallows_cancellation(tmp_path) -> None:
 
     with pytest.raises(asyncio.CancelledError):
         await engine._safe(device, "stage", doomed())
-    assert device.errors == []               # never recorded as a device failure
+    assert device.errors == []  # never recorded as a device failure
 
 
 async def test_check_host_never_swallows_cancellation(monkeypatch, tmp_path) -> None:
@@ -200,8 +195,8 @@ async def test_portscan_stops_scheduling_after_cancel(monkeypatch) -> None:
     cfg = NetConfig(timeout=0.1, connect_timeout=0.1, concurrency=1)
     devices = await portscan.scan_hosts(hosts, [80], cfg, cancel_token=token)
 
-    assert started == ["192.168.1.1"]         # only the first host ever probed
-    assert len(devices) == len(hosts)         # one Device per host, partial kept
+    assert started == ["192.168.1.1"]  # only the first host ever probed
+    assert len(devices) == len(hosts)  # one Device per host, partial kept
     assert devices[0].services
     assert all("portscan cancelled" in d.errors for d in devices[1:])
 
@@ -229,9 +224,7 @@ def test_policy_authorize_denies_after_cancel() -> None:
 
 async def test_policy_guard_raises_cancelled_before_admission() -> None:
     token = CancellationToken()
-    policy = NetworkPolicy(
-        ScopePolicy(_scope()), rate=1_000_000.0, cancel_token=token
-    )
+    policy = NetworkPolicy(ScopePolicy(_scope()), rate=1_000_000.0, cancel_token=token)
     token.cancel("operator aborted")
     with pytest.raises(asyncio.CancelledError):
         async with policy.guard("192.168.1.1", "safe-read-only", port=80):
@@ -251,6 +244,6 @@ def test_run_monitor_cancel_propagates_to_token() -> None:
     token = CancellationToken()
     screen = RunMonitorScreen(cancel_token=token)
     screen.request_cancel()
-    assert token.cancelled is False           # two-step confirmation
+    assert token.cancelled is False  # two-step confirmation
     screen.confirm_cancel()
     assert token.cancelled is True

@@ -167,12 +167,21 @@ def test_provenance_hash_changes_with_content(tmp_path: Path) -> None:
 @pytest.fixture()
 def search_kb(tmp_path: Path) -> VulnerabilityKnowledgeBase:
     entries = [
-        _entry("acme-1", severity="critical", cves=["CVE-2021-12345"],
-               affected_products=[{"vendor": "ACME", "model_patterns": ["ACME-\\d+"]}]),
-        _entry("beta-2", severity="low", cves=["CVE-2020-9999"],
-               affected_products=[{"vendor": "Beta", "product": "NVR"}]),
-        _entry("generic-3", severity="high", cves=[],
-               affected_products=[{"vendor": "*", "product": "GoAhead"}]),
+        _entry(
+            "acme-1",
+            severity="critical",
+            cves=["CVE-2021-12345"],
+            affected_products=[{"vendor": "ACME", "model_patterns": ["ACME-\\d+"]}],
+        ),
+        _entry(
+            "beta-2",
+            severity="low",
+            cves=["CVE-2020-9999"],
+            affected_products=[{"vendor": "Beta", "product": "NVR"}],
+        ),
+        _entry(
+            "generic-3", severity="high", cves=[], affected_products=[{"vendor": "*", "product": "GoAhead"}]
+        ),
     ]
     kb = VulnerabilityKnowledgeBase()
     kb.load_yaml(_catalog(tmp_path, entries))

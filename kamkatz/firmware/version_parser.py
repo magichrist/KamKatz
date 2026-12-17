@@ -144,7 +144,7 @@ def parse_dahua_firmware(text: str) -> Version | None:
     match = _DAHUA_RE.search(text)
     if not match:
         return None
-    tail = text[match.end():]
+    tail = text[match.end() :]
     branch_match = _BRANCH_RE.search(tail)
     branch = branch_match.group(1) if branch_match else ""
     build = _extract_build(text) or (match.group(4) or "")

@@ -209,9 +209,7 @@ def test_import_rejects_path_traversal_even_with_a_valid_manifest(tmp_path: Path
 
 
 def test_export_rejects_path_traversal(tmp_path: Path) -> None:
-    artifact = Artifact(
-        artifact_id="art-1", artifact_type="capture", sha256=DIGEST, object_key="/etc/passwd"
-    )
+    artifact = Artifact(artifact_id="art-1", artifact_type="capture", sha256=DIGEST, object_key="/etc/passwd")
     with pytest.raises(CanonicalBundleError, match="traversal"):
         export_canonical_bundle({"artifacts": [artifact]}, tmp_path / "bundle.json")
 

@@ -10,8 +10,9 @@ from kamkatz.recon.planner import Observation
 
 
 def _obs(oid: str, source: str, port: int = 80, **data: object) -> Observation:
-    return Observation(id=oid, source=source, target=f"10.0.0.1:{port}", port=port,
-                       protocol="http", data=data)
+    return Observation(
+        id=oid, source=source, target=f"10.0.0.1:{port}", port=port, protocol="http", data=data
+    )
 
 
 def test_fuses_http_evidence_into_a_vendor_hypothesis() -> None:
@@ -53,10 +54,14 @@ def test_explanation_describes_raising_and_lowering_evidence() -> None:
 def test_model_firmware_soc_stack_represented_separately() -> None:
     fusion = FingerprintFusion()
     observations = [
-        _obs("o1", "http", server="Hikvision",
-             body="<tds:Model>DS-2CD2042WD-I</tds:Model>"
-                  "<tds:FirmwareVersion>V5.4.0</tds:FirmwareVersion>"
-                  "Hi3516"),
+        _obs(
+            "o1",
+            "http",
+            server="Hikvision",
+            body="<tds:Model>DS-2CD2042WD-I</tds:Model>"
+            "<tds:FirmwareVersion>V5.4.0</tds:FirmwareVersion>"
+            "Hi3516",
+        ),
     ]
     hyp = fusion.fuse(observations)
     # Brand/vendor/OEM/model/firmware/SoC/stack are distinct fields.
@@ -100,8 +105,13 @@ def test_no_evidence_returns_a_possible_unknown_hypothesis() -> None:
 def test_observation_dicts_are_accepted() -> None:
     fusion = FingerprintFusion()
     observations = [
-        {"id": "d1", "source": "http", "port": 80, "protocol": "http",
-         "data": {"server": "Axis", "title": "Axis Camera"}},
+        {
+            "id": "d1",
+            "source": "http",
+            "port": 80,
+            "protocol": "http",
+            "data": {"server": "Axis", "title": "Axis Camera"},
+        },
     ]
     hyp = fusion.fuse(observations)
     assert hyp.vendor == "Axis" or hyp.brand == "Axis"

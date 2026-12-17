@@ -32,9 +32,7 @@ ALLOWED_METHODS: tuple[str, ...] = ("GET", "POST", "PUT", "PATCH", "DELETE", "HE
 ALLOWED_CONDITIONS: tuple[str, ...] = ("and", "or")
 
 #: the strict DSL subset: a length or status comparison, nothing else
-DSL_PATTERN = re.compile(
-    r"^\s*(len\((body|header|all)\)|status_code)\s*(==|!=|>=|<=|>|<)\s*(\d+)\s*$"
-)
+DSL_PATTERN = re.compile(r"^\s*(len\((body|header|all)\)|status_code)\s*(==|!=|>=|<=|>|<)\s*(\d+)\s*$")
 
 #: tag that marks a state-changing template; it only runs with --exploit
 INTRUSIVE_TAG = "intrusive"
@@ -59,9 +57,7 @@ def _str_list(value: Any) -> list[str] | None:
     return None
 
 
-def _check_str_list(
-    data: Mapping[str, Any], key: str, where: str, errors: list[str]
-) -> list[str]:
+def _check_str_list(data: Mapping[str, Any], key: str, where: str, errors: list[str]) -> list[str]:
     values = _str_list(data.get(key)) if data.get(key) is not None else []
     if values is None:
         errors.append(f"{where} must be a string or a list of strings")
@@ -122,9 +118,7 @@ def _validate_info(info: Mapping[str, Any], errors: list[str]) -> None:
         errors.append("info.name must be a non-empty string")
     severity = str(info.get("severity", "")).lower()
     if severity not in {s.value for s in Severity}:
-        errors.append(
-            "info.severity must be one of: " + ", ".join(s.value for s in Severity)
-        )
+        errors.append("info.severity must be one of: " + ", ".join(s.value for s in Severity))
 
     tags = _parse_tags(info.get("tags"))
     for tag in tags:
@@ -148,9 +142,9 @@ def _validate_info(info: Mapping[str, Any], errors: list[str]) -> None:
         if not isinstance(classification, Mapping):
             errors.append("info.classification must be a mapping")
         else:
-            cve_ids = _str_list(classification.get("cve-id")) if classification.get(
-                "cve-id"
-            ) is not None else []
+            cve_ids = (
+                _str_list(classification.get("cve-id")) if classification.get("cve-id") is not None else []
+            )
             for cve in cve_ids or []:
                 if not _CVE_RE.match(cve):
                     errors.append(f"info.classification.cve-id: invalid CVE {cve!r}")
@@ -176,9 +170,7 @@ def _validate_provenance(provenance: Any, errors: list[str]) -> None:
         if value is not None and not isinstance(value, str):
             errors.append(f"provenance.{key} must be a string")
     sha256 = provenance.get("sha256")
-    if sha256 is not None and (
-        not isinstance(sha256, str) or not _SHA256_RE.match(sha256)
-    ):
+    if sha256 is not None and (not isinstance(sha256, str) or not _SHA256_RE.match(sha256)):
         errors.append("provenance.sha256 must be a 64-character hex digest")
     created_at = provenance.get("created_at")
     if isinstance(created_at, str) and created_at and not _CREATED_AT_RE.match(created_at):
@@ -222,9 +214,10 @@ def _validate_request(request: Any, index: int, errors: list[str]) -> None:
                 if not isinstance(key, str) or isinstance(value, (Mapping, list, tuple)):
                     errors.append(f"{where}.headers[{key!r}] must be a scalar value")
 
-    if "matchers-condition" in request and str(
-        request.get("matchers-condition")
-    ).lower() not in ALLOWED_CONDITIONS:
+    if (
+        "matchers-condition" in request
+        and str(request.get("matchers-condition")).lower() not in ALLOWED_CONDITIONS
+    ):
         errors.append(f"{where}.matchers-condition must be 'and' or 'or'")
 
     matchers = request.get("matchers")
@@ -240,9 +233,7 @@ def _validate_request(request: Any, index: int, errors: list[str]) -> None:
             errors.append(f"{where}.extractors must be a list")
         else:
             for extractor_index, extractor in enumerate(extractors):
-                _validate_extractor(
-                    extractor, f"{where}.extractors[{extractor_index}]", errors
-                )
+                _validate_extractor(extractor, f"{where}.extractors[{extractor_index}]", errors)
 
 
 def _validate_matcher(matcher: Any, where: str, errors: list[str]) -> None:
@@ -299,8 +290,7 @@ def _validate_matcher(matcher: Any, where: str, errors: list[str]) -> None:
             for expression in expressions:
                 if not DSL_PATTERN.match(expression):
                     errors.append(
-                        f"{where}.dsl: expression outside the supported read-only "
-                        f"subset: {expression!r}"
+                        f"{where}.dsl: expression outside the supported read-only subset: {expression!r}"
                     )
 
 
@@ -323,9 +313,7 @@ def _validate_extractor(extractor: Any, where: str, errors: list[str]) -> None:
                 except re.error as exc:
                     errors.append(f"{where}.regex: invalid pattern {pattern!r}: {exc}")
         group = extractor.get("group")
-        if group is not None and (
-            isinstance(group, bool) or not isinstance(group, int) or group < 0
-        ):
+        if group is not None and (isinstance(group, bool) or not isinstance(group, int) or group < 0):
             errors.append(f"{where}.group must be a non-negative integer")
     elif kind == "kval" and not _str_list(extractor.get("kval")):
         errors.append(f"{where}.kval must be a non-empty list of header names")

@@ -56,9 +56,7 @@ def test_rtsp_options_request_fixture() -> None:
 
 
 def test_rtsp_options_response_fixture() -> None:
-    observation = RtspParser().parse(
-        _context(packets.RTSP_OPTIONS_RESPONSE, destination_port=554)
-    )
+    observation = RtspParser().parse(_context(packets.RTSP_OPTIONS_RESPONSE, destination_port=554))
     assert observation is not None
     assert observation.details["kind"] == "response"
     assert observation.details["status"] == 200
@@ -67,9 +65,7 @@ def test_rtsp_options_response_fixture() -> None:
 
 
 def test_rtsp_session_token_is_redacted() -> None:
-    payload = (
-        b"RTSP/1.0 200 OK\r\nSession: 1234567890;timeout=60\r\nCSeq: 3\r\n\r\n"
-    )
+    payload = b"RTSP/1.0 200 OK\r\nSession: 1234567890;timeout=60\r\nCSeq: 3\r\n\r\n"
     observation = RtspParser().parse(_context(payload, destination_port=554))
     assert observation is not None
     assert "1234567890" not in str(observation.details)
@@ -80,9 +76,7 @@ def test_rtsp_session_token_is_redacted() -> None:
 
 
 def test_sdp_fixture_video_and_audio() -> None:
-    observation = SdpParser().parse(
-        _context(packets.SDP_H264_SESSION.encode(), destination_port=554)
-    )
+    observation = SdpParser().parse(_context(packets.SDP_H264_SESSION.encode(), destination_port=554))
     assert observation is not None
     assert observation.details["session_name"] == "Main Stream"
     media = observation.details["media"]
@@ -92,9 +86,7 @@ def test_sdp_fixture_video_and_audio() -> None:
 
 
 def test_sdp_inside_rtsp_describe_body() -> None:
-    observation = SdpParser().parse(
-        _context(packets.RTSP_DESCRIBE_RESPONSE, destination_port=554)
-    )
+    observation = SdpParser().parse(_context(packets.RTSP_DESCRIBE_RESPONSE, destination_port=554))
     assert observation is not None
     assert observation.details["media"][0]["type"] == "video"
 
@@ -103,9 +95,7 @@ def test_sdp_inside_rtsp_describe_body() -> None:
 
 
 def test_rtp_h264_fixture() -> None:
-    observation = RtpParser().parse(
-        _context(packets.rtp_h264_packet(), transport=17, destination_port=5004)
-    )
+    observation = RtpParser().parse(_context(packets.rtp_h264_packet(), transport=17, destination_port=5004))
     assert observation is not None
     assert observation.details["payload_type"] == 96
     assert observation.details["sequence"] == 1234
@@ -151,9 +141,7 @@ def test_onvif_probe_matches_fixture_is_discovery() -> None:
 
 
 def test_onvif_get_device_information_fixture() -> None:
-    observation = OnvifParser().parse(
-        _context(packets.ONVIF_GET_DEVICE_INFORMATION_RESPONSE)
-    )
+    observation = OnvifParser().parse(_context(packets.ONVIF_GET_DEVICE_INFORMATION_RESPONSE))
     assert observation is not None
     assert observation.protocol == "onvif-soap"
     assert observation.details["action"] == "GetDeviceInformationResponse"

@@ -86,9 +86,7 @@ def test_cache_search_is_case_insensitive_and_ands_terms(tmp_path: Path) -> None
         "test:one",
         "test:two",
     ]
-    assert [item.reference_id for item in cache.search("searchsploit", ["hikvision", "nvr"])] == [
-        "test:two"
-    ]
+    assert [item.reference_id for item in cache.search("searchsploit", ["hikvision", "nvr"])] == ["test:two"]
     assert cache.search("missing", ["x"]) == []
 
 

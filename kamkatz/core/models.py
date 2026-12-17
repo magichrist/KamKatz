@@ -69,9 +69,9 @@ class StreamEndpoint:
     """A media endpoint we were able to open, or one worth trying by hand."""
 
     url: str
-    protocol: str = "rtsp"            # rtsp / rtmp / http-mjpeg / http-snapshot / hls / mms
-    authenticated: bool = False       # true when credentials were needed and worked
-    verified: bool = True             # false for vendor-pattern suggestions
+    protocol: str = "rtsp"  # rtsp / rtmp / http-mjpeg / http-snapshot / hls / mms
+    authenticated: bool = False  # true when credentials were needed and worked
+    verified: bool = True  # false for vendor-pattern suggestions
     note: str = ""
     content_type: str = ""
 
@@ -82,7 +82,7 @@ class LoginSurface:
 
     url: str
     status: int
-    scheme: str = ""                  # basic / digest / form / none
+    scheme: str = ""  # basic / digest / form / none
     realm: str = ""
     title: str = ""
 
@@ -95,7 +95,7 @@ class Finding:
     title: str
     severity: Severity = Severity.INFO
     confidence: Confidence = Confidence.LIKELY
-    source: str = "kamkatz"          # check id, "template", "default-creds", ...
+    source: str = "kamkatz"  # check id, "template", "default-creds", ...
     cve: list[str] = field(default_factory=list)
     port: int | None = None
     vendor: str = ""
@@ -130,7 +130,7 @@ class Device:
     model: str = ""
     firmware: str = ""
     serial: str = ""
-    device_type: str = ""             # camera / nvr / dvr / encoder / unknown
+    device_type: str = ""  # camera / nvr / dvr / encoder / unknown
     fingerprint_reasons: list[str] = field(default_factory=list)
     credentials: list[Credential] = field(default_factory=list)
     rtsp_streams: list[str] = field(default_factory=list)

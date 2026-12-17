@@ -46,9 +46,7 @@ EXECUTABLE_LANGUAGES: frozenset[str] = frozenset(
 )
 
 #: languages treated as inert data: they are read, never run
-DATA_LANGUAGES: frozenset[str] = frozenset(
-    {"markdown", "yaml", "json", "xml", "text", "csv", "html"}
-)
+DATA_LANGUAGES: frozenset[str] = frozenset({"markdown", "yaml", "json", "xml", "text", "csv", "html"})
 
 _EXTENSION_LANGUAGES: dict[str, str] = {
     ".py": "python",
@@ -127,8 +125,7 @@ _COMMON_PATTERNS: tuple[tuple[str, str, str], ...] = (
     ("credentials", r"/etc/(?:passwd|shadow)\b", "/etc/passwd or /etc/shadow"),
     ("credentials", r"\bid_rsa\b", "ssh private key"),
     ("credentials", r"\.ssh/", ".ssh directory"),
-    ("credentials", r"\b(?:password|passwd|credential|api[_-]?key|secret|token)\b",
-     "credential material"),
+    ("credentials", r"\b(?:password|passwd|credential|api[_-]?key|secret|token)\b", "credential material"),
     ("credentials", r"\blsass\b|\bntds\.dit\b|\bsam\b", "windows credential store"),
     ("persistence", r"\bcrontab\b", "crontab"),
     ("persistence", r"\bauthorized_keys\b", "authorized_keys"),
@@ -161,11 +158,17 @@ _LANGUAGE_PATTERNS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "python": (
         ("file_write", r"\.write_text\s*\(|\.write_bytes\s*\(", "pathlib write"),
         ("file_write", r"\bshutil\s*\.\s*(?:copy|move|rmtree)\s*\(", "shutil write/delete"),
-        ("file_write", r"\bos\s*\.\s*(?:remove|unlink|rmdir|removedirs|rename|chmod)\s*\(",
-         "os filesystem change"),
+        (
+            "file_write",
+            r"\bos\s*\.\s*(?:remove|unlink|rmdir|removedirs|rename|chmod)\s*\(",
+            "os filesystem change",
+        ),
         ("destructive", r"\bshutil\s*\.\s*rmtree\s*\(", "shutil.rmtree"),
-        ("network", r"\b(?:socket|httpx|requests|urllib|ftplib|paramiko|telnetlib|smtplib)\b",
-         "network library"),
+        (
+            "network",
+            r"\b(?:socket|httpx|requests|urllib|ftplib|paramiko|telnetlib|smtplib)\b",
+            "network library",
+        ),
         ("payload", r"\b(?:pickle|marshal)\s*\.\s*loads?\s*\(", "unsafe deserialization"),
         ("payload", r"\byaml\s*\.\s*load\s*\(", "unsafe yaml load"),
         ("payload", r"\bctypes\s*\.\s*(?:CDLL|windll|c_int)\b", "ctypes native call"),
@@ -184,23 +187,23 @@ _LANGUAGE_PATTERNS: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("subprocess", r"`[^`]+`", "backtick shell"),
         ("file_write", r"File\s*\.\s*(?:write|open|delete)\s*\(", "ruby file change"),
         ("file_write", r"FileUtils\s*\.", "FileUtils"),
-        ("network", r"\b(?:Net::HTTP|TCPSocket|UDPSocket|open-uri|RestClient)\b",
-         "ruby network"),
+        ("network", r"\b(?:Net::HTTP|TCPSocket|UDPSocket|open-uri|RestClient)\b", "ruby network"),
         ("payload", r"\bMarshal\s*\.\s*load\b", "unsafe deserialization"),
     ),
     "javascript": (
         ("subprocess", r"\bchild_process\b", "child_process"),
         ("subprocess", r"\bexecSync\s*\(|\bspawnSync\s*\(", "sync process execution"),
-        ("file_write", r"\bfs\s*\.\s*(?:writeFile|appendFile|unlink|rm|mkdir|rename)",
-         "fs write/delete"),
-        ("network", r"\b(?:http|https|net|dgram)\s*\.\s*(?:request|get|connect|createSocket)",
-         "node network"),
+        ("file_write", r"\bfs\s*\.\s*(?:writeFile|appendFile|unlink|rm|mkdir|rename)", "fs write/delete"),
+        (
+            "network",
+            r"\b(?:http|https|net|dgram)\s*\.\s*(?:request|get|connect|createSocket)",
+            "node network",
+        ),
     ),
     "go": (
         ("subprocess", r"\bexec\s*\.\s*Command\s*\(", "exec.Command"),
         ("file_write", r"\bos\s*\.\s*(?:Remove|WriteFile|Create|Chmod)\s*\(", "os file change"),
-        ("network", r"\bhttp\s*\.\s*(?:Get|Post)\s*\(|\bnet\s*\.\s*(?:Dial|Listen)\s*\(",
-         "go network"),
+        ("network", r"\bhttp\s*\.\s*(?:Get|Post)\s*\(|\bnet\s*\.\s*(?:Dial|Listen)\s*\(", "go network"),
     ),
     "c": (
         ("subprocess", r"\b(?:system|popen|execv?e?|fork)\s*\(", "process execution"),
@@ -410,8 +413,18 @@ def _inspect_python_call(call: ast.Call, report: InspectionReport) -> None:
         _add(report.privilege_escalation_hints, f"{canonical}()")
     if canonical in {"pickle.loads", "marshal.loads", "yaml.load", "ctypes.CDLL"}:
         _add(report.dangerous_calls, f"{canonical}()")
-    if canonical.startswith(("requests.", "httpx.", "urllib.request.", "socket.", "ftplib.",
-                             "paramiko.", "telnetlib.", "smtplib.")):
+    if canonical.startswith(
+        (
+            "requests.",
+            "httpx.",
+            "urllib.request.",
+            "socket.",
+            "ftplib.",
+            "paramiko.",
+            "telnetlib.",
+            "smtplib.",
+        )
+    ):
         _add(report.dangerous_calls, f"{canonical}()")
     if canonical == "open":
         mode = _open_mode(call)
@@ -518,8 +531,11 @@ def _inspect_yaml(source: str, report: InspectionReport) -> None:
                 _add(report.subprocess_calls, f"template {key} block")
     info = data.get("info") if isinstance(data.get("info"), dict) else {}
     tags = info.get("tags", "")
-    tag_list = [t.strip().lower() for t in tags.split(",")] if isinstance(tags, str) \
+    tag_list = (
+        [t.strip().lower() for t in tags.split(",")]
+        if isinstance(tags, str)
         else [str(t).strip().lower() for t in (tags or [])]
+    )
     for tag in tag_list:
         if tag in _YAML_DANGEROUS_TAGS:
             _add(report.dangerous_calls, f"template tag: {tag}")

@@ -242,9 +242,7 @@ def _msgpack() -> Any:
     try:
         import msgpack  # type: ignore[import-not-found]
     except ImportError:
-        raise RPCConfigurationError(
-            "MessagePack RPC mode requires the optional 'msgpack' package"
-        ) from None
+        raise RPCConfigurationError("MessagePack RPC mode requires the optional 'msgpack' package") from None
     return msgpack
 
 
@@ -290,9 +288,7 @@ class HttpTransport:
                 )
             else:
                 headers["Content-Type"] = "application/json"
-                response = client.post(
-                    self.url, json=payload, headers=headers, timeout=self.timeout
-                )
+                response = client.post(self.url, json=payload, headers=headers, timeout=self.timeout)
             response.raise_for_status()
             if self.serialization == "msgpack":
                 data = _msgpack().unpackb(response.content, raw=False)
@@ -320,9 +316,7 @@ def token_from_secret_file(path: str | Path) -> str:
     if os.name == "posix":
         mode = secret_path.stat().st_mode & 0o777
         if mode & 0o077:
-            raise InsecureSecretFileError(
-                f"secret file {secret_path} must be 0600 (found {mode:04o})"
-            )
+            raise InsecureSecretFileError(f"secret file {secret_path} must be 0600 (found {mode:04o})")
     token = secret_path.read_text(encoding="utf-8").strip()
     if not token:
         raise RPCConfigurationError(f"secret file {secret_path} is empty")
@@ -387,9 +381,7 @@ def _is_loopback(host: str) -> bool:
         return False
 
 
-def prepare_target_options(
-    options: Mapping[str, Any] | None, target: str
-) -> dict[str, Any]:
+def prepare_target_options(options: Mapping[str, Any] | None, target: str) -> dict[str, Any]:
     """Merge operator options with the one explicit target, rejecting abuse.
 
     ``RHOST``/``RHOSTS`` may only restate ``target`` exactly; wildcard lists,
@@ -408,8 +400,7 @@ def prepare_target_options(
             declared = str(merged.pop(key)).strip()
             if declared and declared != target:
                 raise TargetNotAllowed(
-                    f"module option {key}={declared!r} does not match the single "
-                    f"approved target {target!r}"
+                    f"module option {key}={declared!r} does not match the single approved target {target!r}"
                 )
     merged["RHOST"] = target
     return merged
@@ -467,13 +458,10 @@ class MetasploitRPC:
         if not _is_loopback(host):
             if not allow_remote:
                 raise UnsafeRPCEndpoint(
-                    f"RPC endpoint {host!r} is not loopback; pass allow_remote=True "
-                    "to permit it"
+                    f"RPC endpoint {host!r} is not loopback; pass allow_remote=True to permit it"
                 )
             if not tls:
-                raise UnsafeRPCEndpoint(
-                    f"remote RPC endpoint {host!r} requires authenticated TLS"
-                )
+                raise UnsafeRPCEndpoint(f"remote RPC endpoint {host!r} requires authenticated TLS")
         if credential is not None and not isinstance(credential, CredentialReference):
             raise TypeError("credential must be a CredentialReference")
         if poll_attempts < 1:
@@ -541,9 +529,7 @@ class MetasploitRPC:
             return token_from_secret_file(self.secret_file)
         if self.credential is not None:
             if self.vault is None:
-                raise RPCConfigurationError(
-                    "a credential reference requires a secret vault to resolve it"
-                )
+                raise RPCConfigurationError("a credential reference requires a secret vault to resolve it")
             token = self.vault.get(self.credential.reference_id)
             if not token:
                 raise RPCConfigurationError(
@@ -586,9 +572,7 @@ class MetasploitRPC:
         error = response.get("error")
         if error:
             message = error.get("message") if isinstance(error, Mapping) else str(error)
-            self._log.append(
-                f"<- {method} error: {self._redactor.redact_text(str(message))}"
-            )
+            self._log.append(f"<- {method} error: {self._redactor.redact_text(str(message))}")
             raise RPCResponseError(f"{method} failed: {message}")
         if "result" not in response:
             raise RPCResponseError(f"{method}: response has no result")
@@ -643,21 +627,16 @@ class MetasploitRPC:
         normalized_type = (module_type or "").strip().lower()
         if normalized_type not in _MODULE_TYPES:
             raise RPCConfigurationError(
-                f"module type {module_type!r} is not supported "
-                "(only auxiliary/ and exploit/ modules)"
+                f"module type {module_type!r} is not supported (only auxiliary/ and exploit/ modules)"
             )
         normalized_name = (name or "").strip().strip("/")
         if not normalized_name:
             raise RPCConfigurationError("module name must not be empty")
         if normalized_name.split("/", 1)[0] != normalized_type:
-            raise RPCConfigurationError(
-                f"module {normalized_name!r} does not start with {normalized_type!r}"
-            )
+            raise RPCConfigurationError(f"module {normalized_name!r} does not start with {normalized_type!r}")
         return normalized_type, normalized_name
 
-    def _prepare_options(
-        self, options: Mapping[str, Any] | None, target: str
-    ) -> dict[str, Any]:
+    def _prepare_options(self, options: Mapping[str, Any] | None, target: str) -> dict[str, Any]:
         return prepare_target_options(options, target)
 
     def module_info(self, module_type: str, name: str) -> dict[str, Any]:
@@ -684,9 +663,7 @@ class MetasploitRPC:
         result = self._call("module.check", [module_type, name, prepared])
         payload = self._await_module_result(result, "module.check")
         code = CheckCode.from_msf(str(payload.get("code", "")))
-        self._last_check_message = self._redactor.redact_text(
-            str(payload.get("message", "") or "")
-        )
+        self._last_check_message = self._redactor.redact_text(str(payload.get("message", "") or ""))
         return code
 
     def module_execute(
@@ -707,9 +684,7 @@ class MetasploitRPC:
         """
         module_type, name = self._validate_module(module_type, name)
         target = validate_single_target(target)
-        self._validate_approval(
-            approval, module_path=name, target=target, expected_hash=expected_module_hash
-        )
+        self._validate_approval(approval, module_path=name, target=target, expected_hash=expected_module_hash)
         if module_type == "exploit":
             raise ExecutionNotApproved(
                 "exploit execution is disabled: payload and session handling are out "
@@ -758,28 +733,20 @@ class MetasploitRPC:
         if not approval.second_confirmation:
             raise ExecutionNotApproved("second confirmation is missing")
         if approval.module_path.strip().strip("/") != module_path:
-            raise ExecutionNotApproved(
-                f"approval is for {approval.module_path!r}, not {module_path!r}"
-            )
+            raise ExecutionNotApproved(f"approval is for {approval.module_path!r}, not {module_path!r}")
         if approval.target.strip().lower() != target.strip().lower():
-            raise ExecutionNotApproved(
-                f"approval is for target {approval.target!r}, not {target!r}"
-            )
+            raise ExecutionNotApproved(f"approval is for target {approval.target!r}, not {target!r}")
         module_hash = approval.module_hash.strip()
         if module_hash.lower() in {"unknown", "none", "n/a"}:
             raise ExecutionNotApproved("approval must carry the exact module hash")
         if expected_hash is not None and module_hash != expected_hash:
-            raise ExecutionNotApproved(
-                "approval module hash does not match the indexed module hash"
-            )
+            raise ExecutionNotApproved("approval module hash does not match the indexed module hash")
         approved_at = _to_utc(approval.approved_at)
         now = datetime.now(timezone.utc)
         if approved_at > now + timedelta(minutes=5):
             raise ExecutionNotApproved("approval timestamp is in the future")
         if now - approved_at > timedelta(minutes=MAX_APPROVAL_AGE_MINUTES):
-            raise ExecutionNotApproved(
-                f"approval is older than {MAX_APPROVAL_AGE_MINUTES} minutes"
-            )
+            raise ExecutionNotApproved(f"approval is older than {MAX_APPROVAL_AGE_MINUTES} minutes")
 
     def _await_module_result(self, result: Any, operation: str) -> dict[str, Any]:
         if not isinstance(result, Mapping):
@@ -800,11 +767,7 @@ class MetasploitRPC:
                 payload = status.get("result")
                 return dict(payload) if isinstance(payload, Mapping) else dict(status)
             if state == "errored":
-                raise RPCResponseError(
-                    f"{operation} errored: {status.get('error', 'unknown error')}"
-                )
+                raise RPCResponseError(f"{operation} errored: {status.get('error', 'unknown error')}")
             if attempt + 1 < self.poll_attempts and self.poll_interval > 0:
                 time.sleep(self.poll_interval)
-        raise RPCTimeout(
-            f"{operation} did not complete after {self.poll_attempts} poll(s)"
-        )
+        raise RPCTimeout(f"{operation} did not complete after {self.poll_attempts} poll(s)")

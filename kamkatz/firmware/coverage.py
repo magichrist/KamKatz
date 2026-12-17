@@ -108,9 +108,7 @@ def _yaml_files(root: Path) -> list[Path]:
         if root.suffix.lower() not in _YAML_SUFFIXES:
             raise ValueError(f"unsupported vendor profile format: {root}")
         return [root]
-    return sorted(
-        path for path in root.iterdir() if path.is_file() and path.suffix.lower() in _YAML_SUFFIXES
-    )
+    return sorted(path for path in root.iterdir() if path.is_file() and path.suffix.lower() in _YAML_SUFFIXES)
 
 
 def _profiles_from_registry(registry: Any) -> list[Any]:
@@ -173,9 +171,7 @@ def _report_from_profile(profile: Any) -> VendorCoverageReport:
     if not isinstance(coverage, Mapping):
         raise ValueError(f"{profile_id}: coverage must be a mapping")
 
-    limitations = list(
-        _string_tuple(coverage.get("known_limitations", data.get("known_limitations")))
-    )
+    limitations = list(_string_tuple(coverage.get("known_limitations", data.get("known_limitations"))))
     relationships = data.get("relationships") or {}
     if isinstance(relationships, Mapping):
         limitations.extend(_string_tuple(relationships.get("caveats")))
@@ -183,12 +179,8 @@ def _report_from_profile(profile: Any) -> VendorCoverageReport:
     last_verified = coverage.get("last_verified", data.get("last_verified"))
     return VendorCoverageReport(
         profile_id=profile_id,
-        tested_models=_string_tuple(
-            coverage.get("tested_models", data.get("tested_models"))
-        ),
-        tested_firmware=_string_tuple(
-            coverage.get("tested_firmware", data.get("tested_firmware"))
-        ),
+        tested_models=_string_tuple(coverage.get("tested_models", data.get("tested_models"))),
+        tested_firmware=_string_tuple(coverage.get("tested_firmware", data.get("tested_firmware"))),
         known_limitations=tuple(dict.fromkeys(limitations)),
         last_verified=str(last_verified) if last_verified else None,
         precision=_ratio(profile_id, "precision", coverage.get("precision", data.get("precision"))),

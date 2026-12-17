@@ -55,9 +55,7 @@ def test_private_identifiers_are_pseudonymized() -> None:
     assert "ABC123" not in json.dumps(snapshot.to_dict())
     # pseudonymization is stable and idempotent
     assert snapshot.identity["mac"] == pseudonymize("mac", RAW_MAC)
-    again = AssetSnapshot(
-        asset_id="cam-1", run_id="run-1", identity={"mac": snapshot.identity["mac"]}
-    )
+    again = AssetSnapshot(asset_id="cam-1", run_id="run-1", identity={"mac": snapshot.identity["mac"]})
     assert again.identity["mac"] == snapshot.identity["mac"]
 
 
@@ -156,9 +154,7 @@ def test_changes_report_firmware_services_identity_and_risk() -> None:
     assert changes["services"].old_value == [[80, "tcp"]]
     assert changes["services"].new_value == [[443, "tcp"]]
     assert all(
-        change.lifecycle == "changed"
-        for change in changes.values()
-        if change.change_type != "appeared"
+        change.lifecycle == "changed" for change in changes.values() if change.change_type != "appeared"
     )
 
 
@@ -221,9 +217,7 @@ def test_duplicate_detection_by_vendor_and_model() -> None:
 def test_lifecycle_moved_when_fingerprint_reappears_under_another_id() -> None:
     history = AssetHistory(path=None)
     history.record(_snapshot(asset_id="cam-1", timestamp=100.0, identity={"mac": RAW_MAC}))
-    history.record(
-        _snapshot(asset_id="cam-2", run_id="run-2", timestamp=200.0, identity={"mac": RAW_MAC})
-    )
+    history.record(_snapshot(asset_id="cam-2", run_id="run-2", timestamp=200.0, identity={"mac": RAW_MAC}))
     assert history.lifecycle("cam-1") == "moved"
 
 

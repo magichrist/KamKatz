@@ -167,9 +167,7 @@ def test_secrets_missing_target(tmp_path, capsys):
 # ------------------------------------------------------------------ correlate
 def test_correlate_hash_match(tmp_path, capsys):
     digest = "b" * 64
-    store = _store(
-        tmp_path, {"artifact_id": "fw-1", "sha256": digest, "vendor": "Acme"}
-    )
+    store = _store(tmp_path, {"artifact_id": "fw-1", "sha256": digest, "vendor": "Acme"})
     inventory = _inventory(tmp_path, "asset-1", {"sha256": digest, "vendor": "Acme"})
     code = cli.main(
         [
@@ -270,9 +268,7 @@ def test_handoff_metadata_never_invokes_ghidra(tmp_path, capsys, monkeypatch):
         "architecture": "MIPS",
     }
     store = _store(tmp_path, record)
-    monkeypatch.setattr(
-        emulation.subprocess, "Popen", lambda *a, **k: pytest.fail("must not run a process")
-    )
+    monkeypatch.setattr(emulation.subprocess, "Popen", lambda *a, **k: pytest.fail("must not run a process"))
     assert cli.main(["firmware", "handoff", "fw-1", "--ghidra", "--store", str(store), "--json"]) == 0
     output = capsys.readouterr().out
     expected = hashlib.sha256(firmware.read_bytes()).hexdigest()

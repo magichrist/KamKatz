@@ -83,9 +83,7 @@ def test_module_info_without_catalogue_raises() -> None:
 # ------------------------------------------------------------------ option validation
 def test_validate_options_missing_required() -> None:
     assert validate_options(_metadata(), {}) == ["missing required option: TARGETURI"]
-    assert validate_options(_metadata(), {"TARGETURI": "  "}) == [
-        "missing required option: TARGETURI"
-    ]
+    assert validate_options(_metadata(), {"TARGETURI": "  "}) == ["missing required option: TARGETURI"]
 
 
 def test_validate_options_unknown_option() -> None:

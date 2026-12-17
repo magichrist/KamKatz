@@ -19,11 +19,28 @@ def _console() -> io.StringIO:
 
 def _ns(**overrides: object) -> Namespace:
     base = dict(
-        targets=["127.0.0.1"], target_file=None, profile="quick", ports=None,
-        shallow=False, scope=None, dry_run=True, out="kamkatz-out",
-        format="json", label="", operator="", no_banner=True, quiet=True,
-        timeout=4.0, connect_timeout=2.0, concurrency=300, rate_delay=0.0,
-        retries=0, proxy=None, template_dir=[], exploit=False, command="discover",
+        targets=["127.0.0.1"],
+        target_file=None,
+        profile="quick",
+        ports=None,
+        shallow=False,
+        scope=None,
+        dry_run=True,
+        out="kamkatz-out",
+        format="json",
+        label="",
+        operator="",
+        no_banner=True,
+        quiet=True,
+        timeout=4.0,
+        connect_timeout=2.0,
+        concurrency=300,
+        rate_delay=0.0,
+        retries=0,
+        proxy=None,
+        template_dir=[],
+        exploit=False,
+        command="discover",
         dir=".kamkatz-inventory",
     )
     base.update(overrides)
@@ -33,6 +50,7 @@ def _ns(**overrides: object) -> Namespace:
 def test_discover_dry_run_validates_and_prints_plan() -> None:
     out = _console()
     from rich.console import Console
+
     console = Console(file=out)
     rc = cmd_discover(console, _ns(command="discover", dry_run=True))
     assert rc == 0
@@ -44,6 +62,7 @@ def test_discover_dry_run_validates_and_prints_plan() -> None:
 def test_inspect_dry_run() -> None:
     out = _console()
     from rich.console import Console
+
     console = Console(file=out)
     rc = cmd_inspect(console, _ns(command="inspect", target="127.0.0.1", dry_run=True))
     assert rc == 0
@@ -60,6 +79,7 @@ def test_main_dispatches_inspect_dry_run() -> None:
 
 def test_observation_is_plain_data() -> None:
     # the recon modules work with plain observation dicts / dataclasses
-    obs = Observation(id="o1", source="http", target="10.0.0.1:80", port=80,
-                      protocol="http", data={"server": "x"})
+    obs = Observation(
+        id="o1", source="http", target="10.0.0.1:80", port=80, protocol="http", data={"server": "x"}
+    )
     assert obs.id == "o1" and obs.data["server"] == "x"

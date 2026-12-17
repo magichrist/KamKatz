@@ -92,9 +92,7 @@ def test_dsl_is_a_strict_read_only_subset() -> None:
     assert not DSL_PATTERN.match("len(body) > 0; os.system('id')")
 
     data = _template()
-    data["http"][0]["matchers"] = [
-        {"type": "dsl", "dsl": ["__import__('os').system('id')"]}
-    ]
+    data["http"][0]["matchers"] = [{"type": "dsl", "dsl": ["__import__('os').system('id')"]}]
     errors = validate_template(data)
     assert any("outside the supported read-only subset" in error for error in errors)
 
@@ -118,9 +116,7 @@ def test_invalid_status_and_binary_values() -> None:
 
 def test_invalid_part_and_condition() -> None:
     data = _template()
-    data["http"][0]["matchers"] = [
-        {"type": "word", "part": "body_2", "words": ["x"], "condition": "xor"}
-    ]
+    data["http"][0]["matchers"] = [{"type": "word", "part": "body_2", "words": ["x"], "condition": "xor"}]
     errors = validate_template(data)
     assert any(".part must be one of" in error for error in errors)
     assert any(".condition" in error for error in errors)
@@ -143,21 +139,25 @@ def test_intrusive_tag_requires_a_description() -> None:
 
 
 def test_provenance_fields_are_validated() -> None:
-    good = _template(provenance={
-        "author": "alice",
-        "source": "https://example.test/template",
-        "sha256": "a" * 64,
-        "created_at": "2026-01-01T00:00:00+00:00",
-        "tags": ["camera"],
-        "cve": "CVE-2017-7921",
-    })
+    good = _template(
+        provenance={
+            "author": "alice",
+            "source": "https://example.test/template",
+            "sha256": "a" * 64,
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "tags": ["camera"],
+            "cve": "CVE-2017-7921",
+        }
+    )
     assert validate_template(good) == []
 
-    bad = _template(provenance={
-        "sha256": "nope",
-        "created_at": "yesterday",
-        "cve": "not-a-cve",
-    })
+    bad = _template(
+        provenance={
+            "sha256": "nope",
+            "created_at": "yesterday",
+            "cve": "not-a-cve",
+        }
+    )
     errors = validate_template(bad)
     assert any("provenance.sha256" in error for error in errors)
     assert any("provenance.created_at" in error for error in errors)

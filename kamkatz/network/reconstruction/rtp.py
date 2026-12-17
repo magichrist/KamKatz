@@ -286,9 +286,7 @@ def select_stream(streams: list[MediaStreamRecord], stream_id: str | None) -> Me
             if stream.stream_id == stream_id:
                 return stream
         known = ", ".join(sorted(item.stream_id for item in streams)) or "none"
-        raise StreamSelectionError(
-            f"capture has no media stream {stream_id!r} (known: {known})"
-        )
+        raise StreamSelectionError(f"capture has no media stream {stream_id!r} (known: {known})")
     for stream in streams:
         if stream.packets > 0:
             return stream
@@ -337,9 +335,7 @@ def _interleaved_rtp(capture: Path, stream: MediaStreamRecord) -> list[RtpPacket
         reassembler.streams().items(),
         key=lambda pair: (pair[0].endpoint_a.sort_key, pair[0].endpoint_b.sort_key),
     ):
-        if not _pair_matches(
-            stream.source, stream.destination, key.endpoint_a, key.endpoint_b
-        ):
+        if not _pair_matches(stream.source, stream.destination, key.endpoint_a, key.endpoint_b):
             continue
         for direction in sorted(tcp_stream.directions, key=lambda item: item.value):
             for segment in tcp_stream.directions[direction].segments:
@@ -355,9 +351,7 @@ def _interleaved_rtp(capture: Path, stream: MediaStreamRecord) -> list[RtpPacket
                         continue
                     if stream.ssrc is not None and packet.ssrc != stream.ssrc:
                         continue
-                    if stream.payload_type is not None and (
-                        packet.payload_type != stream.payload_type
-                    ):
+                    if stream.payload_type is not None and (packet.payload_type != stream.payload_type):
                         continue
                     collected.append(packet)
     collected.sort(key=lambda item: item.packet.index)

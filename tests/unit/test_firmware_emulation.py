@@ -79,14 +79,8 @@ def test_emba_missing_tool_is_reported_not_run(tmp_path, fake_run):
 
 
 def test_emba_success_parses_summary(tmp_path, fake_run):
-    fake_run["output"] = (
-        "[+] Firmware: ACME FW 1.2\n"
-        "[+] Architecture: MIPS\n"
-        "[+] Filesystem: squashfs\n"
-    )
-    result = emulation.EMBARunner().analyze(
-        _firmware(tmp_path), tmp_path / "out", profile="default"
-    )
+    fake_run["output"] = "[+] Firmware: ACME FW 1.2\n[+] Architecture: MIPS\n[+] Filesystem: squashfs\n"
+    result = emulation.EMBARunner().analyze(_firmware(tmp_path), tmp_path / "out", profile="default")
     assert result.available is True
     assert result.ran is True
     assert result.success is True
@@ -199,9 +193,9 @@ def test_firmae_missing_tool_is_reported_not_run(tmp_path, fake_run):
 def test_firmae_timeout_is_failure(tmp_path, fake_run, monkeypatch):
     fake_run["timeout"] = True
     monkeypatch.setattr(emulation, "_terminate", lambda proc: None)
-    result = emulation.FirmAERunner(
-        firmae_home=_firmae_home(tmp_path), timeout=5
-    ).emulate(_firmware(tmp_path), "mips", tmp_path / "out")
+    result = emulation.FirmAERunner(firmae_home=_firmae_home(tmp_path), timeout=5).emulate(
+        _firmware(tmp_path), "mips", tmp_path / "out"
+    )
     assert result.ran is True
     assert result.success is False
     assert "timed out" in result.failure_reason
@@ -257,9 +251,7 @@ def test_output_directory_is_owner_only(tmp_path, fake_run):
 # ------------------------------------------------------------------ Ghidra handoff
 def test_ghidra_handoff_metadata_never_invokes_ghidra(tmp_path, monkeypatch):
     firmware = _firmware(tmp_path)
-    monkeypatch.setattr(
-        emulation.subprocess, "Popen", lambda *a, **k: pytest.fail("must not run a process")
-    )
+    monkeypatch.setattr(emulation.subprocess, "Popen", lambda *a, **k: pytest.fail("must not run a process"))
     handoff = emulation.build_ghidra_handoff(firmware, architecture="MIPS")
     expected = hashlib.sha256(FIRMWARE_BYTES).hexdigest()
     assert handoff.sha256 == expected

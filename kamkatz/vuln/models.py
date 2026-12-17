@@ -165,7 +165,7 @@ class Reference:
     """A public reference for an entry, tagged with where it came from."""
 
     url: str
-    source: str = "other"          # vendor / nvd / cisa / research / other
+    source: str = "other"  # vendor / nvd / cisa / research / other
     tags: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -289,11 +289,7 @@ class VulnerabilityEntry:
             raise TypeError(f"vulnerability entry must be a mapping, got {type(data).__name__}")
 
         severity_raw = data.get("severity", Severity.INFO)
-        severity = (
-            severity_raw
-            if isinstance(severity_raw, Severity)
-            else Severity(str(severity_raw).lower())
-        )
+        severity = severity_raw if isinstance(severity_raw, Severity) else Severity(str(severity_raw).lower())
         confidence_raw = data.get("confidence", FindingConfidence.POSSIBLE.value)
         confidence = (
             confidence_raw

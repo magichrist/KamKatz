@@ -177,9 +177,7 @@ class ProtocolInspectorScreen(Screen):
         lines.append(self.prompt_line() or self.status_line())
         return self.fit(lines, width, height)
 
-    def _render_section(
-        self, section: str, width: int, height: int, *, expanded: bool
-    ) -> list[str]:
+    def _render_section(self, section: str, width: int, height: int, *, expanded: bool) -> list[str]:
         body = self.section_lines(section)
         marker = "▸ " if section == self.focused else "  "
         lines = [self.truncate(f"{marker}{section} ({len(body)})", width)]

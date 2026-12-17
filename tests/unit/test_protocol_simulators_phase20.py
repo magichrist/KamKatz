@@ -24,9 +24,7 @@ SOAP_ENVELOPE = "http://www.w3.org/2003/05/soap-envelope"
 
 def _soap_request(namespace: str, action: str) -> str:
     return (
-        f'<s:Envelope xmlns:s="{SOAP_ENVELOPE}">'
-        f'<s:Body><{action} xmlns="{namespace}"/></s:Body>'
-        "</s:Envelope>"
+        f'<s:Envelope xmlns:s="{SOAP_ENVELOPE}"><s:Body><{action} xmlns="{namespace}"/></s:Body></s:Envelope>'
     )
 
 
@@ -38,9 +36,7 @@ def test_onvif_serves_discovery_device_and_media() -> None:
     assert len(matches) == 1
     assert matches[0].xaddrs == [sim.services["device"]]
 
-    device_status, device_body = sim.handle_soap(
-        _soap_request(DEVICE_NS, "GetDeviceInformation")
-    )
+    device_status, device_body = sim.handle_soap(_soap_request(DEVICE_NS, "GetDeviceInformation"))
     assert device_status == 200
     assert "GetDeviceInformationResponse" in device_body
     assert sim.model in device_body
@@ -132,12 +128,8 @@ def test_rtp_clean_stream_has_full_coverage() -> None:
 # --------------------------------------------------------------------------- NVR
 def test_nvr_channel_relationships() -> None:
     recorder = RecorderSimulator()
-    assert recorder.channel_map() == {
-        channel.channel_id: channel.camera_id for channel in recorder.channels
-    }
-    assert recorder.track_map() == {
-        channel.track_id: channel.channel_id for channel in recorder.channels
-    }
+    assert recorder.channel_map() == {channel.channel_id: channel.camera_id for channel in recorder.channels}
+    assert recorder.track_map() == {channel.track_id: channel.channel_id for channel in recorder.channels}
     relationships = recorder.relationships()
     assert len(relationships) == len(recorder.channels)
     for relationship, channel in zip(relationships, recorder.channels, strict=True):

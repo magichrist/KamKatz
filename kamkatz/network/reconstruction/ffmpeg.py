@@ -171,9 +171,7 @@ def mux_with_ffmpeg(
         input_path = work / f"input{_INPUT_SUFFIX[codec]}"
         output_path = work / f"output{_CONTAINER_SUFFIX[container]}"
         input_path.write_bytes(annexb_data)
-        command = build_ffmpeg_command(
-            resolved, input_path, output_path, codec=codec, container=container
-        )
+        command = build_ffmpeg_command(resolved, input_path, output_path, codec=codec, container=container)
         try:
             completed = subprocess.run(
                 command,
@@ -182,9 +180,7 @@ def mux_with_ffmpeg(
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return FfmpegResult(
-                reason=f"ffmpeg exceeded the {timeout:g}s timeout", executable=resolved
-            )
+            return FfmpegResult(reason=f"ffmpeg exceeded the {timeout:g}s timeout", executable=resolved)
         except FileNotFoundError:
             return FfmpegResult(reason="ffmpeg executable not found")
         except OSError as exc:

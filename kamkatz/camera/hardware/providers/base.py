@@ -257,9 +257,7 @@ class BaseControlProvider:
     METADATA: ClassVar[ProviderMetadata]
 
     def __init__(self, *, diagnostics: RestrictedDiagnostics | None = None) -> None:
-        self._diagnostics = (
-            diagnostics if diagnostics is not None else RestrictedDiagnostics()
-        )
+        self._diagnostics = diagnostics if diagnostics is not None else RestrictedDiagnostics()
         self._capabilities: dict[str, Capability] = {}
 
     @property
@@ -336,8 +334,7 @@ class BaseControlProvider:
             normalized = _normalize_value(value_range, request.value)
             if normalized is None:
                 return ValidationResult.reject(
-                    f"value {request.value!r} is outside the supported range "
-                    f"({value_range.describe()})"
+                    f"value {request.value!r} is outside the supported range ({value_range.describe()})"
                 )
             return ValidationResult(allowed=True, reason="validated", normalized_value=normalized)
         return ValidationResult(allowed=True, reason="validated", normalized_value=request.value)
@@ -358,9 +355,7 @@ class BaseControlProvider:
     def _require(self, capability_id: str) -> Capability:
         capability = self._capabilities.get(capability_id)
         if capability is None:
-            raise UnsupportedOperationError(
-                f"{self.provider_id}: unsupported control {capability_id!r}"
-            )
+            raise UnsupportedOperationError(f"{self.provider_id}: unsupported control {capability_id!r}")
         return capability
 
 
@@ -589,9 +584,7 @@ class HttpVendorProvider(BaseControlProvider):
                 evidence_refs=(spec.evidence or f"{self.provider_id}:no documented endpoint",),
             )
         try:
-            response = await self._request(
-                "GET", spec.read_path, operation=f"discover:{spec.capability_id}"
-            )
+            response = await self._request("GET", spec.read_path, operation=f"discover:{spec.capability_id}")
         except ProviderError as exc:
             return self._spec_capability(
                 spec,
@@ -674,12 +667,8 @@ class HttpVendorProvider(BaseControlProvider):
     async def read_state(self, capability_id: str) -> ControlState:
         spec = self._spec(capability_id)
         if spec is None or not spec.read_path:
-            raise UnsupportedOperationError(
-                f"{self.provider_id}: {capability_id!r} is not readable"
-            )
-        response = await self._request(
-            "GET", spec.read_path, operation=f"read:{capability_id}"
-        )
+            raise UnsupportedOperationError(f"{self.provider_id}: {capability_id!r} is not readable")
+        response = await self._request("GET", spec.read_path, operation=f"read:{capability_id}")
         if response is None or not response.ok:
             return ControlState.unknown(capability_id, source=self.provider_id)
         value = parse_spec_value(spec, response.body)
@@ -692,9 +681,7 @@ class HttpVendorProvider(BaseControlProvider):
         )
         capability = self._capabilities.get(capability_id)
         if capability is not None and state.readable:
-            self._capabilities[capability_id] = capability.with_state(
-                state.value, state.observed_at
-            )
+            self._capabilities[capability_id] = capability.with_state(state.value, state.observed_at)
         return state
 
     # -- writes --------------------------------------------------------------

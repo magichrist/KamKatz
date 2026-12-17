@@ -137,9 +137,7 @@ class PlaybackController:
         backend, _reason = await self.select_explained(requested)
         return backend
 
-    async def select_explained(
-        self, requested: BackendKind = BackendKind.AUTO
-    ) -> tuple[MediaBackend, str]:
+    async def select_explained(self, requested: BackendKind = BackendKind.AUTO) -> tuple[MediaBackend, str]:
         """Like :meth:`select` but also returns why this backend was chosen."""
         kind = requested if isinstance(requested, BackendKind) else BackendKind(requested)
         capabilities = await self.capabilities()
@@ -166,11 +164,7 @@ class PlaybackController:
             capability = capabilities.get(candidate)
             skipped.append(
                 f"{candidate.value}: "
-                + (
-                    "not configured"
-                    if capability is None
-                    else (capability.reason or "unavailable")
-                )
+                + ("not configured" if capability is None else (capability.reason or "unavailable"))
             )
         raise BackendUnavailableError("no playback backend is available (" + "; ".join(skipped) + ")")
 
@@ -358,13 +352,10 @@ class CameraStreamManager:
         """Open one descriptor on the selected backend and track the session."""
         target = asset or stream.profile.profile_id
         authenticated = credentials is not None or stream.secret_ref is not None
-        self._authorize(
-            target, authenticated=authenticated, stream=stream, backend=backend, action=action
-        )
+        self._authorize(target, authenticated=authenticated, stream=stream, backend=backend, action=action)
         if self._active_count() >= self._max_streams:
             reason = (
-                f"stream limit reached ({self._max_streams} active); "
-                "stop a session before opening another"
+                f"stream limit reached ({self._max_streams} active); stop a session before opening another"
             )
             self._record_audit(
                 action=action,
@@ -430,9 +421,7 @@ class CameraStreamManager:
         """Ask the central policy before any backend opens a connection."""
         if self._policy is None:
             return
-        action_class = (
-            ActionClass.AUTHENTICATED_READ_ONLY if authenticated else ActionClass.SAFE_READ_ONLY
-        )
+        action_class = ActionClass.AUTHENTICATED_READ_ONLY if authenticated else ActionClass.SAFE_READ_ONLY
         decision = self._policy.authorize(target, action_class)
         if decision.allowed:
             return
@@ -449,10 +438,15 @@ class CameraStreamManager:
         raise ScopeDeniedError(reason)
 
     def _active_count(self) -> int:
-        return sum(1 for session in self._sessions.values() if session.state in (
-            PlaybackState.STARTING,
-            PlaybackState.RUNNING,
-        ))
+        return sum(
+            1
+            for session in self._sessions.values()
+            if session.state
+            in (
+                PlaybackState.STARTING,
+                PlaybackState.RUNNING,
+            )
+        )
 
     async def view(
         self,

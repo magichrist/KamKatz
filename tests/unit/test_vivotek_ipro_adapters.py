@@ -87,9 +87,7 @@ def test_vivotek_contract_declares_only_get_operations() -> None:
 
 
 async def test_vivotek_inspect_parses_identity_and_drops_secrets() -> None:
-    fetcher = FakeFetcher(
-        {BASE + GETPARAM_PATH: _response(200, VIVOTEK_PARAM_BODY, {"Server": "VIVOTEK"})}
-    )
+    fetcher = FakeFetcher({BASE + GETPARAM_PATH: _response(200, VIVOTEK_PARAM_BODY, {"Server": "VIVOTEK"})})
     result = await VivotekAdapter(fetch=fetcher).inspect(TARGET)
 
     assert result.reachable is True
@@ -104,15 +102,9 @@ async def test_vivotek_inspect_parses_identity_and_drops_secrets() -> None:
 
 async def test_vivotek_credentials_are_only_sent_on_challenge() -> None:
     fetcher = FakeFetcher(
-        {
-            BASE + GETPARAM_PATH: _response(
-                401, "", {"WWW-Authenticate": 'Basic realm="Vivotek"'}
-            )
-        }
+        {BASE + GETPARAM_PATH: _response(401, "", {"WWW-Authenticate": 'Basic realm="Vivotek"'})}
     )
-    result = await VivotekAdapter(fetch=fetcher).inspect(
-        TARGET, AdapterCredentials("admin", "hunter2")
-    )
+    result = await VivotekAdapter(fetch=fetcher).inspect(TARGET, AdapterCredentials("admin", "hunter2"))
 
     assert result.auth_state in ("basic", "required-not-supplied", "failed")
     for call in fetcher.calls:
@@ -146,9 +138,7 @@ def test_ipro_contract_declares_only_get_operations() -> None:
 
 
 async def test_ipro_inspect_parses_device_info() -> None:
-    fetcher = FakeFetcher(
-        {BASE + BASIC_INFO_PATH: _response(200, IPRO_BODY, {"Server": "i-PRO"})}
-    )
+    fetcher = FakeFetcher({BASE + BASIC_INFO_PATH: _response(200, IPRO_BODY, {"Server": "i-PRO"})})
     result = await IPROAdapter(fetch=fetcher).inspect(TARGET)
 
     assert result.reachable is True
@@ -162,11 +152,7 @@ async def test_ipro_inspect_parses_device_info() -> None:
 
 async def test_ipro_challenge_is_reported_without_credentials() -> None:
     fetcher = FakeFetcher(
-        {
-            BASE + BASIC_INFO_PATH: _response(
-                401, "", {"WWW-Authenticate": 'Basic realm="i-PRO"'}
-            )
-        }
+        {BASE + BASIC_INFO_PATH: _response(401, "", {"WWW-Authenticate": 'Basic realm="i-PRO"'})}
     )
     result = await IPROAdapter(fetch=fetcher).inspect(TARGET)
 

@@ -69,10 +69,7 @@ def _dns_response(identifier: int, name: str, address: str) -> bytes:
     question = b"".join(bytes([len(label)]) + label.encode() for label in name.split(".")) + b"\x00"
     answer = b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + ipaddress.IPv4Address(address).packed
     return (
-        struct.pack("!HHHHHH", identifier, 0x8180, 1, 1, 0, 0)
-        + question
-        + struct.pack("!HH", 1, 1)
-        + answer
+        struct.pack("!HHHHHH", identifier, 0x8180, 1, 1, 0, 0) + question + struct.pack("!HH", 1, 1) + answer
     )
 
 
@@ -100,9 +97,7 @@ class _Builder:
     def udp(
         self, source: str, destination: str, source_port: int, destination_port: int, payload: bytes
     ) -> None:
-        self.add(
-            _ethernet(_ipv4(source, destination, 17, _udp(source_port, destination_port, payload)))
-        )
+        self.add(_ethernet(_ipv4(source, destination, 17, _udp(source_port, destination_port, payload))))
 
     def tcp(
         self,
@@ -305,9 +300,7 @@ def test_rtsp_sessions_and_methods(tmp_path):
     assert {"DESCRIBE", "SETUP", "PLAY"} <= set(methods)
     assert any(session.session.startswith("session-") for session in summaries.rtsp_sessions)
     assert any(
-        "RTP/AVP" in transport
-        for session in summaries.rtsp_sessions
-        for transport in session.transports
+        "RTP/AVP" in transport for session in summaries.rtsp_sessions for transport in session.transports
     )
     assert "TOPSECRET" not in json.dumps(summaries.to_dict())
 

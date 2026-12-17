@@ -12,12 +12,11 @@ def test_vendor_db_loads():
     db = kb.vendor_db()
     assert len(db.vendors) >= 20
     assert db.by_name("hikvision") is db.by_name("Hikvision")
-    assert db.by_name("amcrest").name == "Dahua"      # alias resolves to the real platform
+    assert db.by_name("amcrest").name == "Dahua"  # alias resolves to the real platform
 
 
 def test_every_vendor_rule_is_a_known_kind():
-    known = {"server", "realm", "title", "body", "header", "cookie", "path", "port",
-             "rtsp", "onvif"}
+    known = {"server", "realm", "title", "body", "header", "cookie", "path", "port", "rtsp", "onvif"}
     for vendor in kb.vendor_db().vendors:
         for rule in vendor.rules:
             assert rule.kind in known, f"{vendor.name}: {rule.kind}"
@@ -79,8 +78,8 @@ def test_vendor_entry_scoping():
 
 def test_credentials_prefer_vendor_pairs():
     pairs = kb.cred_db().for_vendor("Hikvision")
-    assert pairs[0] == ("admin", "12345")             # the documented Hikvision default
-    assert ("admin", "admin") in pairs                # global list still appended
+    assert pairs[0] == ("admin", "12345")  # the documented Hikvision default
+    assert ("admin", "admin") in pairs  # global list still appended
     assert len(pairs) == len(set(pairs)), "duplicate credential pairs"
 
 

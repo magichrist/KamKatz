@@ -51,9 +51,7 @@ class CameraHardwareManager:
     ) -> None:
         self._asset_id = asset_id
         self._registry = registry if registry is not None else CapabilityRegistry()
-        self._diagnostics = (
-            diagnostics if diagnostics is not None else RestrictedDiagnostics()
-        )
+        self._diagnostics = diagnostics if diagnostics is not None else RestrictedDiagnostics()
         self._providers: dict[str, CameraControlProvider] = {}
         self._snapshots: list[StateSnapshot] = []
         self._executor = OperationExecutor(
@@ -141,9 +139,7 @@ class CameraHardwareManager:
                 )
                 continue
             try:
-                states[capability.capability_id] = await provider.read_state(
-                    capability.capability_id
-                )
+                states[capability.capability_id] = await provider.read_state(capability.capability_id)
             except (ProviderError, UnsupportedOperationError):
                 states[capability.capability_id] = ControlState.unknown(
                     capability.capability_id, source=capability.provider
@@ -153,11 +149,7 @@ class CameraHardwareManager:
     async def snapshot(self) -> StateSnapshot:
         """Capture every readable value into a versioned snapshot."""
         states = await self.read()
-        values = {
-            capability_id: state.value
-            for capability_id, state in states.items()
-            if state.readable
-        }
+        values = {capability_id: state.value for capability_id, state in states.items() if state.readable}
         evidence: list[str] = []
         for capability in self._registry.all():
             if capability.capability_id in values:
@@ -212,9 +204,7 @@ class CameraHardwareManager:
             self._provider_for,
             asset_id=self._asset_id,
         )
-        return await restorer.restore(
-            snapshot, confirm=confirm, timeout=timeout, operator=self._operator
-        )
+        return await restorer.restore(snapshot, confirm=confirm, timeout=timeout, operator=self._operator)
 
     # -- stop ----------------------------------------------------------------
     async def stop(self, reason: str = "operator emergency stop") -> list[str]:

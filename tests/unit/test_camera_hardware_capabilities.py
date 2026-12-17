@@ -61,14 +61,10 @@ def test_merge_never_promotes_advertised_to_verified_without_new_evidence() -> N
     registry = CapabilityRegistry()
     registry.register(_cap(status=DiscoveryStatus.ADVERTISED, evidence=("a",)))
 
-    merged = registry.register(
-        _cap(status=DiscoveryStatus.VERIFIED, evidence=("a",), readable=True)
-    )
+    merged = registry.register(_cap(status=DiscoveryStatus.VERIFIED, evidence=("a",), readable=True))
     assert merged.discovery_status is DiscoveryStatus.ADVERTISED
 
-    promoted = registry.register(
-        _cap(status=DiscoveryStatus.VERIFIED, evidence=("a", "b"), readable=True)
-    )
+    promoted = registry.register(_cap(status=DiscoveryStatus.VERIFIED, evidence=("a", "b"), readable=True))
     assert promoted.discovery_status is DiscoveryStatus.VERIFIED
     assert "b" in promoted.evidence_refs
 
@@ -87,17 +83,14 @@ def test_conflicting_unsupported_evidence_is_recorded_not_averaged() -> None:
     assert merged.discovery_status is DiscoveryStatus.OBSERVED
     conflicts = registry.conflicts
     assert any(
-        conflict.field == "discovery_status" and conflict.incoming == "unsupported"
-        for conflict in conflicts
+        conflict.field == "discovery_status" and conflict.incoming == "unsupported" for conflict in conflicts
     )
 
 
 def test_writable_flag_is_cleared_by_unsupported_evidence() -> None:
     registry = CapabilityRegistry()
     registry.register(_cap(status=DiscoveryStatus.UNKNOWN, writable=False))
-    merged = registry.register(
-        _cap(status=DiscoveryStatus.UNSUPPORTED, writable=True, evidence=("x",))
-    )
+    merged = registry.register(_cap(status=DiscoveryStatus.UNSUPPORTED, writable=True, evidence=("x",)))
     assert merged.discovery_status is DiscoveryStatus.UNSUPPORTED
     assert merged.writable is False
 
@@ -120,9 +113,7 @@ def test_range_conflict_keeps_first_and_records_conflict() -> None:
 
 def test_missing_range_fields_are_filled_by_a_later_provider() -> None:
     registry = CapabilityRegistry()
-    registry.register(
-        replace(_cap(status=DiscoveryStatus.OBSERVED), value_range=ValueRange(minimum=-1.0))
-    )
+    registry.register(replace(_cap(status=DiscoveryStatus.OBSERVED), value_range=ValueRange(minimum=-1.0)))
     merged = registry.register(
         replace(
             _cap(status=DiscoveryStatus.OBSERVED, provider="other"),

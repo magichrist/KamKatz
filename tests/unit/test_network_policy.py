@@ -113,9 +113,7 @@ def test_unexpected_authorization_error_fails_closed(monkeypatch) -> None:
 async def test_guard_authorizes_consumes_and_releases() -> None:
     policy = _policy()
     before = policy.remaining_requests
-    async with policy.guard(
-        "192.168.1.1", ActionClass.SAFE_READ_ONLY, protocol="http", port=80
-    ) as token:
+    async with policy.guard("192.168.1.1", ActionClass.SAFE_READ_ONLY, protocol="http", port=80) as token:
         assert isinstance(token, GuardToken)
         assert token.action_class is ActionClass.SAFE_READ_ONLY
         assert token.protocol == "http" and token.port == 80
@@ -167,9 +165,7 @@ async def test_action_class_denied() -> None:
 
 async def test_intrusive_class_requires_explicit_approval() -> None:
     scope = _scope(
-        approvals=[
-            {"approver": "bob", "decision": "approved", "approved_action_classes": ["safe-read-only"]}
-        ]
+        approvals=[{"approver": "bob", "decision": "approved", "approved_action_classes": ["safe-read-only"]}]
     )
     policy = _policy(ScopePolicy(scope))
     with pytest.raises(PolicyDenied, match="approval"):

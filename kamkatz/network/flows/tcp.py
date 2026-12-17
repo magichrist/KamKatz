@@ -174,9 +174,7 @@ class TcpReassembler:
         if remaining <= 0:
             state.truncated = True
             if state.truncation_gap is None:
-                state.truncation_gap = ByteRange(
-                    len(state.data), len(state.data) + len(payload), [packet]
-                )
+                state.truncation_gap = ByteRange(len(state.data), len(state.data) + len(payload), [packet])
             return None
         dropped = 0
         if len(payload) > remaining:
@@ -244,9 +242,7 @@ class TcpReassembler:
         result: dict[FlowKey, TcpStream] = {}
         for key in sorted(self._directions, key=_flow_sort_key):
             stream = TcpStream(flow=key)
-            for direction, state in sorted(
-                self._directions[key].items(), key=lambda pair: pair[0].value
-            ):
+            for direction, state in sorted(self._directions[key].items(), key=lambda pair: pair[0].value):
                 stream.directions[direction] = self._finalize(state)
             result[key] = stream
         return result

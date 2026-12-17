@@ -98,7 +98,8 @@ def test_build_probe_message_contains_required_elements() -> None:
 
 def test_build_probe_message_custom_types_and_scopes() -> None:
     message = build_probe_message(
-        types="td:Device", scopes="onvif://www.onvif.org/location/Lab",
+        types="td:Device",
+        scopes="onvif://www.onvif.org/location/Lab",
         message_id="urn:uuid:fixed",
     ).decode("utf-8")
     assert "td:Device" in message
@@ -206,9 +207,7 @@ def test_probe_cancellation_stops_early() -> None:
     cancellation = asyncio.Event()
     cancellation.set()
     sock = FakeSocket(responses=[MULTICAST_XML.encode("utf-8")])
-    discovery = _discovery(
-        lambda *a, **k: sock, multicast=False, cancellation=cancellation
-    )
+    discovery = _discovery(lambda *a, **k: sock, multicast=False, cancellation=cancellation)
     matches = asyncio.run(discovery.probe(targets=["10.0.0.10"]))
     assert matches == []
     assert sock.sent == []  # cancelled before sending

@@ -80,9 +80,7 @@ def pivot_links(host: str, vendor: str = "", port: int | None = None) -> dict[st
     if vendor:
         v = quote(vendor, safe="")
         links["shodan_vendor"] = f"https://www.shodan.io/search?query=product:{v}"
-        links["nvd_vendor"] = (
-            f"https://nvd.nist.gov/vuln/search/results?form_type=Basic&query={v}+camera"
-        )
+        links["nvd_vendor"] = f"https://nvd.nist.gov/vuln/search/results?form_type=Basic&query={v}+camera"
         links["exploitdb_vendor"] = f"https://www.exploit-db.com/search?q={v}"
     if port:
         links["shodan_port"] = f"https://www.shodan.io/search?query={ip}+port:{port}"

@@ -188,8 +188,7 @@ class DeviceRoleClassifier:
             reasons.append("SSDP UPnP device advertised")
         attrs = " ".join(str(v) for v in (obs.attributes or {}).values()).lower()
         if any(
-            marker in attrs
-            for marker in ("internetgatewaydevice", "wanipconnection", "wanpppconnection")
+            marker in attrs for marker in ("internetgatewaydevice", "wanipconnection", "wanpppconnection")
         ):
             # UPnP IGD is a router/modem role, not a camera role.
             scores[DeviceRole.GATEWAY] += self._STRONG

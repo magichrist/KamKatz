@@ -87,9 +87,7 @@ def select(devices: list[Device], cfg: TemplateConfig) -> dict[str, list[Templat
             for template_id in entry.templates:
                 entry_ids_by_template.setdefault(template_id, set()).add(entry.id)
 
-        def template_allowed(
-            template: Template, *, ids_by_template: dict[str, set[str]]
-        ) -> bool:
+        def template_allowed(template: Template, *, ids_by_template: dict[str, set[str]]) -> bool:
             ids = {template.id} | ids_by_template.get(template.id, set())
             if any(i in skip_ids for i in ids):
                 return False
@@ -123,10 +121,7 @@ def select(devices: list[Device], cfg: TemplateConfig) -> dict[str, list[Templat
 
 
 def endpoints(device: Device) -> list[str]:
-    return [
-        f"{'https' if s.tls else 'http'}://{device.host}:{s.port}"
-        for s in device.web_services()
-    ]
+    return [f"{'https' if s.tls else 'http'}://{device.host}:{s.port}" for s in device.web_services()]
 
 
 async def run(
@@ -240,6 +235,13 @@ def catalogue(cfg: TemplateConfig | None = None) -> list[dict[str, object]]:
 
 
 __all__ = [
-    "INTRUSIVE_TAG", "TemplateConfig", "catalogue", "endpoints", "finding_from_match",
-    "library_dir", "load", "run", "select",
+    "INTRUSIVE_TAG",
+    "TemplateConfig",
+    "catalogue",
+    "endpoints",
+    "finding_from_match",
+    "library_dir",
+    "load",
+    "run",
+    "select",
 ]

@@ -34,9 +34,7 @@ def test_every_supported_family_is_covered() -> None:
 
 
 def test_validation_fails_when_a_supported_family_has_no_entry() -> None:
-    entries = [
-        entry for entry in DEVICE_MATRIX if ProtocolFamily.TIANDY_API not in entry.protocols
-    ]
+    entries = [entry for entry in DEVICE_MATRIX if ProtocolFamily.TIANDY_API not in entry.protocols]
     issues = validate_device_matrix(entries)
     assert any("tiandy-api" in issue and "no device or simulator entry" in issue for issue in issues)
     with pytest.raises(DeviceMatrixError):
@@ -44,12 +42,10 @@ def test_validation_fails_when_a_supported_family_has_no_entry() -> None:
 
 
 def test_validation_only_checks_claimed_families() -> None:
-    entries = [
-        entry for entry in DEVICE_MATRIX if ProtocolFamily.TIANDY_API not in entry.protocols
-    ]
-    assert validate_device_matrix(
-        entries, supported_families=(ProtocolFamily.ONVIF, ProtocolFamily.RTSP)
-    ) == []
+    entries = [entry for entry in DEVICE_MATRIX if ProtocolFamily.TIANDY_API not in entry.protocols]
+    assert (
+        validate_device_matrix(entries, supported_families=(ProtocolFamily.ONVIF, ProtocolFamily.RTSP)) == []
+    )
 
 
 def test_simulator_only_entries_are_marked() -> None:

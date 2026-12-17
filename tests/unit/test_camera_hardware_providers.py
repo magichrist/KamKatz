@@ -126,9 +126,7 @@ async def test_onvif_ptz_move_is_bounded_and_always_stopped() -> None:
     await provider.discover_controls()
     send.requests.clear()
 
-    rejected = await provider.execute_operation(
-        OperationRequest(CAPABILITY_PTZ, {"pan": 0.5}, confirm=True)
-    )
+    rejected = await provider.execute_operation(OperationRequest(CAPABILITY_PTZ, {"pan": 0.5}, confirm=True))
     assert rejected.outcome is OperationOutcome.REJECTED
     assert "duration" in rejected.reason
     assert "ContinuousMove" not in send.actions()
@@ -146,9 +144,7 @@ async def test_onvif_ptz_rejects_unknown_control_and_keeps_raw_evidence() -> Non
     send = FakeOnvifSend()
     provider = ONVIFPTZProvider("http://192.0.2.10/onvif/ptz", send, sleep=_no_sleep)
     await provider.discover_controls()
-    result = await provider.execute_operation(
-        OperationRequest("wiper", "on", confirm=True)
-    )
+    result = await provider.execute_operation(OperationRequest("wiper", "on", confirm=True))
     assert result.outcome is OperationOutcome.REJECTED
     assert "unsupported" in result.reason
     exchanges = provider.diagnostics.exchanges
@@ -252,25 +248,19 @@ async def test_hikvision_normalizes_ir_controls_without_conflating_them() -> Non
 async def test_hikvision_write_is_read_back_and_promoted_to_verified() -> None:
     provider, transport, state = _hikvision_provider()
     await provider.discover_controls()
-    result = await provider.execute_operation(
-        OperationRequest(CAPABILITY_IR_CUT, "night", confirm=True)
-    )
+    result = await provider.execute_operation(OperationRequest(CAPABILITY_IR_CUT, "night", confirm=True))
     assert result.outcome is OperationOutcome.ACCEPTED
     assert result.readback == "night"
     assert state["ircut"] == "night"
     assert transport.requests[-2][0] == "PUT"
-    capability = next(
-        cap for cap in provider.capabilities() if cap.capability_id == CAPABILITY_IR_CUT
-    )
+    capability = next(cap for cap in provider.capabilities() if cap.capability_id == CAPABILITY_IR_CUT)
     assert capability.discovery_status is DiscoveryStatus.VERIFIED
 
 
 async def test_hikvision_unsupported_write_is_rejected_explicitly() -> None:
     provider, _transport, _state = _hikvision_provider()
     await provider.discover_controls()
-    result = await provider.execute_operation(
-        OperationRequest(CAPABILITY_DAY_NIGHT, "night", confirm=True)
-    )
+    result = await provider.execute_operation(OperationRequest(CAPABILITY_DAY_NIGHT, "night", confirm=True))
     assert result.outcome is OperationOutcome.REJECTED
     assert "not supported" in result.reason
 
@@ -290,9 +280,7 @@ async def test_hikvision_ptz_move_is_stopped_after_the_bounded_duration() -> Non
     await provider.discover_controls()
     transport.requests.clear()
     result = await provider.execute_operation(
-        OperationRequest(
-            CAPABILITY_PTZ, {"pan": 0.5, "duration": 0.2}, confirm=True
-        )
+        OperationRequest(CAPABILITY_PTZ, {"pan": 0.5, "duration": 0.2}, confirm=True)
     )
     assert result.outcome is OperationOutcome.ACCEPTED
     puts = [body for method, _url, body in transport.requests if method == "PUT"]

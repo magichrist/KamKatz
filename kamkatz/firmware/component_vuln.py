@@ -155,9 +155,7 @@ def correlate_components(
             )
             fixed_state, fixed_note = _fixed_version_state(component.version, advisory)
             exposure = (
-                EXPOSURE_REACHABLE
-                if component.name.strip().lower() in reachable
-                else EXPOSURE_PRESENT_UNUSED
+                EXPOSURE_REACHABLE if component.name.strip().lower() in reachable else EXPOSURE_PRESENT_UNUSED
             )
             correlation = ComponentCorrelation(
                 component_name=component.name,

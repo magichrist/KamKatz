@@ -73,20 +73,12 @@ class VulnerabilityMatch:
 
 # ----------------------------------------------------------------- asset access
 def _asset_field(asset: Any, name: str, default: Any = "") -> Any:
-    value = (
-        asset.get(name, default)
-        if isinstance(asset, Mapping)
-        else getattr(asset, name, default)
-    )
+    value = asset.get(name, default) if isinstance(asset, Mapping) else getattr(asset, name, default)
     return default if value is None else value
 
 
 def _obs_field(obs: Any, name: str, default: Any = "") -> Any:
-    value = (
-        obs.get(name, default)
-        if isinstance(obs, Mapping)
-        else getattr(obs, name, default)
-    )
+    value = obs.get(name, default) if isinstance(obs, Mapping) else getattr(obs, name, default)
     return default if value is None else value
 
 
@@ -149,9 +141,7 @@ def _parse_firmware(text: str, vendor: str) -> Version | None:
     return None
 
 
-def _firmware_candidates(
-    asset: Any, observations: list[Any]
-) -> list[tuple[Version, str]]:
+def _firmware_candidates(asset: Any, observations: list[Any]) -> list[tuple[Version, str]]:
     """Parsed firmware versions with the evidence reference that carried them."""
     vendor = str(_asset_field(asset, "vendor", "") or "")
     found: list[tuple[Version, str]] = []
@@ -242,11 +232,7 @@ class VulnerabilityCorrelator:
         are :class:`kamkatz.recon.planner.Observation` values or mappings.
         Results are strongest first.
         """
-        asset_id = str(
-            _asset_field(asset, "host", "")
-            or _asset_field(asset, "asset_id", "")
-            or "asset"
-        )
+        asset_id = str(_asset_field(asset, "host", "") or _asset_field(asset, "asset_id", "") or "asset")
         vendor = str(_asset_field(asset, "vendor", "") or "")
         model = str(_asset_field(asset, "model", "") or "")
         observations = list(observations or [])
@@ -282,9 +268,7 @@ class VulnerabilityCorrelator:
             )
             if match is not None:
                 matches.append(match)
-        matches.sort(
-            key=lambda m: (-m.confidence.rank, -m.entry.severity.rank, m.entry.entry_id)
-        )
+        matches.sort(key=lambda m: (-m.confidence.rank, -m.entry.severity.rank, m.entry.entry_id))
         return matches
 
     # -- one entry -----------------------------------------------------------
@@ -369,10 +353,7 @@ class VulnerabilityCorrelator:
         matched_version: Version | None,
         verified_tokens: set[str],
     ) -> FindingConfidence:
-        verified = any(
-            token.upper() in verified_tokens
-            for token in [entry.entry_id, *entry.cves]
-        )
+        verified = any(token.upper() in verified_tokens for token in [entry.entry_id, *entry.cves])
         if verified:
             return FindingConfidence.CONFIRMED
         if MatchBasis.CVE_OBSERVED in bases:
@@ -401,9 +382,7 @@ def _rationale(
     parts: list[str] = []
     has_range = any(product.firmware_range is not None for product in entry.affected_products)
     if "in-range" in states and matched_version is not None:
-        parts.append(
-            f"firmware {matched_version.display} is inside the declared affected range"
-        )
+        parts.append(f"firmware {matched_version.display} is inside the declared affected range")
     elif "fixed" in states and matched_version is None:
         parts.append("firmware is at or above the fixed release")
     elif states:

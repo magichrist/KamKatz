@@ -35,9 +35,7 @@ MAX_MODULE_BYTES = 4 * 1024 * 1024
 _PAIRS = {"[": "]", "{": "}", "(": ")"}
 _PERCENT_LITERAL = re.compile(r"%[qQwWiI]?([\(\[\{<])")
 _WORD_ARRAY = re.compile(r"%[wWiI][\(\[\{<](.*?)[\)\]\}>]", re.DOTALL)
-_REFERENCE_PAIR = re.compile(
-    r"\[\s*['\"]([A-Za-z]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\]"
-)
+_REFERENCE_PAIR = re.compile(r"\[\s*['\"]([A-Za-z]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\]")
 _OPT_NEW = re.compile(
     r"Opt(?:String|Int|Enum|Bool|Address|Port|Path|Float|Raw)\.new\(\s*"
     r"['\"]([A-Za-z0-9_]+)['\"]\s*,\s*\[([^\]]*)\]",
@@ -341,9 +339,7 @@ def _parse_references(block: str | None) -> list[str]:
     for kind, value in _REFERENCE_PAIR.findall(block):
         upper = kind.upper()
         if upper == "CVE":
-            reference = (
-                value.upper() if value.upper().startswith("CVE-") else f"CVE-{value.upper()}"
-            )
+            reference = value.upper() if value.upper().startswith("CVE-") else f"CVE-{value.upper()}"
         elif upper in {"URL", "URLS", "HTTP"}:
             reference = value
         else:
@@ -372,9 +368,7 @@ def _parse_options(text: str) -> tuple[dict[str, str], list[str]]:
     required: list[str] = []
     for match in _OPT_NEW.finditer(text):
         name, inner = match.group(1), match.group(2)
-        detail = re.match(
-            r"\s*(true|false)\s*,\s*['\"](.*?)['\"](?:\s*,\s*(.*))?", inner, re.DOTALL
-        )
+        detail = re.match(r"\s*(true|false)\s*,\s*['\"](.*?)['\"](?:\s*,\s*(.*))?", inner, re.DOTALL)
         if detail:
             is_required = detail.group(1) == "true"
             default = _clean_option_default(detail.group(3) or "")
@@ -396,10 +390,7 @@ def _parse_options(text: str) -> tuple[dict[str, str], list[str]]:
 def _parse_default_options(block: str | None) -> dict[str, str]:
     if not block:
         return {}
-    return {
-        name: _clean_option_default(value)
-        for name, value in _DEFAULT_OPTION_PAIR.findall(block)
-    }
+    return {name: _clean_option_default(value) for name, value in _DEFAULT_OPTION_PAIR.findall(block)}
 
 
 def _parse_targets(block: str | None) -> list[str]:
@@ -574,8 +565,7 @@ class ModuleMetadata:
             arch=[str(item) for item in data.get("arch", [])],
             targets=[str(item) for item in data.get("targets", [])],
             default_options={
-                str(key): str(value)
-                for key, value in (data.get("default_options") or {}).items()
+                str(key): str(value) for key, value in (data.get("default_options") or {}).items()
             },
             required_options=[str(item) for item in data.get("required_options", [])],
             check_supported=bool(data.get("check_supported", False)),
@@ -622,11 +612,7 @@ class MetasploitIndex:
             framework_version=data.get("framework_version"),
             framework_root=str(data.get("framework_root", "")),
             modules_path=str(data.get("modules_path", "")),
-            modules=[
-                ModuleMetadata.from_dict(item)
-                for item in modules_raw
-                if isinstance(item, dict)
-            ],
+            modules=[ModuleMetadata.from_dict(item) for item in modules_raw if isinstance(item, dict)],
             generated_at=str(data.get("generated_at", "")),
             tree_signature=str(data.get("tree_signature", "")),
             schema_version=str(data.get("schema_version", SCHEMA_VERSION)),
@@ -671,9 +657,7 @@ class IndexDiff:
 def _module_fingerprint(module: ModuleMetadata) -> str:
     if module.sha256:
         return module.sha256
-    return hashlib.sha256(
-        repr(sorted(module.to_dict().items())).encode("utf-8")
-    ).hexdigest()
+    return hashlib.sha256(repr(sorted(module.to_dict().items())).encode("utf-8")).hexdigest()
 
 
 def diff_indexes(old: _ModuleSource, new: _ModuleSource) -> IndexDiff:
@@ -682,9 +666,7 @@ def diff_indexes(old: _ModuleSource, new: _ModuleSource) -> IndexDiff:
     new_map = {module.module_path: module for module in new.modules}
     common = set(old_map) & set(new_map)
     changed = sorted(
-        path
-        for path in common
-        if _module_fingerprint(old_map[path]) != _module_fingerprint(new_map[path])
+        path for path in common if _module_fingerprint(old_map[path]) != _module_fingerprint(new_map[path])
     )
     return IndexDiff(
         added=tuple(sorted(set(new_map) - set(old_map))),
@@ -724,9 +706,7 @@ class MetasploitIndexer:
         max_module_bytes: int = MAX_MODULE_BYTES,
     ) -> None:
         if install.modules_path is None:
-            raise IntegrationUnavailable(
-                f"{install.root} has no modules/ directory; nothing to index"
-            )
+            raise IntegrationUnavailable(f"{install.root} has no modules/ directory; nothing to index")
         self.install = install
         self.modules_path: Path = install.modules_path
         self.min_relevance = min_relevance
@@ -760,14 +740,10 @@ class MetasploitIndexer:
             except OSError:
                 continue
             relative = path.relative_to(self.modules_path).as_posix()
-            digest.update(
-                f"{relative}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode()
-            )
+            digest.update(f"{relative}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode())
         return digest.hexdigest()
 
-    def needs_reindex(
-        self, previous: _ModuleSource | None
-    ) -> bool:
+    def needs_reindex(self, previous: _ModuleSource | None) -> bool:
         """True when the framework version or module tree changed."""
         if previous is None:
             return True
@@ -819,9 +795,7 @@ class MetasploitIndexer:
                 name="",
                 file_path=str(file),
                 sha256=digest,
-                parse_warnings=[
-                    f"module larger than {self.max_module_bytes} bytes; not parsed"
-                ],
+                parse_warnings=[f"module larger than {self.max_module_bytes} bytes; not parsed"],
             )
 
         text = _strip_comments(raw.decode("utf-8", errors="replace"))
@@ -839,30 +813,22 @@ class MetasploitIndexer:
         metadata.parse_warnings = warnings + metadata.parse_warnings
         if not metadata.name:
             metadata.parse_warnings.append("name: unknown (static parse found none)")
-        metadata.relevance_score, metadata.relevance_reasons, metadata.tags = (
-            _score_relevance(metadata)
-        )
+        metadata.relevance_score, metadata.relevance_reasons, metadata.tags = _score_relevance(metadata)
         return metadata
 
     def _fill_metadata(self, metadata: ModuleMetadata, text: str) -> None:
-        metadata.name = _normalize_text(
-            _clean_scalar(_metadata_value(text, "Name", "name"))
-        )
+        metadata.name = _normalize_text(_clean_scalar(_metadata_value(text, "Name", "name")))
         metadata.description = _normalize_text(
             _clean_scalar(_metadata_value(text, "Description", "description"))
         )
         metadata.authors = _tokens_in(_metadata_value(text, "Author", "Authors") or "")
-        metadata.references = _parse_references(
-            _metadata_value(text, "References", "references")
-        )
+        metadata.references = _parse_references(_metadata_value(text, "References", "references"))
         disclosure = _clean_scalar(_metadata_value(text, "DisclosureDate"))
         if disclosure:
             date_match = re.search(r"\d{4}-\d{2}-\d{2}", disclosure)
             metadata.disclosure_date = date_match.group(0) if date_match else disclosure
         metadata.rank = _parse_rank(_metadata_value(text, "Rank"))
-        metadata.platforms = _platform_tokens(
-            _metadata_value(text, "Platform", "Platforms")
-        )
+        metadata.platforms = _platform_tokens(_metadata_value(text, "Platform", "Platforms"))
         metadata.arch = _arch_tokens(_metadata_value(text, "Arch", "Architecture"))
         metadata.targets = _parse_targets(_metadata_value(text, "Targets"))
 

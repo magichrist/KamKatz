@@ -77,8 +77,13 @@ async def dlink_dcs_getuser(ctx: CheckContext) -> list[Finding]:
                 continue
             user, password = creds
             ctx.device.credentials.append(
-                Credential(username=user, password=password, service="http",
-                           port=port_of(base), note="disclosed by CVE-2020-25078")
+                Credential(
+                    username=user,
+                    password=password,
+                    service="http",
+                    port=port_of(base),
+                    note="disclosed by CVE-2020-25078",
+                )
             )
             out.append(
                 ctx.finding(

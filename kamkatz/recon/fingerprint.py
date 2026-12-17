@@ -41,6 +41,8 @@ def _contains(needle: str, haystack: str) -> bool:
     if _WORDLIKE_NEEDLE.match(needle):
         return re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", haystack) is not None
     return needle in haystack
+
+
 #: bodies on these devices are small; more than this is almost certainly not useful
 _MAX_BODY = 200_000
 #: snippet exposed in service extra (session tokens redacted, never full HTML)
@@ -48,14 +50,28 @@ _MAX_SNIPPET = 256
 
 #: embedded web servers commonly found on camera / NVR / DVR firmware
 _EMBEDDED_SERVERS = (
-    "GoAhead", "Boa", "uc-httpd", "thttpd", "lighttpd", "mini_httpd",
-    "nginx", "Apache",
+    "GoAhead",
+    "Boa",
+    "uc-httpd",
+    "thttpd",
+    "lighttpd",
+    "mini_httpd",
+    "nginx",
+    "Apache",
 )
 
 #: hints that the surface is a login page (never a credential probe by itself)
 _LOGIN_NEEDLES = (
-    "login", "sign in", "signon", "password", "username", "user name",
-    "passwort", "anmeldung", "log in", "logon",
+    "login",
+    "sign in",
+    "signon",
+    "password",
+    "username",
+    "user name",
+    "passwort",
+    "anmeldung",
+    "log in",
+    "logon",
 )
 
 #: maximum redirect hops followed during fingerprinting
@@ -63,9 +79,16 @@ _REDIRECT_MAX = 5
 
 #: app-style signatures (needle -> style)
 _APP_STYLES = (
-    ("soap", "sdk"), ("onvif", "sdk"), ("isapi", "sdk"), ("sdk", "sdk"),
-    ("/api/", "rest"), ("rest", "rest"), ("swagger", "rest"), ("openapi", "rest"),
-    (".cgi", "cgi"), ("cgi-bin", "cgi"),
+    ("soap", "sdk"),
+    ("onvif", "sdk"),
+    ("isapi", "sdk"),
+    ("sdk", "sdk"),
+    ("/api/", "rest"),
+    ("rest", "rest"),
+    ("swagger", "rest"),
+    ("openapi", "rest"),
+    (".cgi", "cgi"),
+    ("cgi-bin", "cgi"),
 )
 
 
@@ -185,7 +208,7 @@ class Evidence:
         self.bodies: list[str] = []
         self.headers: list[tuple[str, str]] = []
         self.cookies: list[str] = []
-        self.paths: dict[str, tuple[int, str]] = {}   # path -> (status, body excerpt)
+        self.paths: dict[str, tuple[int, str]] = {}  # path -> (status, body excerpt)
         self.ports: set[int] = set()
         self.rtsp = ""
         self.onvif = ""
@@ -227,8 +250,7 @@ class Evidence:
             return any(
                 _contains(needle, b.lower())
                 for b in self.bodies
-                if hashlib.sha256(b.encode("utf-8", "replace")).hexdigest()
-                not in self.catch_all_bodies
+                if hashlib.sha256(b.encode("utf-8", "replace")).hexdigest() not in self.catch_all_bodies
             )
         if rule.kind == "cookie":
             return any(_contains(needle, c.lower()) for c in self.cookies)
@@ -329,8 +351,10 @@ async def _fetch_with_redirects(
         port = parts.port or (443 if parts.scheme == "https" else 80)
         if policy is not None:
             decision = policy.authorize(
-                parts.hostname or "", "safe-read-only",
-                protocol=parts.scheme, port=port,
+                parts.hostname or "",
+                "safe-read-only",
+                protocol=parts.scheme,
+                port=port,
             )
             if not decision.allowed:
                 break
@@ -348,8 +372,14 @@ async def _fetch_with_redirects(
     return None, chain
 
 
-async def _collect_http(device: Device, svc: Service, probe: HttpProbe, ev: Evidence,
-                        deep: bool, policy: ScopePolicy | None = None) -> None:
+async def _collect_http(
+    device: Device,
+    svc: Service,
+    probe: HttpProbe,
+    ev: Evidence,
+    deep: bool,
+    policy: ScopePolicy | None = None,
+) -> None:
     base = f"{'https' if svc.tls else 'http'}://{device.host}:{svc.port}"
     resp, chain = await _fetch_with_redirects(probe, base + "/", policy=policy)
     if resp is None:
@@ -420,10 +450,7 @@ async def _collect_http(device: Device, svc: Service, probe: HttpProbe, ev: Evid
         catch_all_status = dummy.status_code
         catch_all_text = _text(dummy)
         dummy_hash = hashlib.sha256(catch_all_text.encode("utf-8", "replace")).hexdigest()
-        if any(
-            hashlib.sha256(b.encode("utf-8", "replace")).hexdigest() == dummy_hash
-            for b in ev.bodies
-        ):
+        if any(hashlib.sha256(b.encode("utf-8", "replace")).hexdigest() == dummy_hash for b in ev.bodies):
             # the page we fetched from a "real" URL is byte-identical to the page
             # served for a URL that cannot exist - it carries no vendor signal.
             ev.catch_all = True
@@ -438,15 +465,9 @@ async def _collect_http(device: Device, svc: Service, probe: HttpProbe, ev: Evid
         if r is None:
             continue
         text = _text(r)
-        if (
-            catch_all_status is not None
-            and r.status_code == catch_all_status
-            and text == catch_all_text
-        ):
+        if catch_all_status is not None and r.status_code == catch_all_status and text == catch_all_text:
             ev.catch_all = True
-            ev.catch_all_bodies.add(
-                hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
-            )
+            ev.catch_all_bodies.add(hashlib.sha256(text.encode("utf-8", "replace")).hexdigest())
             extra["http_catch_all"] = True
             continue
         ev.paths[rule.value] = (r.status_code, text[:4000])
@@ -455,7 +476,7 @@ async def _collect_http(device: Device, svc: Service, probe: HttpProbe, ev: Evid
 
 def _text(resp: object) -> str:
     try:
-        return resp.text[:_MAX_BODY]          # type: ignore[attr-defined]
+        return resp.text[:_MAX_BODY]  # type: ignore[attr-defined]
     except Exception:
         try:
             return resp.content[:_MAX_BODY].decode("utf-8", "replace")  # type: ignore[attr-defined]
@@ -464,8 +485,12 @@ def _text(resp: object) -> str:
 
 
 async def fingerprint(
-    device: Device, probe: HttpProbe, cfg: NetConfig, *,
-    deep: bool = True, policy: ScopePolicy | None = None,
+    device: Device,
+    probe: HttpProbe,
+    cfg: NetConfig,
+    *,
+    deep: bool = True,
+    policy: ScopePolicy | None = None,
 ) -> Device:
     """Fill in vendor / model / firmware / device_type on a scanned Device."""
     from .onvif import onvif_device_info
@@ -477,7 +502,7 @@ async def fingerprint(
     for svc in device.web_services():
         try:
             await _collect_http(device, svc, probe, ev, deep, policy=policy)
-        except Exception as exc:                      # a single port must not kill the host
+        except Exception as exc:  # a single port must not kill the host
             device.errors.append(f"fingerprint {svc.port}: {type(exc).__name__}: {exc}")
 
     for svc in device.services:
@@ -524,10 +549,22 @@ def stacks_for(host: str) -> list[str]:
 
 #: model-number families that give the device class away
 _MODEL_HINTS: tuple[tuple[str, str], ...] = (
-    ("ds-2cd", "camera"), ("ds-2de", "camera"), ("ipc", "camera"), ("ipcam", "camera"),
-    ("cam", "camera"), ("snc-", "camera"), ("axis", "camera"), ("fd", "camera"),
-    ("ds-7", "nvr"), ("ds-8", "nvr"), ("nvr", "nvr"), ("nvms", "nvr"), ("nvt", "nvr"),
-    ("dvr", "dvr"), ("xvr", "dvr"), ("hvr", "dvr"),
+    ("ds-2cd", "camera"),
+    ("ds-2de", "camera"),
+    ("ipc", "camera"),
+    ("ipcam", "camera"),
+    ("cam", "camera"),
+    ("snc-", "camera"),
+    ("axis", "camera"),
+    ("fd", "camera"),
+    ("ds-7", "nvr"),
+    ("ds-8", "nvr"),
+    ("nvr", "nvr"),
+    ("nvms", "nvr"),
+    ("nvt", "nvr"),
+    ("dvr", "dvr"),
+    ("xvr", "dvr"),
+    ("hvr", "dvr"),
 )
 
 

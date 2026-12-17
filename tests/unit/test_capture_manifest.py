@@ -46,9 +46,7 @@ def _manifest(**overrides) -> CaptureManifest:
             format="pcapng", filter="tcp port 554", snaplen=128, packet_count=2, byte_count=64
         ),
         "integrity": CaptureManifestIntegrity(sha256="0" * 64, size_bytes=64),
-        "tool": CaptureManifestTool(
-            kamkatz_version="0.1.0", backend="dumpcap", backend_version="4.2.2"
-        ),
+        "tool": CaptureManifestTool(kamkatz_version="0.1.0", backend="dumpcap", backend_version="4.2.2"),
         "status": ManifestStatus.RUNNING,
     }
     values.update(overrides)

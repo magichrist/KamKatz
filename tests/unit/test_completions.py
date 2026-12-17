@@ -49,9 +49,20 @@ def test_scripts_include_sub_commands_and_nested_commands() -> None:
     assert "firmware" in bash
     # Removed families must not be offered as top-level commands.
     for removed in (
-        "plan", "scope", "export", "import", "suppress", "release",
-        "assets", "data", "evidence", "inventory", "completion",
-        "nse", "poc", "targets",
+        "plan",
+        "scope",
+        "export",
+        "import",
+        "suppress",
+        "release",
+        "assets",
+        "data",
+        "evidence",
+        "inventory",
+        "completion",
+        "nse",
+        "poc",
+        "targets",
     ):
         assert removed not in SUBCOMMANDS
     # nested sub-command words come from the dedicated parsers
@@ -65,7 +76,5 @@ def test_importing_completions_does_not_import_the_tui() -> None:
         "generate_completion('bash')\n"
         "assert 'kamkatz.tui' not in sys.modules, 'the TUI was imported'\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=180
-    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stderr

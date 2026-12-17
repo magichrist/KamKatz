@@ -85,9 +85,26 @@ _OPERATION_RE = re.compile(r"^[a-z0-9][a-z0-9_.:/-]*$")
 #: verbs that mean "this changes device state"; they may never appear in a
 #: safe read-only operation name.
 _STATE_CHANGING_TOKENS: tuple[str, ...] = (
-    "set", "write", "delete", "remove", "reboot", "shutdown", "move", "start",
-    "stop", "reset", "upgrade", "update", "claim", "create", "change", "configure",
-    "enable", "disable", "put", "post",
+    "set",
+    "write",
+    "delete",
+    "remove",
+    "reboot",
+    "shutdown",
+    "move",
+    "start",
+    "stop",
+    "reset",
+    "upgrade",
+    "update",
+    "claim",
+    "create",
+    "change",
+    "configure",
+    "enable",
+    "disable",
+    "put",
+    "post",
 )
 _TOKEN_RE = re.compile(r"(?:^|[_.:/-])(" + "|".join(_STATE_CHANGING_TOKENS) + r")(?:$|[_.:/-])")
 
@@ -106,7 +123,14 @@ class AdapterTransportError(RuntimeError):
 
 #: key fragments whose values are treated as secrets in evidence output.
 DEFAULT_SECRET_KEY_TOKENS: tuple[str, ...] = (
-    "password", "passwd", "secret", "token", "privatekey", "psk", "credential", "apikey",
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "privatekey",
+    "psk",
+    "credential",
+    "apikey",
 )
 
 
@@ -125,6 +149,7 @@ def redact_mapping(
 
 
 # --------------------------------------------------------------------------- auth / transport
+
 
 class AuthScheme(str, Enum):
     """Authentication scheme an HTTP adapter may use."""
@@ -219,8 +244,11 @@ def describe_auth_challenge(www_authenticate: str) -> dict[str, Any]:
     """Non-secret summary of a challenge: schemes and realm only."""
     return {
         "schemes": [scheme.value for scheme in parse_auth_schemes(www_authenticate)],
-        "realm": (_REALM_RE.search(www_authenticate or "").group(1).strip()
-                  if _REALM_RE.search(www_authenticate or "") else ""),
+        "realm": (
+            _REALM_RE.search(www_authenticate or "").group(1).strip()
+            if _REALM_RE.search(www_authenticate or "")
+            else ""
+        ),
     }
 
 
@@ -266,13 +294,14 @@ def probe_fetcher(probe: Any) -> HttpFetcher:
 
 # --------------------------------------------------------------------------- runtime result
 
+
 @dataclass(slots=True)
 class AdapterTarget:
     """One endpoint an adapter is asked to inspect."""
 
     host: str
     port: int
-    transport: str = "http"          # http | https | tcp
+    transport: str = "http"  # http | https | tcp
 
     @property
     def base_url(self) -> str:
@@ -289,8 +318,8 @@ class AdapterObservation:
     """
 
     title: str
-    severity: str = "info"            # info | low | medium | high | critical
-    confidence: str = "likely"        # possible | likely | confirmed
+    severity: str = "info"  # info | low | medium | high | critical
+    confidence: str = "likely"  # possible | likely | confirmed
     evidence: str = ""
     tags: list[str] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
@@ -373,6 +402,7 @@ class AdapterResult:
 
 
 # --------------------------------------------------------------------------- the contract
+
 
 class VendorAdapter(ABC):
     """Base class for every vendor protocol adapter.
@@ -527,9 +557,7 @@ class VendorAdapter(ABC):
             raise AdapterUnsupportedOperation(
                 f"{cls.protocol_id}: operation {operation!r} is explicitly unsupported"
             )
-        enabled = cls.enabled_operations(
-            authenticated=authenticated, allow_intrusive=allow_intrusive
-        )
+        enabled = cls.enabled_operations(authenticated=authenticated, allow_intrusive=allow_intrusive)
         if operation not in enabled:
             raise AdapterUnsupportedOperation(
                 f"{cls.protocol_id}: operation {operation!r} is not enabled "
@@ -642,9 +670,7 @@ class VendorAdapter(ABC):
         return any(family in needle or needle in family for family in families)
 
     @classmethod
-    def enabled_operations(
-        cls, *, authenticated: bool = False, allow_intrusive: bool = False
-    ) -> list[str]:
+    def enabled_operations(cls, *, authenticated: bool = False, allow_intrusive: bool = False) -> list[str]:
         """Operations available under the given posture (safe by default)."""
         operations = list(cls.safe_read_only_operations())
         if authenticated:
@@ -678,9 +704,7 @@ class VendorAdapter(ABC):
         if not protocol_id:
             errors.append("protocol_id is required")
         elif not _PROTOCOL_ID_RE.match(protocol_id):
-            errors.append(
-                f"protocol_id {protocol_id!r} must be lowercase [a-z0-9_.-], starting alphanumeric"
-            )
+            errors.append(f"protocol_id {protocol_id!r} must be lowercase [a-z0-9_.-], starting alphanumeric")
         if not isinstance(cls.schema_version, int) or cls.schema_version < 1:
             errors.append("schema_version must be a positive integer")
         elif not cls.supports_schema_version(cls.schema_version):
@@ -745,9 +769,7 @@ class VendorAdapter(ABC):
         supported |= set(_normalise_ops(cls.capability_extraction()))
         overlap_unsupported = sorted(set(unsupported) & supported)
         if overlap_unsupported:
-            errors.append(
-                f"operations declared both supported and unsupported: {overlap_unsupported}"
-            )
+            errors.append(f"operations declared both supported and unsupported: {overlap_unsupported}")
 
         capability_map = cls.capability_map()
         if not isinstance(capability_map, dict):
@@ -815,6 +837,7 @@ def _normalise_ops(value: Any) -> list[str]:
 
 # --------------------------------------------------------------------------- registry
 
+
 class AdapterRegistry:
     """Registry of vendor adapters, keyed by ``protocol_id``.
 
@@ -827,12 +850,11 @@ class AdapterRegistry:
         self._adapters: dict[str, type[VendorAdapter]] = {}
 
     def register(self, adapter: type[VendorAdapter]) -> type[VendorAdapter]:
-        contract = adapter.contract()          # validates + version gate
+        contract = adapter.contract()  # validates + version gate
         protocol_id = contract["protocol_id"]
         if protocol_id in self._adapters:
             raise AdapterContractError(
-                f"adapter {protocol_id!r} is already registered "
-                f"({self._adapters[protocol_id].__name__})"
+                f"adapter {protocol_id!r} is already registered ({self._adapters[protocol_id].__name__})"
             )
         self._adapters[protocol_id] = adapter
         return adapter

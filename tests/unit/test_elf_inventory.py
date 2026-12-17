@@ -27,11 +27,7 @@ PT_GNU_RELRO = 0x6474E552
 
 
 def _ident(bits: int, endian: str) -> bytes:
-    return (
-        b"\x7fELF"
-        + bytes([2 if bits == 64 else 1, 1 if endian == "little" else 2, 1])
-        + b"\x00" * 9
-    )
+    return b"\x7fELF" + bytes([2 if bits == 64 else 1, 1 if endian == "little" else 2, 1]) + b"\x00" * 9
 
 
 def _build_elf64(
@@ -148,9 +144,7 @@ def _build_elf64(
     )
     section = b""
     if dynsym_count:
-        section = struct.pack(
-            "<IIQQQQIIQQ", 0, 11, 0, 0, dynsym_offset, dynsym_size, 0, 0, 0, 16
-        )
+        section = struct.pack("<IIQQQQIIQQ", 0, 11, 0, 0, dynsym_offset, dynsym_size, 0, 0, 0, 16)
     blob = header + b"".join(phdrs) + interp_bytes + dynstr + dynamic + b"\x00" * dynsym_size + section
     assert len(blob) == total
     return blob
@@ -221,9 +215,7 @@ def test_inspect_elf64_extracts_dynamic_metadata(tmp_path: Path) -> None:
     assert info.symbols_count == 3
     assert info.stripped is True  # only .dynsym, no .symtab
     assert info.sha256 == hashlib.sha256(data).hexdigest()
-    assert info.hardening == HardeningHints(
-        nx="enabled", pie="enabled", relro="full", canary="present"
-    )
+    assert info.hardening == HardeningHints(nx="enabled", pie="enabled", relro="full", canary="present")
 
 
 def test_inspect_elf64_without_hardening(tmp_path: Path) -> None:
@@ -291,13 +283,27 @@ def test_inventory_elf_never_follows_symlinks(tmp_path: Path) -> None:
 
 def test_summarize_elf_inventory() -> None:
     inventory = [
-        ELFInfo(path="/a", architecture="arm", bits=32, type="exec",
-                hardening=HardeningHints(nx="enabled", pie="disabled", relro="partial", canary="absent")),
-        ELFInfo(path="/b", architecture="arm", bits=32, type="lib",
-                hardening=HardeningHints(nx="disabled", pie="not-applicable",
-                                         relro="full", canary="present")),
-        ELFInfo(path="/c", architecture="mips", bits=32, type="exec",
-                hardening=HardeningHints(nx="enabled", pie="enabled", relro="full", canary="present")),
+        ELFInfo(
+            path="/a",
+            architecture="arm",
+            bits=32,
+            type="exec",
+            hardening=HardeningHints(nx="enabled", pie="disabled", relro="partial", canary="absent"),
+        ),
+        ELFInfo(
+            path="/b",
+            architecture="arm",
+            bits=32,
+            type="lib",
+            hardening=HardeningHints(nx="disabled", pie="not-applicable", relro="full", canary="present"),
+        ),
+        ELFInfo(
+            path="/c",
+            architecture="mips",
+            bits=32,
+            type="exec",
+            hardening=HardeningHints(nx="enabled", pie="enabled", relro="full", canary="present"),
+        ),
     ]
     summary = summarize_elf_inventory(inventory)
     assert summary["total"] == 3

@@ -81,6 +81,7 @@ _MODEL_ROLE_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # --------------------------------------------------------------------------- XML helpers
 
+
 def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
@@ -105,11 +106,7 @@ def _find_local(root: ElementTree.Element, name: str) -> ElementTree.Element | N
 
 def _find_all_local(root: ElementTree.Element, name: str) -> list[ElementTree.Element]:
     needle = name.casefold()
-    return [
-        element
-        for element in root.iter()
-        if _local_name(element.tag).casefold() == needle
-    ]
+    return [element for element in root.iter() if _local_name(element.tag).casefold() == needle]
 
 
 def xml_value(root: ElementTree.Element, name: str) -> str:
@@ -159,6 +156,7 @@ def _float_text(text: str) -> float | None:
 
 
 # --------------------------------------------------------------------------- parsed models
+
 
 @dataclass(slots=True)
 class HikvisionDeviceInfo:
@@ -266,6 +264,7 @@ class HikvisionFingerprint:
 
 # --------------------------------------------------------------------------- parsing
 
+
 def parse_device_info(xml: str) -> HikvisionDeviceInfo:
     """Parse an ISAPI ``DeviceInfo`` document (namespace tolerant)."""
     root = parse_xml(xml)
@@ -352,9 +351,8 @@ def parse_streaming_channels(xml: str) -> list[HikvisionStreamChannel]:
             channel.width = _int_text(_child_text(video, "videoResolutionWidth"))
             channel.height = _int_text(_child_text(video, "videoResolutionHeight"))
             channel.max_frame_rate = _float_text(_child_text(video, "maxFrameRate"))
-            channel.has_ptz = (
-                _child_element(video, "PTZ") is not None
-                or bool(_child_text(video, "PTZChannelID"))
+            channel.has_ptz = _child_element(video, "PTZ") is not None or bool(
+                _child_text(video, "PTZChannelID")
             )
         if audio is not None:
             channel.audio_codec = _child_text(audio, "audioCompressionType")
@@ -407,9 +405,7 @@ def extract_capabilities(
     }
 
 
-def fingerprint_response(
-    path: str, headers: dict[str, str], body: str
-) -> HikvisionFingerprint:
+def fingerprint_response(path: str, headers: dict[str, str], body: str) -> HikvisionFingerprint:
     """Score one HTTP response as Hikvision ISAPI evidence."""
     reasons: list[str] = []
     score = 0.0
@@ -427,7 +423,10 @@ def fingerprint_response(
     root = parse_xml(body)
     root_name = _local_name(root.tag).casefold() if root is not None else ""
     if root_name in (
-        "deviceinfo", "devicestatus", "inputproxychannellist", "streamingchannellist",
+        "deviceinfo",
+        "devicestatus",
+        "inputproxychannellist",
+        "streamingchannellist",
         "responseStatus",
     ):
         score += 0.5
@@ -444,6 +443,7 @@ def fingerprint_response(
 
 # --------------------------------------------------------------------------- adapter
 
+
 class HikvisionISAPIAdapter(VendorAdapter):
     """Safe read-only Hikvision ISAPI adapter."""
 
@@ -454,7 +454,15 @@ class HikvisionISAPIAdapter(VendorAdapter):
     transport_requirements: ClassVar[tuple[str, ...]] = ("http", "https")
     vendors: ClassVar[tuple[str, ...]] = ("Hikvision", "HiLook", "HiWatch")
     model_families: ClassVar[tuple[str, ...]] = (
-        "DS-2CD", "DS-2DE", "DS-2CE", "iDS-", "DS-76", "DS-77", "DS-78", "DS-96", "IPC",
+        "DS-2CD",
+        "DS-2DE",
+        "DS-2CE",
+        "iDS-",
+        "DS-76",
+        "DS-77",
+        "DS-78",
+        "DS-96",
+        "IPC",
     )
     notes: ClassVar[tuple[str, ...]] = (
         "ISAPI is the supported management API; legacy CGI paths are NOT assumed on recent firmware.",
@@ -599,9 +607,7 @@ class HikvisionISAPIAdapter(VendorAdapter):
     async def inspect(
         self, target: AdapterTarget, credentials: AdapterCredentials | None = None
     ) -> AdapterResult:
-        result = AdapterResult(
-            protocol_id=self.protocol_id, host=target.host, port=target.port
-        )
+        result = AdapterResult(protocol_id=self.protocol_id, host=target.host, port=target.port)
         if self.fetch is None:
             result.errors.append("no HTTP fetcher configured")
             return result
@@ -693,9 +699,7 @@ class HikvisionISAPIAdapter(VendorAdapter):
             {
                 "path": ISAPI_INPUT_PROXY_CHANNELS,
                 "status": channels_resp.status_code if channels_resp is not None else None,
-                "auth_required": bool(
-                    channels_resp is not None and channels_resp.status_code == 401
-                ),
+                "auth_required": bool(channels_resp is not None and channels_resp.status_code == 401),
                 "parsed": bool(input_channels),
             }
         )
@@ -711,16 +715,12 @@ class HikvisionISAPIAdapter(VendorAdapter):
             else []
         )
         if streaming_channels:
-            result.evidence["streaming_channels"] = [
-                channel.to_dict() for channel in streaming_channels
-            ]
+            result.evidence["streaming_channels"] = [channel.to_dict() for channel in streaming_channels]
         paths.append(
             {
                 "path": ISAPI_STREAMING_CHANNELS,
                 "status": streams_resp.status_code if streams_resp is not None else None,
-                "auth_required": bool(
-                    streams_resp is not None and streams_resp.status_code == 401
-                ),
+                "auth_required": bool(streams_resp is not None and streams_resp.status_code == 401),
                 "parsed": bool(streaming_channels),
             }
         )

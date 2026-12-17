@@ -178,9 +178,7 @@ def test_nested_archive_recursion_is_depth_limited(
     max_depth: int, expected_depth: int, tmp_path: Path
 ) -> None:
     source = _nested_tar(tmp_path, depth=3)
-    result = extract_archive(
-        source, tmp_path / "out", limits=ArchiveLimits(max_depth=max_depth)
-    )
+    result = extract_archive(source, tmp_path / "out", limits=ArchiveLimits(max_depth=max_depth))
     assert result.depth_reached == expected_depth
     # The top-level member is always extracted; deeper payloads only when allowed.
     names = {member.path for member in result.members}
@@ -191,9 +189,7 @@ def test_nested_archive_recursion_is_depth_limited(
 # ------------------------------------------------------------------ budgets
 def test_file_count_cap_truncates(tmp_path: Path) -> None:
     source = _tar(tmp_path / "many.tar", {f"f{index}.txt": b"x" for index in range(10)})
-    result = extract_archive(
-        source, tmp_path / "out", limits=ArchiveLimits(max_files=3)
-    )
+    result = extract_archive(source, tmp_path / "out", limits=ArchiveLimits(max_files=3))
     assert result.truncated is True
     assert len(result.members) <= 3
     assert len([p for p in (tmp_path / "out").iterdir() if p.is_file()]) <= 3
@@ -201,9 +197,7 @@ def test_file_count_cap_truncates(tmp_path: Path) -> None:
 
 def test_member_byte_cap_skips_oversized_member(tmp_path: Path) -> None:
     source = _tar(tmp_path / "big.tar", {"big.bin": b"z" * 100, "small.bin": b"ok"})
-    result = extract_archive(
-        source, tmp_path / "out", limits=ArchiveLimits(max_member_bytes=10)
-    )
+    result = extract_archive(source, tmp_path / "out", limits=ArchiveLimits(max_member_bytes=10))
     assert result.truncated is True
     assert not (tmp_path / "out" / "big.bin").exists()
     assert (tmp_path / "out" / "small.bin").exists()
@@ -211,9 +205,7 @@ def test_member_byte_cap_skips_oversized_member(tmp_path: Path) -> None:
 
 def test_total_byte_cap_truncates(tmp_path: Path) -> None:
     source = _tar(tmp_path / "two.tar", {"a.bin": b"a" * 60, "b.bin": b"b" * 60})
-    result = extract_archive(
-        source, tmp_path / "out", limits=ArchiveLimits(max_total_bytes=100)
-    )
+    result = extract_archive(source, tmp_path / "out", limits=ArchiveLimits(max_total_bytes=100))
     assert result.truncated is True
     assert result.bytes_written <= 100
 
@@ -224,9 +216,7 @@ def test_compression_ratio_cap_truncates(tmp_path: Path) -> None:
     result = extract_archive(
         source,
         tmp_path / "out",
-        limits=ArchiveLimits(
-            max_compression_ratio=1.0, min_ratio_output_bytes=0, max_total_bytes=10**9
-        ),
+        limits=ArchiveLimits(max_compression_ratio=1.0, min_ratio_output_bytes=0, max_total_bytes=10**9),
     )
     assert result.truncated is True
     assert any("decompression bomb" in warning for warning in result.warnings)

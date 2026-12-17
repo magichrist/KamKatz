@@ -28,9 +28,7 @@ TARGET = AdapterTarget("127.0.0.1", 80, "http")
 
 async def test_inspect_anonymous() -> None:
     sim = DahuaSimulator(require_auth=False)
-    result = await DahuaAdapter(fetch=sim.fetch).inspect(
-        TARGET, config_names=("General", "AVServer")
-    )
+    result = await DahuaAdapter(fetch=sim.fetch).inspect(TARGET, config_names=("General", "AVServer"))
     assert result.reachable
     assert result.auth_state == "none"
     assert result.model == sim.model
@@ -65,9 +63,7 @@ async def test_auth_required_with_credentials() -> None:
 
 async def test_wrong_credentials_never_confirm() -> None:
     sim = DahuaSimulator(require_auth=True)
-    result = await DahuaAdapter(fetch=sim.fetch).inspect(
-        TARGET, AdapterCredentials(sim.username, "wrong")
-    )
+    result = await DahuaAdapter(fetch=sim.fetch).inspect(TARGET, AdapterCredentials(sim.username, "wrong"))
     assert not result.authenticated
     assert result.auth_state == "failed"
     assert result.model == ""
@@ -100,9 +96,7 @@ def test_digest_challenge_parsing_and_math() -> None:
     assert challenge.realm == sim.realm
     assert challenge.nonce == sim.nonce
     assert challenge.qop == ()
-    header = digest_authorization(
-        challenge, AdapterCredentials(sim.username, sim.password), uri="/RPC2"
-    )
+    header = digest_authorization(challenge, AdapterCredentials(sim.username, sim.password), uri="/RPC2")
     assert sim.verify_digest(header, "GET", "/RPC2")
     assert not sim.verify_digest(header, "GET", "/other")
 
@@ -126,9 +120,7 @@ def test_fingerprint_scoring() -> None:
     assert magicbox.matched
     assert magicbox.reasons
 
-    rpc2 = fingerprint_response(
-        "/RPC2", {"WWW-Authenticate": 'Digest realm="Login to IPC"'}, ""
-    )
+    rpc2 = fingerprint_response("/RPC2", {"WWW-Authenticate": 'Digest realm="Login to IPC"'}, "")
     assert rpc2.matched
 
 

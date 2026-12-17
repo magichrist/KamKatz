@@ -33,9 +33,7 @@ GOLDEN = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "lab" / "g
 def _golden_hex(name: str) -> bytes:
     text = (GOLDEN / name).read_text(encoding="utf-8")
     payload = "".join(
-        line.strip()
-        for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
+        line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")
     )
     return bytes.fromhex(payload)
 
@@ -121,7 +119,7 @@ def test_garbage_prefix_and_partial_header_resync() -> None:
     assert parser.pending_bytes > 0
 
     full = build_frame(1001, sim.login_success())
-    frames = parser.feed(full[len(header):])
+    frames = parser.feed(full[len(header) :])
     assert [frame.msg_id for frame in frames] == [1001]
 
 
@@ -162,9 +160,7 @@ async def test_adapter_inspect_with_credentials() -> None:
         return transport
 
     adapter = XiongmaiDVRIPAdapter(connect=connect)
-    result = await adapter.inspect(
-        AdapterTarget("127.0.0.1", 34567), AdapterCredentials("admin", "admin")
-    )
+    result = await adapter.inspect(AdapterTarget("127.0.0.1", 34567), AdapterCredentials("admin", "admin"))
     assert result.reachable
     assert result.authenticated
     assert result.auth_state == "vendor-handshake"
@@ -181,9 +177,7 @@ async def test_adapter_wrong_password_never_confirms() -> None:
         return transport
 
     adapter = XiongmaiDVRIPAdapter(connect=connect)
-    result = await adapter.inspect(
-        AdapterTarget("127.0.0.1", 34567), AdapterCredentials("admin", "wrong")
-    )
+    result = await adapter.inspect(AdapterTarget("127.0.0.1", 34567), AdapterCredentials("admin", "wrong"))
     assert result.reachable
     assert not result.authenticated
     assert result.auth_state == "failed"

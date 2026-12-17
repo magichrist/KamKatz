@@ -57,9 +57,7 @@ class _Fragments:
         )
 
 
-def _stap_a_units(
-    payload: bytes, packet: RtpPacket, issues: list[DepacketizationIssue]
-) -> list[bytes]:
+def _stap_a_units(payload: bytes, packet: RtpPacket, issues: list[DepacketizationIssue]) -> list[bytes]:
     """Split a STAP-A payload into validated single NAL units."""
     units: list[bytes] = []
     offset = 1
@@ -82,9 +80,7 @@ def _stap_a_units(
         unit_type = unit[0] & 0x1F
         if not 1 <= unit_type <= 23:
             issues.append(
-                DepacketizationIssue(
-                    packet.packet, f"STAP-A aggregates invalid NAL unit type {unit_type}"
-                )
+                DepacketizationIssue(packet.packet, f"STAP-A aggregates invalid NAL unit type {unit_type}")
             )
             continue
         units.append(unit)
@@ -106,9 +102,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
     def emit(nal: NalUnit, timestamp: int, marker: bool) -> None:
         access_units.extend(assembler.add(NalEvent(nal=nal, timestamp=timestamp, marker=marker)))
 
-    def close_fragments(
-        *, complete: bool, reason: str = "", packet: PacketRef | None = None
-    ) -> None:
+    def close_fragments(*, complete: bool, reason: str = "", packet: PacketRef | None = None) -> None:
         nonlocal fragments
         if fragments is None:
             return
@@ -169,9 +163,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
             fragment_type = fu_header & 0x1F
             if not 1 <= fragment_type <= 23:
                 issues.append(
-                    DepacketizationIssue(
-                        packet.packet, f"invalid FU-A fragment type {fragment_type}"
-                    )
+                    DepacketizationIssue(packet.packet, f"invalid FU-A fragment type {fragment_type}")
                 )
                 close_fragments(complete=False)
                 assembler.mark_incomplete()
@@ -217,9 +209,7 @@ def depacketize(packets: Sequence[RtpPacket]) -> DepacketizedStream:
             )
             assembler.mark_incomplete()
         else:
-            issues.append(
-                DepacketizationIssue(packet.packet, f"invalid H.264 NAL unit type {nal_type}")
-            )
+            issues.append(DepacketizationIssue(packet.packet, f"invalid H.264 NAL unit type {nal_type}"))
             assembler.mark_incomplete()
 
     last_packet = packets[-1].packet if packets else None

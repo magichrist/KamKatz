@@ -195,9 +195,7 @@ class SemanticTransaction:
             raise ReplayValidationError("semantic transaction has duplicate field names")
         for item in fields:
             if item.disposition is not FieldDisposition.REGENERATED and item.name not in approved:
-                raise ReplayValidationError(
-                    f"field {item.name!r} is not in the approved field allowlist"
-                )
+                raise ReplayValidationError(f"field {item.name!r} is not in the approved field allowlist")
         object.__setattr__(self, "fields", fields)
 
     def to_dict(self) -> dict[str, Any]:
@@ -250,9 +248,7 @@ class SemanticSession(Protocol):
 class SemanticConnector(Protocol):
     """Creates fresh sessions against an approved simulator/test target."""
 
-    def connect(
-        self, target: str, port: int, *, credential: str | None = None
-    ) -> SemanticSession:
+    def connect(self, target: str, port: int, *, credential: str | None = None) -> SemanticSession:
         """Open a new session; ``credential`` is held in memory only."""
         ...
 
@@ -284,9 +280,7 @@ class SemanticOutcome:
 
     def regenerated_fields(self) -> tuple[str, ...]:
         """Names of fields that were freshly generated for this session."""
-        return tuple(
-            item.name for item in self.fields if item.disposition is FieldDisposition.REGENERATED
-        )
+        return tuple(item.name for item in self.fields if item.disposition is FieldDisposition.REGENERATED)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -361,9 +355,7 @@ class SemanticReplayService:
             raise SemanticReplayError("an explicit target is required for semantic replay")
         target = target.strip()
         if self._scope is None:
-            raise SemanticReplayError(
-                "an explicit scope check is required before any semantic replay"
-            )
+            raise SemanticReplayError("an explicit scope check is required before any semantic replay")
         decision = self._scope.authorize(
             target,
             ActionClass.SAFE_READ_ONLY,
@@ -513,13 +505,9 @@ class SimulatorConnector:
         self.profile = profile or DEFAULT_SIMULATOR_PROFILE
         self.sessions: list[SimulatorSession] = []
 
-    def connect(
-        self, target: str, port: int, *, credential: str | None = None
-    ) -> SimulatorSession:
+    def connect(self, target: str, port: int, *, credential: str | None = None) -> SimulatorSession:
         """Open a fresh simulated session; the credential is never stored."""
         del target, port, credential
-        session = SimulatorSession(
-            session_id=f"sim-{self._id_factory()}", response=self._response
-        )
+        session = SimulatorSession(session_id=f"sim-{self._id_factory()}", response=self._response)
         self.sessions.append(session)
         return session

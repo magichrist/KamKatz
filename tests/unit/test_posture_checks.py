@@ -115,7 +115,7 @@ async def test_auth_posture_flags_anonymous_management_endpoint() -> None:
     )
     findings = await check_auth_posture(_device(), probe)
     finding = _by_title(findings, "Management endpoint served without authentication")
-    assert finding.severity is Severity.HIGH          # a non-root management path leaked
+    assert finding.severity is Severity.HIGH  # a non-root management path leaked
     assert finding.confidence.value == "confirmed"
     assert "/ISAPI/System/deviceInfo" in finding.extra["anonymous_paths"]
     assert finding.extra["check_id"] == "posture_auth"
@@ -171,9 +171,7 @@ async def test_auth_posture_flags_multiple_realms() -> None:
     probe = _Probe(
         {
             HTTP + "/": _Resp(401, {"www-authenticate": 'Basic realm="alpha"'}),
-            HTTP + "/ISAPI/System/deviceInfo": _Resp(
-                401, {"www-authenticate": 'Basic realm="beta"'}
-            ),
+            HTTP + "/ISAPI/System/deviceInfo": _Resp(401, {"www-authenticate": 'Basic realm="beta"'}),
         }
     )
     findings = await check_auth_posture(_device(), probe)
@@ -205,7 +203,7 @@ async def test_media_access_reports_anonymous_discovered_stream() -> None:
     finding = _by_title(findings, "Media stream reachable without authentication")
     assert finding.severity is Severity.HIGH
     assert finding.port == 554
-    assert "auth=secret" not in finding.matched_at       # query strings are redacted
+    assert "auth=secret" not in finding.matched_at  # query strings are redacted
     assert finding.matched_at.endswith("/Streaming/Channels/101")
     assert finding.extra["protocols"] == ["rtsp"]
 
@@ -213,9 +211,7 @@ async def test_media_access_reports_anonymous_discovered_stream() -> None:
 @pytest.mark.asyncio
 async def test_media_access_ignores_unverified_stream_suggestion() -> None:
     device = _device(
-        streams=[
-            StreamEndpoint(url="rtsp://10.0.0.5:554/live", protocol="rtsp", verified=False)
-        ]
+        streams=[StreamEndpoint(url="rtsp://10.0.0.5:554/live", protocol="rtsp", verified=False)]
     )
     assert await check_media_access(device, _Probe({})) == []
 
@@ -238,9 +234,7 @@ async def test_media_access_confirms_hls_playlist() -> None:
 
 @pytest.mark.asyncio
 async def test_media_access_confirms_anonymous_snapshot() -> None:
-    probe = _Probe(
-        {HTTP + "/snapshot.jpg": _Resp(headers={"content-type": "image/jpeg"}, content=_JPEG)}
-    )
+    probe = _Probe({HTTP + "/snapshot.jpg": _Resp(headers={"content-type": "image/jpeg"}, content=_JPEG)})
     findings = await check_media_access(_device(), probe)
     assert _by_title(findings, "Media endpoint served without authentication")
 
@@ -392,11 +386,7 @@ async def test_api_authorization_flags_anonymous_device_info() -> None:
 @pytest.mark.asyncio
 async def test_api_authorization_flags_role_boundary_read() -> None:
     probe = _Probe(
-        {
-            HTTP + "/ISAPI/Security/users": _Resp(
-                text="<UserList><userName>admin</userName></UserList>"
-            )
-        }
+        {HTTP + "/ISAPI/Security/users": _Resp(text="<UserList><userName>admin</userName></UserList>")}
     )
     findings = await check_api_authorization(_device(), probe)
     finding = _by_title(findings, "User and role configuration")
@@ -439,7 +429,7 @@ async def test_api_authorization_snmp_default_community_exposed() -> None:
     snmp = _by_title(findings, "SNMP inventory readable")
     assert snmp.severity is Severity.MEDIUM
     assert snmp.extra["community_is_default"] is True
-    assert "public" not in snmp.evidence          # the community itself is never echoed
+    assert "public" not in snmp.evidence  # the community itself is never echoed
 
 
 @pytest.mark.asyncio
@@ -459,11 +449,7 @@ async def test_api_authorization_all_clear() -> None:
 @pytest.mark.asyncio
 async def test_storage_events_flags_recording_metadata() -> None:
     probe = _Probe(
-        {
-            HTTP + "/ISAPI/ContentMgmt/record/tracks": _Resp(
-                text="<trackList><track>1</track></trackList>"
-            )
-        }
+        {HTTP + "/ISAPI/ContentMgmt/record/tracks": _Resp(text="<trackList><track>1</track></trackList>")}
     )
     findings = await check_storage_recording_events(_device(), probe)
     finding = _by_title(findings, "Recording and replay metadata exposed")
@@ -488,9 +474,7 @@ async def test_storage_events_flags_event_notification_config() -> None:
 
 @pytest.mark.asyncio
 async def test_storage_events_flags_storage_configuration() -> None:
-    probe = _Probe(
-        {HTTP + "/ISAPI/System/HardDisk": _Resp(text="<hddList><hdd>1</hdd></hddList>")}
-    )
+    probe = _Probe({HTTP + "/ISAPI/System/HardDisk": _Resp(text="<hddList><hdd>1</hdd></hddList>")})
     findings = await check_storage_recording_events(_device(), probe)
     assert _by_title(findings, "Storage configuration exposed").severity is Severity.MEDIUM
 

@@ -108,6 +108,7 @@ def _challenge() -> AdapterHttpResponse:
 
 # ------------------------------------------------------------------ parsing
 
+
 def test_parse_kv_lines_values_may_contain_equals() -> None:
     parsed = parse_kv_lines("a=1\nb=x=y\nbroken\n=c\nkey with space=z\n")
     assert parsed["a"] == "1"
@@ -134,6 +135,7 @@ def test_parse_device_type_accepts_key_value_or_bare_text() -> None:
 
 # ------------------------------------------------------------------ URL builders / allow-lists
 
+
 def test_config_url_only_allow_lists_read_only_sections() -> None:
     for name in READ_ONLY_CONFIG_NAMES:
         assert f"name={name}" in config_url(name)
@@ -150,6 +152,7 @@ def test_ptz_url_rejects_state_changing_actions() -> None:
 
 
 # ------------------------------------------------------------------ digest
+
 
 def test_parse_digest_challenge() -> None:
     challenge = parse_digest_challenge(DIGEST_CHALLENGE)
@@ -175,7 +178,7 @@ def test_parse_digest_challenge_after_basic_segment() -> None:
 def test_parse_digest_challenge_negative() -> None:
     assert parse_digest_challenge("") is None
     assert parse_digest_challenge('Basic realm="Cam"') is None
-    assert parse_digest_challenge("Digest realm=\"only realm\"") is None
+    assert parse_digest_challenge('Digest realm="only realm"') is None
 
 
 def test_digest_authorization_matches_rfc2617_vector() -> None:
@@ -206,14 +209,13 @@ def test_digest_authorization_matches_rfc2617_vector() -> None:
 
 def test_digest_authorization_without_qop() -> None:
     challenge = DigestChallenge(realm="r", nonce="n")
-    header = digest_authorization(
-        challenge, AdapterCredentials("u", "p"), method="GET", uri="/", cnonce="c"
-    )
+    header = digest_authorization(challenge, AdapterCredentials("u", "p"), method="GET", uri="/", cnonce="c")
     assert "qop=" not in header
     assert "nc=" not in header
 
 
 # ------------------------------------------------------------------ fingerprint
+
 
 def test_fingerprint_rpc2_and_realm() -> None:
     fp = fingerprint_response("/RPC2", {"WWW-Authenticate": DIGEST_CHALLENGE}, "")
@@ -235,6 +237,7 @@ def test_fingerprint_negative_for_generic_404() -> None:
 
 
 # ------------------------------------------------------------------ contract
+
 
 def test_contract_declares_dahua_surfaces() -> None:
     contract = DahuaAdapter.contract()
@@ -261,19 +264,16 @@ def test_contract_brand_notes_are_honest() -> None:
 
 # ------------------------------------------------------------------ inspection
 
+
 def _inspect(routes, credentials=None, **kwargs):
     fetcher = FakeFetcher(routes)
     adapter = DahuaAdapter(fetch=fetcher)
-    result = asyncio.run(
-        adapter.inspect(AdapterTarget("10.0.0.20", 80, "http"), credentials, **kwargs)
-    )
+    result = asyncio.run(adapter.inspect(AdapterTarget("10.0.0.20", 80, "http"), credentials, **kwargs))
     return result, fetcher
 
 
 def test_inspect_without_fetcher_records_an_error() -> None:
-    result = asyncio.run(
-        DahuaAdapter().inspect(AdapterTarget("10.0.0.20", 80, "http"))
-    )
+    result = asyncio.run(DahuaAdapter().inspect(AdapterTarget("10.0.0.20", 80, "http")))
     assert result.errors
     assert result.reachable is False
 
@@ -291,18 +291,12 @@ def test_inspect_with_credentials_uses_digest_and_parses() -> None:
     routes = {
         MAGICBOX_SYSTEM_INFO: [_challenge(), _response(200, SYSTEM_INFO_TEXT)],
         MAGICBOX_DEVICE_TYPE: [_response(200, DEVICE_TYPE_TEXT)],
-        "/cgi-bin/configManager.cgi?action=getConfig&name=General": [
-            _response(200, CONFIG_GENERAL_TEXT)
-        ],
+        "/cgi-bin/configManager.cgi?action=getConfig&name=General": [_response(200, CONFIG_GENERAL_TEXT)],
         "/cgi-bin/configManager.cgi?action=getConfig&name=Machine": [
             _response(200, "table.Machine.Model=IPC-HDW2831T-AS-S2\n")
         ],
-        "/cgi-bin/configManager.cgi?action=getConfig&name=AVServer": [
-            _response(200, CONFIG_AVSERVER_TEXT)
-        ],
-        "/cgi-bin/ptz.cgi?action=getStatus&channel=1": [
-            _response(200, PTZ_STATUS_TEXT)
-        ],
+        "/cgi-bin/configManager.cgi?action=getConfig&name=AVServer": [_response(200, CONFIG_AVSERVER_TEXT)],
+        "/cgi-bin/ptz.cgi?action=getStatus&channel=1": [_response(200, PTZ_STATUS_TEXT)],
     }
     result, fetcher = _inspect(routes, AdapterCredentials("admin", "secret"))
     assert result.authenticated is True

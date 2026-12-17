@@ -13,9 +13,10 @@ family exists, never that KamKatz supports it.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Iterable
+from typing import Any
 
 from .errors import UnsupportedProductError
 
@@ -123,8 +124,7 @@ class ProductProfile:
                 f"placeholders are rejected (got {self.version!r})"
             )
         if "*" in self.version or any(
-            token.strip().casefold() in {"x", "*"}
-            for token in self.version.replace("-", ".").split(".")
+            token.strip().casefold() in {"x", "*"} for token in self.version.replace("-", ".").split(".")
         ):
             raise ValueError(f"version must be exact, got wildcard {self.version!r}")
         if not isinstance(self.kind, ProductKind):
@@ -136,12 +136,8 @@ class ProductProfile:
                 "a validated profile must reference a validation record "
                 "(test/lab evidence) for this exact product and version"
             )
-        object.__setattr__(
-            self, "supported_features", frozenset(str(f) for f in self.supported_features)
-        )
-        object.__setattr__(
-            self, "management_endpoints", tuple(str(e) for e in self.management_endpoints)
-        )
+        object.__setattr__(self, "supported_features", frozenset(str(f) for f in self.supported_features))
+        object.__setattr__(self, "management_endpoints", tuple(str(e) for e in self.management_endpoints))
 
     def supports(self, feature: str) -> bool:
         """Feature support requires a validated profile."""
@@ -193,9 +189,7 @@ class ProductProfileRegistry:
             raise TypeError("profile must be a ProductProfile")
         key = self._key(profile.product, profile.version)
         if key in self._profiles:
-            raise ValueError(
-                f"duplicate product profile for {profile.product!r} {profile.version!r}"
-            )
+            raise ValueError(f"duplicate product profile for {profile.product!r} {profile.version!r}")
         self._profiles[key] = profile
         return profile
 
@@ -207,8 +201,7 @@ class ProductProfileRegistry:
         profile = self.find(product, version)
         if profile is None:
             raise UnsupportedProductError(
-                f"unsupported product {product!r} version {version!r}: "
-                "no versioned test profile exists"
+                f"unsupported product {product!r} version {version!r}: no versioned test profile exists"
             )
         return profile.require_validated()
 

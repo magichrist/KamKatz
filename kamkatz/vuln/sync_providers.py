@@ -148,9 +148,7 @@ class NVDProvider:
         record = nvd_record(payload) if payload else None
         if record is not None:
             if self.cache is not None:
-                _merge_cache(
-                    self.cache, self.name, [record], source_timestamp=record.source_timestamp
-                )
+                _merge_cache(self.cache, self.name, [record], source_timestamp=record.source_timestamp)
             return [record]
         if self.cache is not None:
             return self.cache.search(self.name, [cve], limit=query.limit)
@@ -238,9 +236,7 @@ class KEVProvider:
         if item is not None:
             record = kev_record(item, catalog_version=str(catalog.get("catalogVersion") or ""))
             if self.cache is not None:
-                _merge_cache(
-                    self.cache, self.name, [record], source_timestamp=record.source_timestamp
-                )
+                _merge_cache(self.cache, self.name, [record], source_timestamp=record.source_timestamp)
             return [record]
         if self.cache is not None:
             return self.cache.search(self.name, [cve], limit=query.limit)
@@ -348,8 +344,6 @@ def kev_record(item: Mapping[str, Any], *, catalog_version: str = "") -> Vulnera
             "vendor_project": vendor,
             "product": product,
             "required_action": str(item.get("requiredAction") or ""),
-            "known_ransomware_campaign_use": str(
-                item.get("knownRansomwareCampaignUse") or ""
-            ),
+            "known_ransomware_campaign_use": str(item.get("knownRansomwareCampaignUse") or ""),
         },
     )

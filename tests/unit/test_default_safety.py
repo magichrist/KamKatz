@@ -56,9 +56,7 @@ def test_default_scan_sends_no_credential_attempts(scan):
 
 def test_default_scan_has_no_confirmed_state_changing_finding(scan):
     result = scan()
-    intrusive = [
-        f for f in result.findings if f.confidence is Confidence.CONFIRMED and "rce" in f.tags
-    ]
+    intrusive = [f for f in result.findings if f.confidence is Confidence.CONFIRMED and "rce" in f.tags]
     assert intrusive == [], f"intrusive checks must not run by default: {intrusive}"
 
 
@@ -77,9 +75,7 @@ def test_credential_spray_is_explicit_opt_in(scan):
     assert safe.alive[0].credentials == []
     sprayed = scan(run_creds=True)
     assert "default-credentials" in _sources(sprayed)
-    assert ("admin", "12345") in [
-        (c.username, c.password) for c in sprayed.alive[0].credentials
-    ]
+    assert ("admin", "12345") in [(c.username, c.password) for c in sprayed.alive[0].credentials]
 
 
 def test_read_only_critical_checks_still_run_by_default(scan):

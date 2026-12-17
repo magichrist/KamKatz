@@ -121,9 +121,7 @@ def test_firmware_analyze_no_extract_then_report(tmp_path: Path, capsys) -> None
 
 
 def test_firmware_analyze_missing_binwalk_degrades(tmp_path: Path, capsys, monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.firmware.extraction.BinwalkRunner.available", lambda self: False
-    )
+    monkeypatch.setattr("kamkatz.firmware.extraction.BinwalkRunner.available", lambda self: False)
     workspace = tmp_path / "workspace"
     assert (
         main(
@@ -163,9 +161,7 @@ def test_firmware_analyze_with_mocked_binwalk(tmp_path: Path, capsys, monkeypatc
         return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
 
     monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
-    monkeypatch.setattr(
-        "kamkatz.firmware.extraction.shutil.which", lambda _name: "/usr/bin/binwalk"
-    )
+    monkeypatch.setattr("kamkatz.firmware.extraction.shutil.which", lambda _name: "/usr/bin/binwalk")
     workspace = tmp_path / "workspace"
     assert (
         main(

@@ -110,15 +110,11 @@ class RecorderInspector:
     ) -> StateChangeResult:
         """Apply one approved change; never bypasses the scope policy."""
         if self._policy is None:
-            raise PolicyRequiredError(
-                "state-changing recorder operations require an attached scope policy"
-            )
+            raise PolicyRequiredError("state-changing recorder operations require an attached scope policy")
         info = self._provider.product_info()
         profile: ProductProfile = self._registry.require(info.product, info.version)
         host = self._provider.host
-        decision = self._policy.authorize(
-            host, ActionClass.STATE_CHANGING, confirmed=confirm
-        )
+        decision = self._policy.authorize(host, ActionClass.STATE_CHANGING, confirmed=confirm)
         if not decision.allowed:
             self._record(
                 ActionClass.STATE_CHANGING,

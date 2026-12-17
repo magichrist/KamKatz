@@ -62,20 +62,27 @@ def test_stream_profile_to_stream_uri_mapping() -> None:
     g = _graph()
     g.add_asset(Asset(id="cam-1", type="camera", host="10.0.0.1"))
     g.add_service(
-        Service(id="cam-1:profile-1", asset_id="cam-1", port=554, protocol="rtsp",
-                name="stream-profile-1",
-                attributes={"profile": "main", "uri": "rtsp://10.0.0.1:554/stream1"})
+        Service(
+            id="cam-1:profile-1",
+            asset_id="cam-1",
+            port=554,
+            protocol="rtsp",
+            name="stream-profile-1",
+            attributes={"profile": "main", "uri": "rtsp://10.0.0.1:554/stream1"},
+        )
     )
     g.add_relationship(
         Relationship(
-            source="cam-1", target="cam-1:profile-1",
+            source="cam-1",
+            target="cam-1:profile-1",
             relationship=RelationshipType.STREAM_PROFILE_OF,
             evidence="ONVIF GetProfiles returned main profile",
         )
     )
     g.add_relationship(
         Relationship(
-            source="cam-1:profile-1", target="cam-1:profile-1",
+            source="cam-1:profile-1",
+            target="cam-1:profile-1",
             relationship=RelationshipType.STREAM_URI_OF,
             evidence="profile media URI",
         )
@@ -89,18 +96,22 @@ def test_camera_to_nvr_channel_to_recording_service() -> None:
     g = _graph()
     g.add_asset(Asset(id="cam-1", type="camera", host="10.0.0.1"))
     g.add_asset(Asset(id="nvr-1", type="nvr", host="10.0.0.2"))
-    g.add_service(
-        Service(id="nvr-1:record", asset_id="nvr-1", port=80, protocol="http",
-                name="recording")
+    g.add_service(Service(id="nvr-1:record", asset_id="nvr-1", port=80, protocol="http", name="recording"))
+    g.add_relationship(
+        Relationship(
+            source="cam-1",
+            target="nvr-1",
+            relationship=RelationshipType.CHANNEL_OF,
+            evidence="camera on NVR channel 2",
+        )
     )
     g.add_relationship(
-        Relationship(source="cam-1", target="nvr-1", relationship=RelationshipType.CHANNEL_OF,
-                     evidence="camera on NVR channel 2")
-    )
-    g.add_relationship(
-        Relationship(source="nvr-1", target="nvr-1:record",
-                     relationship=RelationshipType.RECORDING_SERVICE_OF,
-                     evidence="recording service on NVR")
+        Relationship(
+            source="nvr-1",
+            target="nvr-1:record",
+            relationship=RelationshipType.RECORDING_SERVICE_OF,
+            evidence="recording service on NVR",
+        )
     )
     assert g.get_related_assets("cam-1", RelationshipType.CHANNEL_OF)[0].id == "nvr-1"
     services = g.get_services_for_asset("nvr-1")
@@ -111,7 +122,9 @@ def test_oem_firmware_soc_family_evidence_linking() -> None:
     g = _graph()
     g.add_asset(
         Asset(
-            id="cam-1", type="camera", host="10.0.0.1",
+            id="cam-1",
+            type="camera",
+            host="10.0.0.1",
             attributes={
                 "oem_family": "Generic-OEM",
                 "firmware_family": "V5.4.x",
@@ -123,14 +136,16 @@ def test_oem_firmware_soc_family_evidence_linking() -> None:
     g.add_protocol("soc:hi3516", "SoC family")
     g.add_relationship(
         Relationship(
-            source="cam-1", target="oem:generic",
+            source="cam-1",
+            target="oem:generic",
             relationship=RelationshipType.OEM_FAMILY_OF,
             evidence="banner and firmware strings",
         )
     )
     g.add_relationship(
         Relationship(
-            source="cam-1", target="soc:hi3516",
+            source="cam-1",
+            target="soc:hi3516",
             relationship=RelationshipType.SOC_FAMILY_OF,
             evidence="SoC string in HTTP banner",
         )
@@ -144,11 +159,8 @@ def test_oem_firmware_soc_family_evidence_linking() -> None:
 
 def test_get_capabilities_for_asset() -> None:
     g = _graph()
-    g.add_asset(Asset(id="cam-1", type="camera", host="10.0.0.1",
-                      attributes={"capabilities": ["ptz"]}))
-    g.add_service(
-        Service(id="cam-1:80", asset_id="cam-1", port=80, protocol="http", name="http")
-    )
+    g.add_asset(Asset(id="cam-1", type="camera", host="10.0.0.1", attributes={"capabilities": ["ptz"]}))
+    g.add_service(Service(id="cam-1:80", asset_id="cam-1", port=80, protocol="http", name="http"))
     caps = g.get_capabilities_for_asset("cam-1")
     assert "http:80" in caps
     assert "ptz" in caps
@@ -158,8 +170,12 @@ def test_to_dict_serialization() -> None:
     g = _graph()
     g.add_asset(Asset(id="cam-1", type="camera", host="10.0.0.1"))
     g.add_relationship(
-        Relationship(source="cam-1", target="cam-1:80", relationship=RelationshipType.HOSTS_SERVICE,
-                     evidence="open port")
+        Relationship(
+            source="cam-1",
+            target="cam-1:80",
+            relationship=RelationshipType.HOSTS_SERVICE,
+            evidence="open port",
+        )
     )
     data = g.to_dict()
     assert data["counts"]["nodes"] >= 1

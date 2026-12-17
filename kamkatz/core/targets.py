@@ -11,8 +11,17 @@ _DASH_RANGE = re.compile(r"^(\d{1,3}(?:\.\d{1,3}){3})\s*-\s*(\d{1,3}(?:\.\d{1,3}
 #: RFC1918 + loopback + link-local + CGNAT, the ranges a lab engagement normally lives in
 PRIVATE_NETS = [
     ipaddress.ip_network(n)
-    for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
-              "169.254.0.0/16", "100.64.0.0/10", "fc00::/7", "::1/128", "fe80::/10")
+    for n in (
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "127.0.0.0/8",
+        "169.254.0.0/16",
+        "100.64.0.0/10",
+        "fc00::/7",
+        "::1/128",
+        "fe80::/10",
+    )
 ]
 
 
@@ -33,7 +42,7 @@ def _expand_dash(spec: str) -> list[str]:
     if not m:
         raise TargetError(f"not a dash range: {spec!r}")
     start_s, end_s = m.group(1), m.group(2)
-    if "." not in end_s:                      # 192.168.1.10-20 shorthand
+    if "." not in end_s:  # 192.168.1.10-20 shorthand
         end_s = start_s.rsplit(".", 1)[0] + "." + end_s
     start = ipaddress.IPv4Address(start_s)
     end = ipaddress.IPv4Address(end_s)
@@ -85,9 +94,7 @@ def iter_targets(specs: list[str], target_file: str | None = None) -> Iterator[s
         path = Path(target_file)
         if not path.is_file():
             raise TargetError(f"target file not found: {target_file}")
-        tokens.extend(
-            line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
-        )
+        tokens.extend(line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
     for token in tokens:
         for host in expand_one(token):
             if host not in seen:

@@ -37,11 +37,7 @@ VIVOTEK_PARAM_HINTS: dict[str, tuple[str, ...]] = {
 
 def _safe_pairs(text: str) -> dict[str, str]:
     """Parameter pairs with credential-like keys removed."""
-    return {
-        key: value
-        for key, value in parse_key_values(text).items()
-        if not is_secret_key(key)
-    }
+    return {key: value for key, value in parse_key_values(text).items() if not is_secret_key(key)}
 
 
 class VivotekAdapter(HttpVendorAdapter):
@@ -54,9 +50,7 @@ class VivotekAdapter(HttpVendorAdapter):
     device_roles = ("camera", "ptz", "nvr")
     transport_requirements = ("http", "https")
     documented_auth = "basic-or-digest"
-    endpoints = (
-        Endpoint(GETPARAM_PATH, "device-info", documented=True, auth="basic-or-digest"),
-    )
+    endpoints = (Endpoint(GETPARAM_PATH, "device-info", documented=True, auth="basic-or-digest"),)
     fingerprint_markers = (
         FingerprintMarker("header", "vivotek", 0.9),
         FingerprintMarker("path", "/cgi-bin/admin/getparam.cgi", 0.5),

@@ -174,9 +174,7 @@ def test_cmd_inspect_renders_counts(tmp_path):
     capture = tmp_path / "x.pcapng"
     write_pcapng(capture, [b"one", b"two"], timestamps=[1.0, 2.0])
     console, buffer = _console()
-    args = argparse.Namespace(
-        capture_handler="inspect", path=str(capture), root=str(tmp_path / "store")
-    )
+    args = argparse.Namespace(capture_handler="inspect", path=str(capture), root=str(tmp_path / "store"))
     assert cmd_capture(console, args) == 0
     output = buffer.getvalue()
     assert "pcapng" in output

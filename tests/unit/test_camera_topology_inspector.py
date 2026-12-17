@@ -176,9 +176,7 @@ def _provider(
 
 
 def test_management_endpoint_never_exposes_userinfo_or_query_tokens() -> None:
-    endpoint = ManagementEndpoint(
-        scheme="https", host=HOST, port=443, path="/login?token=super-secret"
-    )
+    endpoint = ManagementEndpoint(scheme="https", host=HOST, port=443, path="/login?token=super-secret")
     assert endpoint.redacted_url == f"https://{HOST}:443/login"
     assert "super-secret" not in endpoint.redacted_url
     with pytest.raises(ValueError, match="userinfo"):
@@ -220,12 +218,8 @@ def test_inspection_of_unvalidated_product_is_refused() -> None:
 
 
 def test_inspection_honors_read_only_scope_policy() -> None:
-    allowed = ScopePolicy(
-        _scope(action_classes=frozenset({ActionClass.READ_ONLY_NETWORK}))
-    )
-    inventory = RecorderInspector(
-        _provider(), registry=_registry(), policy=allowed
-    ).inspect()
+    allowed = ScopePolicy(_scope(action_classes=frozenset({ActionClass.READ_ONLY_NETWORK})))
+    inventory = RecorderInspector(_provider(), registry=_registry(), policy=allowed).inspect()
     assert inventory.asset_id == "vms-1"
 
 
@@ -295,9 +289,7 @@ def test_state_change_on_unvalidated_product_is_refused_before_policy() -> None:
 def test_audit_records_read_and_gated_write() -> None:
     audit = AuditLog()
     provider = _provider(handler=lambda action, value: "on")
-    inspector = RecorderInspector(
-        provider, registry=_registry(), policy=ScopePolicy(_scope()), audit=audit
-    )
+    inspector = RecorderInspector(provider, registry=_registry(), policy=ScopePolicy(_scope()), audit=audit)
     inspector.inspect()
     inspector.apply_state_change("set_recording", "on", confirm=True)
     assert [event.decision for event in audit.events] == ["allow", "allow"]

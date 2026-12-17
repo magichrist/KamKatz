@@ -127,10 +127,5 @@ def test_override_history_is_serialized() -> None:
 
 def test_band_mapping() -> None:
     assert VendorHypothesis(vendor_id="a").confidence_band == "unknown"
-    assert (
-        VendorHypothesis(vendor_id="a", confidence=Confidence.LIKELY).confidence_band == "high"
-    )
-    assert (
-        VendorHypothesis(vendor_id="a", confidence=Confidence.CONFIRMED).confidence_band
-        == "confirmed"
-    )
+    assert VendorHypothesis(vendor_id="a", confidence=Confidence.LIKELY).confidence_band == "high"
+    assert VendorHypothesis(vendor_id="a", confidence=Confidence.CONFIRMED).confidence_band == "confirmed"

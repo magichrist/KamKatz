@@ -39,12 +39,17 @@ def _svc(
 
 def _cap(ctype: CapabilityType, state: CapabilityState = CapabilityState.OBSERVED) -> Capability:
     return Capability(
-        capability_id="c", asset_id="a", capability_type=ctype, state=state,
-        evidence="e", confidence=1.0,
+        capability_id="c",
+        asset_id="a",
+        capability_type=ctype,
+        state=state,
+        evidence="e",
+        confidence=1.0,
     )
 
 
 # --- service-based signals ---------------------------------------------
+
 
 def test_rtsp_service_classifies_camera() -> None:
     clf = DeviceRoleClassifier()
@@ -88,6 +93,7 @@ def test_sip_classifies_intercom() -> None:
 
 # --- capability-based signals ------------------------------------------
 
+
 def test_ptz_capability_classifies_ptz() -> None:
     clf = DeviceRoleClassifier()
     result = clf.classify([], [_cap(CapabilityType.PTZ)], [])
@@ -114,6 +120,7 @@ def test_storage_capability_classifies_nvr() -> None:
 
 # --- unknown is a valid outcome ----------------------------------------
 
+
 def test_no_signals_returns_unknown() -> None:
     clf = DeviceRoleClassifier()
     result = clf.classify([_svc(9999, name="unknown", state=ServiceState.NOT_TESTED)], [], [])
@@ -129,6 +136,7 @@ def test_empty_returns_unknown() -> None:
 
 
 # --- confidence bounding ------------------------------------------------
+
 
 def test_confidence_bounded() -> None:
     clf = DeviceRoleClassifier()
@@ -151,10 +159,16 @@ def test_closed_service_contributes_less() -> None:
 
 # --- gateway / router signals -------------------------------------------
 
+
 def _obs(protocol: str = "ssdp", attributes: dict | None = None) -> Observation:
     return Observation(
-        observation_id="o", run_id="r", asset_id="a", protocol=protocol,
-        source_module=protocol, probe_id=protocol, attributes=attributes or {},
+        observation_id="o",
+        run_id="r",
+        asset_id="a",
+        protocol=protocol,
+        source_module=protocol,
+        probe_id=protocol,
+        attributes=attributes or {},
     )
 
 

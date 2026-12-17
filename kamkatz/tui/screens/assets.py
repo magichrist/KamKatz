@@ -156,8 +156,7 @@ class AssetsScreen(Screen):
         return [
             row
             for row in self.rows
-            if needle
-            in " ".join((row.asset_id, row.host, row.role, row.identity_candidate)).lower()
+            if needle in " ".join((row.asset_id, row.host, row.role, row.identity_candidate)).lower()
         ]
 
     @property
@@ -223,9 +222,9 @@ class AssetsScreen(Screen):
 
     def _render_table(self, rows: list[AssetRow], height: int) -> list[str]:
         widths = self._column_widths(self.width)
-        lines = ["  " + self.columns(
-            ("ASSET ID", "ROLE", "IDENTITY", "CONF", "SERVICES", "LAST SEEN"), widths
-        )]
+        lines = [
+            "  " + self.columns(("ASSET ID", "ROLE", "IDENTITY", "CONF", "SERVICES", "LAST SEEN"), widths)
+        ]
         start, end = self._visible_rows(len(rows), height)
         for index in range(start, end):
             row = rows[index]

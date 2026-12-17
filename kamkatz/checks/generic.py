@@ -91,11 +91,7 @@ async def rtsp_probe(ctx: CheckContext) -> list[Finding]:
     for svc in ctx.device.services:
         if svc.name != "rtsp":
             continue
-        out.extend(
-            await discover_streams(
-                ctx.device, svc.port, ctx.cfg, credentials=ctx.credentials
-            )
-        )
+        out.extend(await discover_streams(ctx.device, svc.port, ctx.cfg, credentials=ctx.credentials))
     return out
 
 
@@ -139,9 +135,7 @@ async def unauth_admin(ctx: CheckContext) -> list[Finding]:
         # A server that answers a URL which cannot exist with the same page it
         # serves for real paths leaks no information through 200 responses.
         dummy = await ctx.probe.get(base + "/kamkatz-probe-nonexistent-page-9f3c1a")
-        catch_all = (
-            dummy.text[:4000] if dummy is not None and dummy.status_code == 200 else None
-        )
+        catch_all = dummy.text[:4000] if dummy is not None and dummy.status_code == 200 else None
         for path in _ADMIN_PATHS:
             resp = await ctx.probe.get(base + path)
             if resp is None or resp.status_code != 200:
@@ -155,8 +149,7 @@ async def unauth_admin(ctx: CheckContext) -> list[Finding]:
                 ctx.finding(
                     severity=Severity.CRITICAL,
                     confidence=Confidence.CONFIRMED,
-                    evidence=f"anonymous GET {path} returned configuration data "
-                    f"({len(resp.content)} bytes)",
+                    evidence=f"anonymous GET {path} returned configuration data ({len(resp.content)} bytes)",
                     matched_at=base + path,
                     port=port_of(base),
                     tags=["auth-bypass", "info-leak"],
@@ -183,9 +176,7 @@ def _looks_like_config(text: str) -> bool:
         return False
     if "password" in lowered and "login" in lowered:
         return False
-    structural = bool(
-        _CFG_SECTION.search(text) or _CFG_PAIR.search(text) or "<?xml" in lowered[:200]
-    )
+    structural = bool(_CFG_SECTION.search(text) or _CFG_PAIR.search(text) or "<?xml" in lowered[:200])
     if not structural:
         return False
     markers = ("user", "pass", "admin", "ssid")

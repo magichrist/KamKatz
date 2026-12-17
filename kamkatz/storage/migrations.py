@@ -134,13 +134,9 @@ def migrate_document(
     if current not in SUPPORTED_SCHEMA_VERSIONS:
         supported = ", ".join(str(item) for item in sorted(SUPPORTED_SCHEMA_VERSIONS))
         direction = " (newer than this build supports)" if current > max(SUPPORTED_SCHEMA_VERSIONS) else ""
-        raise SchemaVersionError(
-            f"unsupported schema_version {current}{direction} (supported: {supported})"
-        )
+        raise SchemaVersionError(f"unsupported schema_version {current}{direction} (supported: {supported})")
     if current > target:
-        raise SchemaVersionError(
-            f"cannot downgrade schema_version {current} to {target}: fields may be lost"
-        )
+        raise SchemaVersionError(f"cannot downgrade schema_version {current} to {target}: fields may be lost")
     working = copy.deepcopy(dict(document))
     while current < target:
         migration = SCHEMA_MIGRATIONS.get((current, current + 1))
@@ -287,9 +283,7 @@ def _prepare_documents(values: Any, *, kind: str, schema_version: int, section: 
     for item in _as_items(values, section=section):
         data = item.to_dict() if hasattr(item, "to_dict") else item
         if not isinstance(data, Mapping):
-            raise BundleError(
-                f"{section} document must be a mapping, got {type(data).__name__}"
-            )
+            raise BundleError(f"{section} document must be a mapping, got {type(data).__name__}")
         document = copy.deepcopy(dict(data))
         current = _document_version(document)
         if current > schema_version:
@@ -322,9 +316,7 @@ def _build_manifest(
             values = [values]
         counts[section] = len(values)
         for index, item in enumerate(values):
-            documents.append(
-                {"section": section, "index": index, "sha256": _document_digest(item)}
-            )
+            documents.append({"section": section, "index": index, "sha256": _document_digest(item)})
     return {
         "format": BUNDLE_FORMAT,
         "schema_version": schema_version,
@@ -353,9 +345,7 @@ def export_bundle(
         raise SchemaVersionError(f"unsupported bundle schema_version {version} (supported: {supported})")
     sections = {
         "runs": _prepare_documents(runs, kind="run", schema_version=version, section="runs"),
-        "assets": _prepare_documents(
-            assets, kind="inventory", schema_version=version, section="assets"
-        ),
+        "assets": _prepare_documents(assets, kind="inventory", schema_version=version, section="assets"),
         "evidence_manifest": (
             _prepare_documents(
                 [evidence_manifest],
@@ -454,8 +444,7 @@ def import_bundle(path: str | Path) -> Bundle:
         unsafe = iter_unsafe_paths(document.get(section))
         if unsafe:
             raise BundleError(
-                f"{source}: {section} contains an unsafe path {unsafe[0]!r}; "
-                "path traversal is rejected"
+                f"{source}: {section} contains an unsafe path {unsafe[0]!r}; path traversal is rejected"
             )
     return Bundle(
         schema_version=version,

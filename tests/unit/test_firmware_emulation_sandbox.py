@@ -100,16 +100,12 @@ def test_snapshot_and_revert_are_enabled_by_default(tmp_path) -> None:
     plan = plan_emulation(_request(tmp_path, enabled=True), qemu_lookup=_fake_qemu)
     assert plan.snapshot is True
     assert "-snapshot" in plan.arguments
-    no_snapshot = plan_emulation(
-        _request(tmp_path, enabled=True, snapshot=False), qemu_lookup=_fake_qemu
-    )
+    no_snapshot = plan_emulation(_request(tmp_path, enabled=True, snapshot=False), qemu_lookup=_fake_qemu)
     assert "-snapshot" not in no_snapshot.arguments
 
 
 def test_resource_limits_are_in_the_plan_and_passed_to_the_runner(tmp_path) -> None:
-    limits = EmulationLimits(
-        cpus=2, memory_mb=512, disk_mb=1024, max_processes=64, timeout_seconds=30
-    )
+    limits = EmulationLimits(cpus=2, memory_mb=512, disk_mb=1024, max_processes=64, timeout_seconds=30)
     captured = {}
 
     def runner(cmd, *, timeout, log_path, limits, env):

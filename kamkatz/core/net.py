@@ -19,21 +19,86 @@ from ..scope.models import ActionClass
 
 #: ports that matter on camera / NVR / DVR gear, in roughly descending usefulness
 CAMERA_PORTS: tuple[int, ...] = (
-    80, 443, 554, 8000, 8080, 8443, 37777, 34567, 8899, 81, 82, 83, 88, 8081, 8090,
-    9000, 10000, 5000, 7001, 2000, 3702, 1935, 8554, 6036, 9527, 8200, 49152,
-    23, 22, 21, 5060, 8291, 4567, 8888, 60001,
+    80,
+    443,
+    554,
+    8000,
+    8080,
+    8443,
+    37777,
+    34567,
+    8899,
+    81,
+    82,
+    83,
+    88,
+    8081,
+    8090,
+    9000,
+    10000,
+    5000,
+    7001,
+    2000,
+    3702,
+    1935,
+    8554,
+    6036,
+    9527,
+    8200,
+    49152,
+    23,
+    22,
+    21,
+    5060,
+    8291,
+    4567,
+    8888,
+    60001,
 )
 #: the fast sweep used when the operator does not care about exotic services
 QUICK_PORTS: tuple[int, ...] = (80, 443, 554, 8000, 8080, 8443, 37777, 34567, 88, 8899)
 
 PORT_NAMES: dict[int, str] = {
-    1755: "mms", 1936: "rtmp", 1937: "rtmp", 2323: "telnet", 10554: "rtsp",
-    21: "ftp", 22: "ssh", 23: "telnet", 80: "http", 81: "http", 82: "http", 83: "http",
-    88: "http", 443: "https", 554: "rtsp", 1935: "rtmp", 2000: "http", 3702: "ws-discovery",
-    4567: "dvrip", 5000: "http", 5060: "sip", 6036: "hikvision-sdk", 7001: "http",
-    8000: "http", 8080: "http", 8081: "http", 8090: "http", 8200: "http", 8291: "winbox",
-    8443: "https", 8554: "rtsp", 8888: "http", 8899: "dvrip", 9000: "http", 9527: "http",
-    10000: "http", 34567: "dvrip", 37777: "dahua-dvrip", 49152: "http", 60001: "http",
+    1755: "mms",
+    1936: "rtmp",
+    1937: "rtmp",
+    2323: "telnet",
+    10554: "rtsp",
+    21: "ftp",
+    22: "ssh",
+    23: "telnet",
+    80: "http",
+    81: "http",
+    82: "http",
+    83: "http",
+    88: "http",
+    443: "https",
+    554: "rtsp",
+    1935: "rtmp",
+    2000: "http",
+    3702: "ws-discovery",
+    4567: "dvrip",
+    5000: "http",
+    5060: "sip",
+    6036: "hikvision-sdk",
+    7001: "http",
+    8000: "http",
+    8080: "http",
+    8081: "http",
+    8090: "http",
+    8200: "http",
+    8291: "winbox",
+    8443: "https",
+    8554: "rtsp",
+    8888: "http",
+    8899: "dvrip",
+    9000: "http",
+    9527: "http",
+    10000: "http",
+    34567: "dvrip",
+    37777: "dahua-dvrip",
+    49152: "http",
+    60001: "http",
 }
 TLS_PORTS = {443, 8443, 9443, 4443, 7443}
 
@@ -46,17 +111,45 @@ def _span(start: int, end: int, step: int = 1) -> tuple[int, ...]:
 #: The wide profile is deliberately exhaustive: OEM firmware moves the web UI onto
 #: arbitrary high ports, and a camera found only on 60001 is still a camera.
 PORT_GROUPS: dict[str, tuple[int, ...]] = {
-    "web": (80, 443, 8443, *_span(81, 89), *_span(8000, 8010), *_span(8080, 8099),
-            *_span(8888, 8899), *_span(9000, 9010), *_span(9990, 9999)),
+    "web": (
+        80,
+        443,
+        8443,
+        *_span(81, 89),
+        *_span(8000, 8010),
+        *_span(8080, 8099),
+        *_span(8888, 8899),
+        *_span(9000, 9010),
+        *_span(9990, 9999),
+    ),
     "rtsp": (554, 8554, 10554, 1554, 2554, 3554, 4554, 5554, 6554, 7554, 9554),
     "rtmp": _span(1935, 1939),
     "onvif": _span(3702, 3710),
     "vendor": (*_span(37777, 37800), 34567, 8899, 9527, 6036, 4567, 5050, 8200),
     "mms": _span(1755, 1760),
     "remote": (21, 22, 23, 2323, 2222),
-    "misc": (25, 53, 110, 143, 993, 995, 1900, 5000, 5060, 7001, 8291, 10000, 49152, 60001,
-             *_span(1024, 1030), *_span(2000, 2005), *_span(3000, 3005),
-             *_span(4000, 4005), *_span(6000, 6010), *_span(7000, 7010)),
+    "misc": (
+        25,
+        53,
+        110,
+        143,
+        993,
+        995,
+        1900,
+        5000,
+        5060,
+        7001,
+        8291,
+        10000,
+        49152,
+        60001,
+        *_span(1024, 1030),
+        *_span(2000, 2005),
+        *_span(3000, 3005),
+        *_span(4000, 4005),
+        *_span(6000, 6010),
+        *_span(7000, 7010),
+    ),
     #: OEM firmware that parks its interface at a round high port
     "high": tuple(p for base in range(10000, 65001, 1000) for p in range(base, base + 6)),
 }
@@ -103,16 +196,16 @@ class NetConfig:
     connect_timeout: float = 2.0
     concurrency: int = 300
     host_concurrency: int = 64
-    concurrency_global: int = 0          # 0 = no global cap beyond host_concurrency
+    concurrency_global: int = 0  # 0 = no global cap beyond host_concurrency
     retries: int = 0
-    rate_delay: float = 0.0              # seconds to wait between requests per host
-    max_response_size: int = 1048576     # cap on any single response body (bytes)
-    follow_redirects: bool = False       # redirects must be re-authorized, not followed blindly
+    rate_delay: float = 0.0  # seconds to wait between requests per host
+    max_response_size: int = 1048576  # cap on any single response body (bytes)
+    follow_redirects: bool = False  # redirects must be re-authorized, not followed blindly
     allowed_hosts: tuple[str, ...] = ()  # empty = no host allowlist (scope layer decides)
     allowed_ports: tuple[int, ...] = ()  # empty = no port allowlist (scope layer decides)
     user_agent: str = "Mozilla/5.0 (compatible; KAMKATZ/0.1; authorized-assessment)"
     proxy: str | None = None
-    verify_tls: bool = False             # camera certs are self-signed essentially always
+    verify_tls: bool = False  # camera certs are self-signed essentially always
     #: Optional central policy gateway (kamkatz.network.NetworkPolicy).  When set,
     #: probes routed through this config must obtain a decision before connecting.
     policy: Any = None
@@ -181,9 +274,7 @@ async def tcp_connect(
 
     async def _connect() -> bool:
         try:
-            _, writer = await asyncio.wait_for(
-                asyncio.open_connection(host, port), timeout=timeout
-            )
+            _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
         except (OSError, asyncio.TimeoutError):
             return False
         writer.close()
@@ -191,9 +282,7 @@ async def tcp_connect(
             await writer.wait_closed()
         return True
 
-    return await _run_if_allowed(
-        policy, host, port, action_class, protocol, _connect, False
-    )
+    return await _run_if_allowed(policy, host, port, action_class, protocol, _connect, False)
 
 
 async def grab_banner(
@@ -211,9 +300,7 @@ async def grab_banner(
 
     async def _grab() -> str:
         try:
-            reader, writer = await asyncio.wait_for(
-                asyncio.open_connection(host, port), timeout=timeout
-            )
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
         except (OSError, asyncio.TimeoutError):
             return ""
         try:
@@ -229,9 +316,7 @@ async def grab_banner(
             with contextlib.suppress(Exception):
                 await writer.wait_closed()
 
-    return await _run_if_allowed(
-        policy, host, port, action_class, protocol, _grab, ""
-    )
+    return await _run_if_allowed(policy, host, port, action_class, protocol, _grab, "")
 
 
 async def raw_exchange(
@@ -249,9 +334,7 @@ async def raw_exchange(
 
     async def _exchange() -> bytes:
         try:
-            reader, writer = await asyncio.wait_for(
-                asyncio.open_connection(host, port), timeout=timeout
-            )
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
         except (OSError, asyncio.TimeoutError):
             return b""
         try:
@@ -265,9 +348,7 @@ async def raw_exchange(
             with contextlib.suppress(Exception):
                 await writer.wait_closed()
 
-    return await _run_if_allowed(
-        policy, host, port, action_class, protocol, _exchange, b""
-    )
+    return await _run_if_allowed(policy, host, port, action_class, protocol, _exchange, b"")
 
 
 def build_client(cfg: NetConfig, **kwargs: Any) -> httpx.AsyncClient:
@@ -424,9 +505,7 @@ class HttpProbe:
 
             scheme = _scheme_of(url)
             try:
-                async with self.policy.guard(
-                    host, self.action_class, protocol=scheme, port=port
-                ):
+                async with self.policy.guard(host, self.action_class, protocol=scheme, port=port):
                     if self._global_sem is not None:
                         async with self._global_sem:
                             return await self._send_once(method, url, **kwargs)

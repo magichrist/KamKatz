@@ -33,9 +33,7 @@ def _rootfs(tmp_path):
         "[system]\nadmin_user = admin\nadmin:admin\npassword = " + CONFIG_PASSWORD + "\n",
         encoding="utf-8",
     )
-    (root / "etc/shadow").write_text(
-        "root:$1$deadbeef$abcdefghij:19000:0:99999:7:::\n", encoding="utf-8"
-    )
+    (root / "etc/shadow").write_text("root:$1$deadbeef$abcdefghij:19000:0:99999:7:::\n", encoding="utf-8")
     (root / "etc/passwd").write_text(
         "root:x:0:0:root:/root:/bin/sh\ntest:x:0:0:test:/:/bin/sh\n", encoding="utf-8"
     )
@@ -170,9 +168,7 @@ def test_suspicious_vs_exploitable_distinction(tmp_path):
         advisory_id="ADV-1",
         cve="CVE-2024-0001",
         components=(ComponentSpec(name="openssl", version="1.2.3"),),
-        version_ranges=(
-            VersionRangeSpec(affected_from="1.0.0", fixed_from="2.0.0", scheme="semver"),
-        ),
+        version_ranges=(VersionRangeSpec(affected_from="1.0.0", fixed_from="2.0.0", scheme="semver"),),
     )
     correlation = correlate_security(
         [component], [advisory], firmware_sha256=FW_HASH, reachable_names={"openssl"}
@@ -222,9 +218,7 @@ def test_yara_match_keeps_rule_provenance(tmp_path):
 
     def fake_run(argv, **kwargs):
         assert argv[0] == "yara"
-        return subprocess.CompletedProcess(
-            argv, 0, stdout=f"demo {root / 'etc/x.conf'}\n", stderr=""
-        )
+        return subprocess.CompletedProcess(argv, 0, stdout=f"demo {root / 'etc/x.conf'}\n", stderr="")
 
     result = run_yara(root, rules, firmware_sha256=FW_HASH, which=lambda _n: "/usr/bin/yara", run=fake_run)
     assert result.available is True

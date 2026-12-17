@@ -93,9 +93,7 @@ _CONSOLE_SHELL_RE = re.compile(
     r"^\s*(?:ttyS0|ttyAMA0|console|tty\w+)?::(?:respawn|askfirst|sysinit):.*"
     r"(?:/bin/sh\b|[-/]sh\b)"
 )
-_SERIAL_GETTY_RE = re.compile(
-    r"^\s*(?:ttyS0|ttyAMA0|ttyO0|ttyMSM0)\b.*(?:getty|login|/bin/sh)"
-)
+_SERIAL_GETTY_RE = re.compile(r"^\s*(?:ttyS0|ttyAMA0|ttyO0|ttyMSM0)\b.*(?:getty|login|/bin/sh)")
 _SERIAL_CONSOLE_RE = re.compile(r"\bconsole\s*=\s*ttyS0\b")
 
 _PEM_BEGIN_RE = re.compile(r"-----BEGIN (?P<label>[A-Z0-9 ]+?)-----")
@@ -257,9 +255,7 @@ def _iter_files(root: Path):
         return
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         directory = Path(dirpath)
-        dirnames[:] = sorted(
-            name for name in dirnames if not (directory / name).is_symlink()
-        )
+        dirnames[:] = sorted(name for name in dirnames if not (directory / name).is_symlink())
         for name in sorted(filenames):
             path = directory / name
             if path.is_symlink():
@@ -344,9 +340,7 @@ def _is_placeholder(value: str) -> bool:
     return folded in {"none", "null", "nil", "empty", "true", "false", "on", "off"}
 
 
-def _scan_secret_line(
-    rel: str, basename: str, line: str, lineno: int, state: _State
-) -> None:
+def _scan_secret_line(rel: str, basename: str, line: str, lineno: int, state: _State) -> None:
     stripped = line.strip()
     if not stripped or stripped.startswith("#") or stripped.startswith("//"):
         return
@@ -395,9 +389,7 @@ def _scan_secret_line(
         state.add(_finding("weak_crypto", rel, lineno, weak.group(0), "low"))
 
 
-def _scan_account_line(
-    rel: str, basename: str, line: str, lineno: int, state: _State
-) -> None:
+def _scan_account_line(rel: str, basename: str, line: str, lineno: int, state: _State) -> None:
     fields = line.split(":")
     if len(fields) < 2:
         return
@@ -441,9 +433,7 @@ def _scan_debug_path(rel: str, state: _State) -> None:
         state.dropbear_seen = rel
 
 
-def _scan_debug_line(
-    rel: str, basename: str, line: str, lineno: int, state: _State
-) -> None:
+def _scan_debug_line(rel: str, basename: str, line: str, lineno: int, state: _State) -> None:
     stripped = line.strip()
     if not stripped or stripped.startswith("#"):
         return
@@ -464,14 +454,8 @@ def _scan_debug_line(
             )
         )
     if _CONSOLE_SHELL_RE.match(line):
-        state.add(
-            _finding("debug_interface", rel, lineno, "console-shell", "high")
-        )
+        state.add(_finding("debug_interface", rel, lineno, "console-shell", "high"))
     if _SERIAL_GETTY_RE.match(line):
-        state.add(
-            _finding("debug_interface", rel, lineno, "serial-console-getty", "medium")
-        )
+        state.add(_finding("debug_interface", rel, lineno, "serial-console-getty", "medium"))
     if _SERIAL_CONSOLE_RE.search(line):
-        state.add(
-            _finding("debug_interface", rel, lineno, "serial-console", "medium")
-        )
+        state.add(_finding("debug_interface", rel, lineno, "serial-console", "medium"))

@@ -156,9 +156,7 @@ class OfflineReplayResult:
 
     def all_result_ids(self) -> tuple[str, ...]:
         """Every evidence id, in stable order."""
-        return tuple(
-            sorted((*self.observation_ids, *self.stream_ids, *self.finding_ids))
-        )
+        return tuple(sorted((*self.observation_ids, *self.stream_ids, *self.finding_ids)))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -239,9 +237,7 @@ class OfflineReplay:
         """Analyze ``capture_path`` and return a deterministic result."""
         effective = selection or OfflineSelection()
         pace = parse_speed(speed)
-        report = self._analyzer.analyze(
-            capture_path, selection=effective.to_traffic_selection()
-        )
+        report = self._analyzer.analyze(capture_path, selection=effective.to_traffic_selection())
         schedule = self.schedule(capture_path, selection=effective, speed=pace)
         parser_versions = tuple(sorted(report.parser_versions.items()))
         replay_id = stable_id(
@@ -346,9 +342,7 @@ class OfflineReplay:
                 else {}
             )
             prior_ids = {
-                str(item)
-                for key in ("observations", "streams", "findings")
-                for item in prior.get(key, ())
+                str(item) for key in ("observations", "streams", "findings") for item in prior.get(key, ())
             }
         current_ids = set(current.all_result_ids())
         current_versions = dict(current.parser_versions)

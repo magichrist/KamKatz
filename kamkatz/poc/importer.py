@@ -118,16 +118,30 @@ _LICENSE_PATTERNS: tuple[tuple[str, str], ...] = (
 )
 _SIDE_EFFECT_PATTERNS: tuple[tuple[str, str], ...] = (
     ("reboots the device", r"\breboot|\brestart|\bpower.?cycle"),
-    ("changes configuration", r"\b(?:change|modify|write|overwrite)s? (?:the )?(?:device )?"
-                              r"(?:config|configuration|settings)"),
+    (
+        "changes configuration",
+        r"\b(?:change|modify|write|overwrite)s? (?:the )?(?:device )?"
+        r"(?:config|configuration|settings)",
+    ),
     ("creates files", r"\b(?:creates?|writes?) (?:a )?files?"),
     ("factory reset", r"\bfactory reset"),
     ("denial of service", r"\bdenial of service|\bdos\b|\bcrash|\bhang"),
     ("credential disclosure", r"\b(?:credential|password)s? (?:disclosure|leak|dump)"),
 )
 _NUCLEI_ONLY_KEYS = frozenset(
-    {"dns", "ssl", "tcp", "network", "headless", "code", "javascript", "file", "workflows",
-     "websocket", "whois"}
+    {
+        "dns",
+        "ssl",
+        "tcp",
+        "network",
+        "headless",
+        "code",
+        "javascript",
+        "file",
+        "workflows",
+        "websocket",
+        "whois",
+    }
 )
 _README_SUFFIXES = frozenset({"", ".md", ".markdown", ".rst", ".txt"})
 
@@ -272,9 +286,7 @@ def _services_in(text: str) -> list[str]:
 def _firmware_ranges_in(text: str) -> list[str]:
     ranges: list[str] = []
     for line in text.splitlines():
-        if re.search(r"\b(?:firmware|affected versions?|version)\b", line, re.I) and re.search(
-            r"\d", line
-        ):
+        if re.search(r"\b(?:firmware|affected versions?|version)\b", line, re.I) and re.search(r"\d", line):
             ranges.append(line.strip(" \t-#*")[:160])
     return _unique(ranges, limit=10)
 
@@ -340,8 +352,7 @@ class PoCImporter:
         files = list(self._iter_files(target))
         readmes = self._readme_metadata(files)
         return [
-            self.import_file(file_path, root=target, readme=readmes.get(file_path))
-            for file_path in files
+            self.import_file(file_path, root=target, readme=readmes.get(file_path)) for file_path in files
         ]
 
     def import_file(
@@ -372,9 +383,7 @@ class PoCImporter:
         readme_meta = readme or extract_readme_metadata(text)
         file_meta = extract_readme_metadata(text) if language == "markdown" else ReadmeMetadata()
 
-        cves = _unique(
-            [*readme_meta.cves, *file_meta.cves, *template.cves, *_CVE_RE.findall(text)]
-        )
+        cves = _unique([*readme_meta.cves, *file_meta.cves, *template.cves, *_CVE_RE.findall(text)])
         vendors = _unique([*readme_meta.vendors, *file_meta.vendors, *_vendors_in(relative.as_posix())])
         models = _unique([*readme_meta.models, *file_meta.models])
         services = _unique([*readme_meta.services, *file_meta.services])
@@ -421,9 +430,7 @@ class PoCImporter:
             execution=ExecutionMetadata(
                 language=language,
                 requires_network=bool(
-                    inspection.network_destinations
-                    or inspection.downloads
-                    or template.has_http
+                    inspection.network_destinations or inspection.downloads or template.has_http
                 ),
                 destinations=inspection.network_destinations[:20],
                 state_change=(
@@ -499,10 +506,7 @@ class PoCImporter:
     def _readme_metadata(self, files: list[Path]) -> dict[Path, ReadmeMetadata]:
         readmes: dict[Path, Path] = {}
         for file_path in files:
-            if (
-                file_path.name.lower().startswith("readme")
-                and file_path.suffix.lower() in _README_SUFFIXES
-            ):
+            if file_path.name.lower().startswith("readme") and file_path.suffix.lower() in _README_SUFFIXES:
                 readmes[file_path.parent] = file_path
         cache: dict[Path, ReadmeMetadata] = {}
         result: dict[Path, ReadmeMetadata] = {}
@@ -513,9 +517,7 @@ class PoCImporter:
                     if readme not in cache:
                         try:
                             cache[readme] = extract_readme_metadata(
-                                readme.read_text(encoding="utf-8", errors="replace")[
-                                    : self.max_file_bytes
-                                ]
+                                readme.read_text(encoding="utf-8", errors="replace")[: self.max_file_bytes]
                             )
                         except OSError:
                             cache[readme] = ReadmeMetadata()
@@ -594,8 +596,6 @@ class PoCImporter:
 
 
 def _artifact_id(relative: Path, root: Path | None) -> str:
-    parts = [root.name, *relative.parts] if root is not None and root.is_dir() else list(
-        relative.parts
-    )
+    parts = [root.name, *relative.parts] if root is not None and root.is_dir() else list(relative.parts)
     slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", "/".join(parts)).strip("-._").lower()
     return slug[:120] or "artifact"

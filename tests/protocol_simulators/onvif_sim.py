@@ -32,21 +32,13 @@ ANALYTICS_NS = "http://www.onvif.org/ver20/analytics/wsdl"
 RECORDING_NS = "http://www.onvif.org/ver10/recording/wsdl"
 REPLAY_NS = "http://www.onvif.org/ver10/replay/wsdl"
 DEVICEIO_NS = "http://www.onvif.org/ver10/deviceIO/wsdl"
-WSSEC_NS = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-wssecurity-secext-1.0.xsd"
-)
-WSSEC_UTIL_NS = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-wssecurity-utility-1.0.xsd"
-)
+WSSEC_NS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"
+WSSEC_UTIL_NS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd"
 PASSWORD_DIGEST_TYPE = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
 )
 NONCE_ENCODING = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-soap-message-security-1.0#Base64Binary"
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary"
 )
 
 #: service namespace fragment -> KAMKATZ service name
@@ -239,11 +231,15 @@ class ONVIFSimulator:
     ) -> str:
         endpoint = endpoint_reference or f"urn:uuid:{self.serial}"
         addresses = xaddrs if xaddrs is not None else [self.services["device"]]
-        scope_text = scopes if scopes is not None else (
-            f"onvif://www.onvif.org/type/video_encoder "
-            f"onvif://www.onvif.org/name/{self.model} "
-            f"onvif://www.onvif.org/profile/Streaming "
-            f"onvif://www.onvif.org/hardware/{self.hardware_id}"
+        scope_text = (
+            scopes
+            if scopes is not None
+            else (
+                f"onvif://www.onvif.org/type/video_encoder "
+                f"onvif://www.onvif.org/name/{self.model} "
+                f"onvif://www.onvif.org/profile/Streaming "
+                f"onvif://www.onvif.org/hardware/{self.hardware_id}"
+            )
         )
         return self._cap(
             '<?xml version="1.0" encoding="UTF-8"?>'
@@ -283,13 +279,10 @@ class ONVIFSimulator:
             "truncated": valid[: len(valid) // 2],
             "not-xml": "<html><body>ProbeMatch? no.</body></html>",
             "empty": "",
-            "no-body": (
-                f'<?xml version="1.0"?><s:Envelope xmlns:s="{SOAP_ENV_NS}">'
-                "<s:Header/></s:Envelope>"
-            ),
+            "no-body": (f'<?xml version="1.0"?><s:Envelope xmlns:s="{SOAP_ENV_NS}"><s:Header/></s:Envelope>'),
             "no-probe-matches": (
                 f'<?xml version="1.0"?><s:Envelope xmlns:s="{SOAP_ENV_NS}">'
-                "<s:Body><d:Hello xmlns:d=\""
+                '<s:Body><d:Hello xmlns:d="'
                 f'{WS_DISCOVERY_NS}"/></s:Body></s:Envelope>'
             ),
             "bad-metadata-version": self.probe_match_xml(metadata_version=-1).replace(
@@ -313,9 +306,7 @@ class ONVIFSimulator:
         datagrams: list[bytes] = [b"\x00not-a-soap-envelope\x00"] * max(0, delayed)
         if malformed_first:
             datagrams.append(self.malformed_probe_match("truncated").encode())
-        reply = (
-            self.probe_matches_multiple_xaddrs() if multiple_xaddrs else self.probe_match_xml()
-        )
+        reply = self.probe_matches_multiple_xaddrs() if multiple_xaddrs else self.probe_match_xml()
         datagrams.append(reply.encode())
         return datagrams[:MAX_DISCOVERY_DATAGRAMS]
 
@@ -349,11 +340,9 @@ class ONVIFSimulator:
         username = user if user is not None else self.username
         secret = password if password is not None else self.password
         nonce_b64 = base64.b64encode(nonce).decode()
-        digest = base64.b64encode(
-            hashlib.sha1(nonce + created.encode() + secret.encode()).digest()
-        ).decode()
+        digest = base64.b64encode(hashlib.sha1(nonce + created.encode() + secret.encode()).digest()).decode()
         return (
-            '<s:Header>'
+            "<s:Header>"
             f'<Security s:mustUnderstand="1" xmlns="{WSSEC_NS}">'
             "<UsernameToken>"
             f"<Username>{username}</Username>"
@@ -423,7 +412,7 @@ class ONVIFSimulator:
             f"<s:Value>{code}</s:Value>"
             f"<s:Subcode><s:Value>{subcode}</s:Value></s:Subcode>"
             "</s:Code>"
-            f"<s:Reason><s:Text xml:lang=\"en\">{reason}</s:Text></s:Reason>"
+            f'<s:Reason><s:Text xml:lang="en">{reason}</s:Text></s:Reason>'
             "</s:Fault>"
         )
         return self._cap(self._envelope(body))
@@ -450,11 +439,7 @@ class ONVIFSimulator:
                 "<Version><Major>2</Major><Minor>12</Minor></Version>"
                 "</Service>"
             )
-        body = (
-            f'<GetServicesResponse xmlns="{DEVICE_NS}">'
-            + "".join(entries)
-            + "</GetServicesResponse>"
-        )
+        body = f'<GetServicesResponse xmlns="{DEVICE_NS}">' + "".join(entries) + "</GetServicesResponse>"
         return self._cap(self._envelope(body))
 
     def capabilities_response(self) -> str:
@@ -478,14 +463,8 @@ class ONVIFSimulator:
             f"onvif://www.onvif.org/name/{self.model}",
             "onvif://www.onvif.org/profile/Streaming",
         ]
-        inner = (
-            " ".join(scopes)
-            if inline
-            else "".join(f"<ScopeItem>{scope}</ScopeItem>" for scope in scopes)
-        )
-        body = (
-            f'<GetScopesResponse xmlns="{DEVICE_NS}"><Scopes>{inner}</Scopes></GetScopesResponse>'
-        )
+        inner = " ".join(scopes) if inline else "".join(f"<ScopeItem>{scope}</ScopeItem>" for scope in scopes)
+        body = f'<GetScopesResponse xmlns="{DEVICE_NS}"><Scopes>{inner}</Scopes></GetScopesResponse>'
         return self._cap(self._envelope(body))
 
     def profiles_response(self) -> str:
@@ -498,13 +477,13 @@ class ONVIFSimulator:
                 '<Source token="vs1"/>'
                 "</VideoSourceConfiguration>"
                 '<VideoEncoderConfiguration token="vec1" name="Encoder">'
-                f'<Encoding>{profile["encoding"]}</Encoding>'
+                f"<Encoding>{profile['encoding']}</Encoding>"
                 "<Resolution>"
-                f'<Width>{profile["width"]}</Width>'
-                f'<Height>{profile["height"]}</Height>'
+                f"<Width>{profile['width']}</Width>"
+                f"<Height>{profile['height']}</Height>"
                 "</Resolution>"
                 "<RateControl>"
-                f'<BitrateLimit>{profile["bitrate"]}</BitrateLimit>'
+                f"<BitrateLimit>{profile['bitrate']}</BitrateLimit>"
                 "</RateControl>"
                 "</VideoEncoderConfiguration>"
                 '<PTZConfiguration token="ptz1" name="PTZ">'
@@ -512,11 +491,7 @@ class ONVIFSimulator:
                 "</PTZConfiguration>"
                 f"</{element}>"
             )
-        body = (
-            f'<GetProfilesResponse xmlns="{MEDIA_NS}">'
-            + "".join(profiles)
-            + "</GetProfilesResponse>"
-        )
+        body = f'<GetProfilesResponse xmlns="{MEDIA_NS}">' + "".join(profiles) + "</GetProfilesResponse>"
         return self._cap(self._envelope(body))
 
     def stream_uri_response(self, token: str = "profile_1") -> str:

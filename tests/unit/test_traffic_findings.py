@@ -232,9 +232,7 @@ def test_cleartext_credential_finding_requires_authorization():
     observation = _credential_observation()
     unauthorized = derive_findings(FindingContext(observations=[observation]))
     assert not [item for item in unauthorized if "authorization header" in item.title]
-    authorized = derive_findings(
-        FindingContext(observations=[observation], authorized_credentials=True)
-    )
+    authorized = derive_findings(FindingContext(observations=[observation], authorized_credentials=True))
     matching = [item for item in authorized if "authorization header" in item.title]
     assert len(matching) == 1
     assert matching[0].category is FindingCategory.EXPOSURE
@@ -244,7 +242,5 @@ def test_cleartext_credential_finding_requires_authorization():
 def test_no_credential_finding_without_visible_header():
     flow = FlowKey(Endpoint(CLIENT, 50000), Endpoint(CAMERA, 80), 6)
     observation = _observation("http", flow, details={"headers": {"host": "camera"}})
-    findings = derive_findings(
-        FindingContext(observations=[observation], authorized_credentials=True)
-    )
+    findings = derive_findings(FindingContext(observations=[observation], authorized_credentials=True))
     assert not [item for item in findings if "authorization header" in item.title]

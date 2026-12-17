@@ -143,9 +143,7 @@ def test_name_only_match_does_not_create_correlation() -> None:
 def test_correlate_inventory_uses_network_facing_names() -> None:
     inventory = FirmwareInventory(
         source_sha256="e" * 64,
-        web_servers=(
-            ComponentEvidence(name="httpd", evidence_path="usr/sbin/httpd"),
-        ),
+        web_servers=(ComponentEvidence(name="httpd", evidence_path="usr/sbin/httpd"),),
         components=(_component(name="httpd", identifier="pkg:generic/httpd@1.2.3"),),
     )
     advisory = _advisory(components=(ComponentSpec(name="httpd", version="1.2.3"),))

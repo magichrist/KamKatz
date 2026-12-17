@@ -486,9 +486,7 @@ def plan_emulation(
     if kernel is None:
         limitations.append("no kernel was supplied; many firmware images will not boot")
     if isolated:
-        limitations.append(
-            "isolated virtual network only: no external DNS or internet is provided"
-        )
+        limitations.append("isolated virtual network only: no external DNS or internet is provided")
     else:
         limitations.append("no network device is attached (default)")
 
@@ -686,9 +684,7 @@ def run_emulation(
             "missing peripherals were observed"
         )
     if observations.missing_peripherals:
-        limitations.append(
-            f"missing peripherals: {', '.join(observations.missing_peripherals[:10])}"
-        )
+        limitations.append(f"missing peripherals: {', '.join(observations.missing_peripherals[:10])}")
 
     if execution.timed_out:
         success: bool | None = False

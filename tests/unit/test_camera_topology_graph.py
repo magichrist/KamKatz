@@ -8,7 +8,6 @@ from kamkatz.camera.topology.graph import TopologyGraph
 from kamkatz.camera.topology.inventory import (
     Channel,
     ManagementEndpoint,
-    ProductInfo,
     RecorderInventory,
     TlsPosture,
 )
@@ -77,9 +76,7 @@ def test_missing_evidence_is_rejected() -> None:
 def test_confidence_must_be_in_range(confidence: float) -> None:
     graph = TopologyGraph()
     with pytest.raises(ValueError, match="confidence"):
-        graph.add_relationship(
-            "a", "b", RelationshipType.STREAMS_TO, evidence="e", confidence=confidence
-        )
+        graph.add_relationship("a", "b", RelationshipType.STREAMS_TO, evidence="e", confidence=confidence)
 
 
 def test_invalid_observation_time_is_rejected() -> None:

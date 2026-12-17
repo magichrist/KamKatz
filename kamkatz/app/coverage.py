@@ -119,11 +119,7 @@ def _profiles_by_id(registry: Any) -> dict[str, VendorProfile]:
     if profiles_attr is not None:
         return _profiles_by_id(profiles_attr)
     if isinstance(registry, Iterable) and not isinstance(registry, (str, bytes)):
-        return {
-            profile.profile_id: profile
-            for profile in registry
-            if getattr(profile, "profile_id", None)
-        }
+        return {profile.profile_id: profile for profile in registry if getattr(profile, "profile_id", None)}
     return {}
 
 
@@ -213,8 +209,7 @@ def render_coverage_matrix(rows: Iterable[CoverageMatrix]) -> str:
     if not body:
         return "no vendor profiles"
     widths = [
-        max(len(headers[index]), *(len(_cell(line[index])) for line in body))
-        for index in range(len(headers))
+        max(len(headers[index]), *(len(_cell(line[index])) for line in body)) for index in range(len(headers))
     ]
 
     def line(values: tuple[Any, ...]) -> str:
@@ -240,7 +235,6 @@ def coverage_summary(rows: Iterable[CoverageMatrix]) -> dict[str, Any]:
         "with_device_fixture": sum(1 for row in rows if row.device_fixture),
         "physical_lab": dict(PHYSICAL_LAB),
         "coverage_claim": (
-            "partial: counts describe measured combinations only; "
-            "they never imply complete coverage"
+            "partial: counts describe measured combinations only; they never imply complete coverage"
         ),
     }

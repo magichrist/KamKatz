@@ -85,8 +85,13 @@ def test_stack_banner_review_respects_only(scan):
     result = scan(only=["stack_banner_review"])
     sources = _sources(result)
     assert "stack_banner_review" in sources
-    check_sources = {"hikvision-auth-bypass", "unauth-snapshot", "hikvision-isapi-info",
-                     "default-credentials", "hikvision-webdav-rce"}
+    check_sources = {
+        "hikvision-auth-bypass",
+        "unauth-snapshot",
+        "hikvision-isapi-info",
+        "default-credentials",
+        "hikvision-webdav-rce",
+    }
     assert not (sources & check_sources), f"filtered checks still ran: {sources & check_sources}"
 
 

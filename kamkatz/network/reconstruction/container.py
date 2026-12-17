@@ -94,7 +94,7 @@ def _psi_section(table_id: int, body: bytes) -> bytes:
 def _pat_section() -> bytes:
     body = (
         PROGRAM_NUMBER.to_bytes(2, "big")
-        + b"\xC1"  # reserved '11', version 0, current_next 1
+        + b"\xc1"  # reserved '11', version 0, current_next 1
         + b"\x00\x00"  # section_number, last_section_number
         + PROGRAM_NUMBER.to_bytes(2, "big")
         + (0xE000 | PID_PMT).to_bytes(2, "big")
@@ -105,13 +105,13 @@ def _pat_section() -> bytes:
 def _pmt_section(stream_type: int) -> bytes:
     body = (
         PROGRAM_NUMBER.to_bytes(2, "big")
-        + b"\xC1"
+        + b"\xc1"
         + b"\x00\x00"
         + (0xE000 | PID_VIDEO).to_bytes(2, "big")  # PCR PID
-        + b"\xF0\x00"  # program_info_length
+        + b"\xf0\x00"  # program_info_length
         + bytes([stream_type])
         + (0xE000 | PID_VIDEO).to_bytes(2, "big")
-        + b"\xF0\x00"  # ES_info_length
+        + b"\xf0\x00"  # ES_info_length
     )
     return _psi_section(0x02, body)
 
@@ -166,7 +166,7 @@ class _TsWriter:
         payload = b"\x00" + section  # pointer_field
         if len(payload) > 184:
             raise MuxingError("PSI section does not fit in one transport packet")
-        payload += b"\xFF" * (184 - len(payload))
+        payload += b"\xff" * (184 - len(payload))
         self._emit(pid, payload, pusi=True)
 
     def emit_pes(self, pid: int, pes: bytes, *, pcr: int) -> None:
@@ -186,13 +186,9 @@ class _TsWriter:
                 adaptation_length = 183 - len(chunk)
                 if want_pcr:
                     body = b"\x10" + _encode_pcr(pcr)
-                    adaptation = (
-                        bytes([adaptation_length])
-                        + body
-                        + b"\xFF" * (adaptation_length - len(body))
-                    )
+                    adaptation = bytes([adaptation_length]) + body + b"\xff" * (adaptation_length - len(body))
                 else:
-                    adaptation = bytes([adaptation_length]) + b"\xFF" * adaptation_length
+                    adaptation = bytes([adaptation_length]) + b"\xff" * adaptation_length
             self._emit(pid, chunk, pusi=first, afc=afc, adaptation=adaptation)
             first = False
 
@@ -265,13 +261,9 @@ def mux_mpegts(
     units = [unit for unit in access_units if unit.complete and unit.nal_units]
     if not units:
         return MuxResult(reason="no complete access units to mux")
-    parameter_sets = collect_parameter_sets(
-        (nal for unit in units for nal in unit.nal_units), codec
-    )
+    parameter_sets = collect_parameter_sets((nal for unit in units for nal in unit.nal_units), codec)
     missing = sorted(
-        nal_type
-        for nal_type in required_parameter_set_types(codec)
-        if not parameter_sets.get(nal_type)
+        nal_type for nal_type in required_parameter_set_types(codec) if not parameter_sets.get(nal_type)
     )
     if missing:
         names = ", ".join(_PARAMETER_SET_NAMES.get(item, str(item)) for item in missing)
@@ -316,9 +308,7 @@ class MpegTsInfo:
 
     @property
     def video_pids(self) -> list[int]:
-        return sorted(
-            pid for pid, stream_type in self.stream_types.items() if stream_type in (0x1B, 0x24)
-        )
+        return sorted(pid for pid, stream_type in self.stream_types.items() if stream_type in (0x1B, 0x24))
 
 
 def _section_at(payload: bytes, info: MpegTsInfo, label: str) -> bytes | None:
@@ -442,13 +432,7 @@ def parse_mpegts(data: bytes) -> MpegTsInfo:
                 flags = packet[offset]
                 if flags & 0x10 and adaptation_length >= 7:
                     raw = packet[offset + 1 : offset + 7]
-                    base = (
-                        (raw[0] << 25)
-                        | (raw[1] << 17)
-                        | (raw[2] << 9)
-                        | (raw[3] << 1)
-                        | (raw[4] >> 7)
-                    )
+                    base = (raw[0] << 25) | (raw[1] << 17) | (raw[2] << 9) | (raw[3] << 1) | (raw[4] >> 7)
                     info.pcr_values.append(base)
                 offset += adaptation_length
         if not afc & 0x01:

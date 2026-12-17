@@ -432,9 +432,11 @@ class ReconstructionReport:
         if not self.stream_id:
             raise ReconstructionError("stream_id must not be empty")
         object.__setattr__(self, "capture_sha256", _require_sha256(self.capture_sha256, "capture sha256"))
-        object.__setattr__(self, "artifact_sha256", _require_sha256(
-            self.artifact_sha256, "artifact sha256", allow_empty=True
-        ))
+        object.__setattr__(
+            self,
+            "artifact_sha256",
+            _require_sha256(self.artifact_sha256, "artifact sha256", allow_empty=True),
+        )
         if self.packets_observed < 0 or self.packets_used < 0:
             raise ReconstructionError("packet counters must be non-negative")
         if not 0.0 <= self.coverage <= 1.0:
@@ -465,9 +467,7 @@ class ReconstructionReport:
             "duplicates": self.duplicates,
             "reordered": self.reordered,
             "sequence_restarts": self.sequence_restarts,
-            "timestamp_discontinuities": [
-                item.to_dict() for item in self.timestamp_discontinuities
-            ],
+            "timestamp_discontinuities": [item.to_dict() for item in self.timestamp_discontinuities],
             "access_units": self.access_units,
             "complete_access_units": self.complete_access_units,
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],

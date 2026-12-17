@@ -89,9 +89,7 @@ async def test_family_is_not_dahua_or_hikvision() -> None:
 
 
 async def test_inspect_parses_lapi_device_info() -> None:
-    fetcher = FakeFetcher(
-        {BASE + DEVICE_INFO_PATH: _response(200, LAPI_BODY, {"Server": "Uniview-Web"})}
-    )
+    fetcher = FakeFetcher({BASE + DEVICE_INFO_PATH: _response(200, LAPI_BODY, {"Server": "Uniview-Web"})})
     result = await UniviewAdapter(fetch=fetcher).inspect(TARGET)
 
     assert result.reachable is True

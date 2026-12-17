@@ -33,9 +33,20 @@ def _quiet(*extra: str) -> list[str]:
 
 def test_spec_command_families_are_wired() -> None:
     for name in (
-        "scan", "assess", "discover", "inspect", "profile", "checks",
-        "protocols", "vendors", "firmware", "msf", "integrations",
-        "doctor", "version", "config",
+        "scan",
+        "assess",
+        "discover",
+        "inspect",
+        "profile",
+        "checks",
+        "protocols",
+        "vendors",
+        "firmware",
+        "msf",
+        "integrations",
+        "doctor",
+        "version",
+        "config",
     ):
         assert name in SUBCOMMANDS
 
@@ -241,9 +252,7 @@ def test_config_validate_rejects_malformed_toml(tmp_path: Path, capsys: pytest.C
     assert "invalid TOML" in capsys.readouterr().out
 
 
-def test_config_defaults_fill_only_unset_flags(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_config_defaults_fill_only_unset_flags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "kamkatz.toml").write_text(
         '[kamkatz]\noutdir = "from-config"\nprofile = "full"\ncreds = true\nconcurrency = 7\n',
@@ -288,9 +297,21 @@ def test_config_parsers_build() -> None:
 def test_removed_command_families_are_not_registered() -> None:
     """These families were deliberately removed; they must stay unavailable."""
     for name in (
-        "plan", "scope", "export", "import", "suppress", "release",
-        "assets", "data", "evidence", "inventory", "completion",
-        "nse", "poc", "targets", "templates",
+        "plan",
+        "scope",
+        "export",
+        "import",
+        "suppress",
+        "release",
+        "assets",
+        "data",
+        "evidence",
+        "inventory",
+        "completion",
+        "nse",
+        "poc",
+        "targets",
+        "templates",
     ):
         assert name not in SUBCOMMANDS
 
@@ -299,8 +320,20 @@ def test_removed_command_names_are_treated_as_targets() -> None:
     # They are no longer subcommands; an unrecognized token falls through to
     # the ordinary target parser instead of dispatching to a dead family.
     for name in (
-        "plan", "scope", "export", "import", "suppress", "release",
-        "assets", "data", "evidence", "inventory", "completion",
-        "nse", "poc", "targets", "templates",
+        "plan",
+        "scope",
+        "export",
+        "import",
+        "suppress",
+        "release",
+        "assets",
+        "data",
+        "evidence",
+        "inventory",
+        "completion",
+        "nse",
+        "poc",
+        "targets",
+        "templates",
     ):
         assert build_parser().parse_args([name]).targets == [name]

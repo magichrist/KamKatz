@@ -11,8 +11,9 @@ state-change requests so tests and callers can prove what was (not) mutated.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from .errors import ReadOnlyViolationError
 from .inventory import (
@@ -130,13 +131,9 @@ class StaticRecorderProvider:
 
     def apply_state_change(self, action: str, value: Any = None) -> StateChangeResult:
         if not self.writable:
-            raise ReadOnlyViolationError(
-                f"provider {self._asset_id!r} is read-only; refusing {action!r}"
-            )
+            raise ReadOnlyViolationError(f"provider {self._asset_id!r} is read-only; refusing {action!r}")
         readback = (
-            self.state_change_handler(action, value)
-            if self.state_change_handler is not None
-            else value
+            self.state_change_handler(action, value) if self.state_change_handler is not None else value
         )
         # Record only changes the handler accepted: a failed attempt is not an
         # applied mutation.

@@ -402,9 +402,7 @@ def _norm(value: str) -> str:
     return " ".join(str(value or "").split()).casefold()
 
 
-def compare_identities(
-    old: FirmwareIdentity, new: FirmwareIdentity
-) -> tuple[str, bool, bool, str]:
+def compare_identities(old: FirmwareIdentity, new: FirmwareIdentity) -> tuple[str, bool, bool, str]:
     """Classify the relationship between two firmware identities.
 
     Returns ``(comparison, informational, hardware_revision_verified, note)``.
@@ -451,8 +449,7 @@ def compare_identities(
         COMPARISON_SAME_MODEL,
         False,
         False,
-        "same model, but the hardware revision is not known on both sides; "
-        "revision identity is not proven",
+        "same model, but the hardware revision is not known on both sides; revision identity is not proven",
     )
 
 
@@ -479,12 +476,16 @@ def _component_delta(
     new_map = _component_versions(new_entries)
     old_names, new_names = set(old_map), set(new_map)
     added = tuple(
-        sorted((entry for entry in new_entries if entry.name in new_names - old_names),
-               key=lambda item: (item.name, item.version, item.source, item.evidence_path))
+        sorted(
+            (entry for entry in new_entries if entry.name in new_names - old_names),
+            key=lambda item: (item.name, item.version, item.source, item.evidence_path),
+        )
     )
     removed = tuple(
-        sorted((entry for entry in old_entries if entry.name in old_names - new_names),
-               key=lambda item: (item.name, item.version, item.source, item.evidence_path))
+        sorted(
+            (entry for entry in old_entries if entry.name in old_names - new_names),
+            key=lambda item: (item.name, item.version, item.source, item.evidence_path),
+        )
     )
     changed = tuple(
         ComponentChange(name, old_map[name], new_map[name])
@@ -560,22 +561,16 @@ def _describe_change(label: str, old_value: str, new_value: str) -> str:
 
 def diff_firmware(old: FirmwareSnapshot, new: FirmwareSnapshot) -> FirmwareDiff:
     """Compare two snapshots and return a deterministic, lineage-linked diff."""
-    comparison, informational, hardware_verified, note = compare_identities(
-        old.identity, new.identity
-    )
+    comparison, informational, hardware_verified, note = compare_identities(old.identity, new.identity)
 
     files_added, files_removed, files_changed = _file_delta(old.file_map(), new.file_map())
-    binaries_added, binaries_removed, binaries_changed = _file_delta(
-        old.binary_map(), new.binary_map()
-    )
+    binaries_added, binaries_removed, binaries_changed = _file_delta(old.binary_map(), new.binary_map())
     components_added, components_removed, components_changed = _component_delta(
         old.components, new.components
     )
     sbom_added, sbom_removed, sbom_changed = _component_delta(old.sbom, new.sbom)
     config_added, config_removed, config_changed = _config_delta(old, new)
-    findings_introduced, findings_fixed, findings_persisting = _finding_delta(
-        old.findings, new.findings
-    )
+    findings_introduced, findings_fixed, findings_persisting = _finding_delta(old.findings, new.findings)
 
     old_services, new_services = set(old.services), set(new.services)
     old_endpoints, new_endpoints = set(old.endpoints), set(new.endpoints)
@@ -682,9 +677,7 @@ def snapshot_from_rootfs(
 
     inventory = analyze_rootfs(root, max_files=max_files, max_bytes=max_bytes)
     if components is None:
-        components = tuple(
-            FirmwareComponent.from_sbom(component) for component in generate_sbom(root)
-        )
+        components = tuple(FirmwareComponent.from_sbom(component) for component in generate_sbom(root))
     if sbom is None:
         sbom = components
     limitations: list[str] = []
@@ -699,15 +692,9 @@ def snapshot_from_rootfs(
         components=components,
         sbom=sbom,
         services=_sorted_unique(services if services is not None else inventory.services),
-        config_files=_sorted_unique(
-            config_files if config_files is not None else inventory.config_files
-        ),
-        certificates=_sorted_unique(
-            certificates if certificates is not None else inventory.certificates
-        ),
-        private_keys=_sorted_unique(
-            private_keys if private_keys is not None else inventory.private_keys
-        ),
+        config_files=_sorted_unique(config_files if config_files is not None else inventory.config_files),
+        certificates=_sorted_unique(certificates if certificates is not None else inventory.certificates),
+        private_keys=_sorted_unique(private_keys if private_keys is not None else inventory.private_keys),
         endpoints=_sorted_unique(endpoints),
         findings=findings,
         rootfs_type=rootfs_type,
@@ -743,7 +730,5 @@ def snapshot_from_firmware(
                 file_type=artifact.file_type,
             ),
         ),
-        limitations=(
-            "only the raw firmware image was compared; extract it first to diff its rootfs",
-        ),
+        limitations=("only the raw firmware image was compared; extract it first to diff its rootfs",),
     )

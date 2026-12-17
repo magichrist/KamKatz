@@ -400,9 +400,7 @@ class TrafficRecord:
         for endpoint in endpoints:
             if not isinstance(endpoint, TrafficEndpoint):
                 raise CorrelationValidationError("endpoints must be TrafficEndpoint values")
-        unique_endpoints = {
-            (item.address, item.port, item.transport): item for item in endpoints
-        }
+        unique_endpoints = {(item.address, item.port, item.transport): item for item in endpoints}
         object.__setattr__(
             self,
             "endpoints",

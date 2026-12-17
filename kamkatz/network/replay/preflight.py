@@ -162,11 +162,7 @@ class PreflightReport:
     @property
     def state(self) -> ReplayState:
         """The job state this report implies."""
-        return (
-            ReplayState.READY_FOR_OPERATOR_CONFIRMATION
-            if self.passed
-            else ReplayState.PREFLIGHT_REJECTED
-        )
+        return ReplayState.READY_FOR_OPERATOR_CONFIRMATION if self.passed else ReplayState.PREFLIGHT_REJECTED
 
     @property
     def failed_checks(self) -> tuple[PreflightCheck, ...]:
@@ -272,9 +268,7 @@ class ReplayPreflight:
             return None
 
     # ------------------------------------------------------------------ public
-    def transmit_checks(
-        self, profile: LabProfile, environment: LabEnvironment
-    ) -> tuple[PreflightCheck, ...]:
+    def transmit_checks(self, profile: LabProfile, environment: LabEnvironment) -> tuple[PreflightCheck, ...]:
         """Interface and isolation gates re-evaluated immediately before sending.
 
         The transmit service calls this with the *fresh* environment facts it
@@ -311,9 +305,7 @@ class ReplayPreflight:
         try:
             capture_sha256, _size = hash_capture_file(capture)
         except OSError as exc:
-            checks.append(
-                PreflightCheck("source-capture", False, f"capture is unreadable: {exc}")
-            )
+            checks.append(PreflightCheck("source-capture", False, f"capture is unreadable: {exc}"))
         else:
             if manifest is not None:
                 if verify_capture(capture, manifest):
@@ -365,9 +357,7 @@ class ReplayPreflight:
             try:
                 inventory = capture_inventory(capture)
             except (PcapFormatError, OSError, ValueError) as exc:
-                checks.append(
-                    PreflightCheck("capture-inventory", False, f"capture cannot be parsed: {exc}")
-                )
+                checks.append(PreflightCheck("capture-inventory", False, f"capture cannot be parsed: {exc}"))
             else:
                 if inventory.truncated:
                     checks.append(
@@ -378,9 +368,7 @@ class ReplayPreflight:
                         )
                     )
                 elif inventory.packets == 0:
-                    checks.append(
-                        PreflightCheck("capture-inventory", False, "capture contains no packets")
-                    )
+                    checks.append(PreflightCheck("capture-inventory", False, "capture contains no packets"))
                 else:
                     checks.append(
                         PreflightCheck(
@@ -395,22 +383,14 @@ class ReplayPreflight:
         profile = self._resolve_profile(profile_id)
         if profile is None:
             checks.append(
-                PreflightCheck(
-                    "lab-profile", False, f"no approved lab profile named {profile_id!r}"
-                )
+                PreflightCheck("lab-profile", False, f"no approved lab profile named {profile_id!r}")
             )
         else:
-            checks.append(
-                PreflightCheck("lab-profile", True, f"resolved profile {profile.lab_id}")
-            )
+            checks.append(PreflightCheck("lab-profile", True, f"resolved profile {profile.lab_id}"))
             if profile.approved_at:
-                checks.append(
-                    PreflightCheck("profile-approval", True, f"approved at {profile.approved_at}")
-                )
+                checks.append(PreflightCheck("profile-approval", True, f"approved at {profile.approved_at}"))
             else:
-                checks.append(
-                    PreflightCheck("profile-approval", False, "profile has no approval timestamp")
-                )
+                checks.append(PreflightCheck("profile-approval", False, "profile has no approval timestamp"))
 
         environment: LabEnvironment | None = None
         if profile is not None:
@@ -456,16 +436,13 @@ class ReplayPreflight:
 
     # ------------------------------------------------------------------ gates
     @staticmethod
-    def _interface_checks(
-        profile: LabProfile, environment: LabEnvironment
-    ) -> list[PreflightCheck]:
+    def _interface_checks(profile: LabProfile, environment: LabEnvironment) -> list[PreflightCheck]:
         checks: list[PreflightCheck] = []
         expected = profile.expected_interface
         problems: list[str] = []
         if environment.interface_stable_id != profile.interface_stable_id:
             problems.append(
-                f"stable id {environment.interface_stable_id!r} != approved "
-                f"{profile.interface_stable_id!r}"
+                f"stable id {environment.interface_stable_id!r} != approved {profile.interface_stable_id!r}"
             )
         if expected.name and environment.interface_name != expected.name:
             problems.append(f"name {environment.interface_name!r} != expected {expected.name!r}")
@@ -536,10 +513,9 @@ class ReplayPreflight:
             )
         )
         return checks
+
     @staticmethod
-    def _isolation_checks(
-        profile: LabProfile, environment: LabEnvironment
-    ) -> list[PreflightCheck]:
+    def _isolation_checks(profile: LabProfile, environment: LabEnvironment) -> list[PreflightCheck]:
         selected = {environment.interface_name, environment.interface_stable_id}
         checks: list[PreflightCheck] = []
         checks.append(
@@ -558,8 +534,7 @@ class ReplayPreflight:
                 not production,
                 "no route leaves private/lab address space"
                 if not production
-                else "interface routes reach production/global networks: "
-                + ", ".join(production),
+                else "interface routes reach production/global networks: " + ", ".join(production),
             )
         )
         checks.append(
@@ -582,13 +557,9 @@ class ReplayPreflight:
             )
         )
         if environment.wifi_uplink is None:
-            checks.append(
-                PreflightCheck("wifi-uplink", False, "Wi-Fi state is unknown; failing closed")
-            )
+            checks.append(PreflightCheck("wifi-uplink", False, "Wi-Fi state is unknown; failing closed"))
         elif environment.wifi_uplink:
-            checks.append(
-                PreflightCheck("wifi-uplink", False, "interface is a Wi-Fi uplink")
-            )
+            checks.append(PreflightCheck("wifi-uplink", False, "interface is a Wi-Fi uplink"))
         else:
             checks.append(PreflightCheck("wifi-uplink", True, "not a Wi-Fi uplink"))
         management_hits = selected & set(environment.management_interfaces)
@@ -627,9 +598,7 @@ class ReplayPreflight:
         return checks
 
     @staticmethod
-    def _budget_checks(
-        profile: LabProfile, inventory: CaptureInventory | None
-    ) -> list[PreflightCheck]:
+    def _budget_checks(profile: LabProfile, inventory: CaptureInventory | None) -> list[PreflightCheck]:
         budgets = profile.budgets
         if inventory is None:
             return [

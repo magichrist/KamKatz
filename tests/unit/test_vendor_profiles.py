@@ -197,7 +197,5 @@ def test_schema_document_matches_code_enums() -> None:
 
 def test_schema_document_declares_required_fields() -> None:
     schema = load_schema()
-    assert {"schema_version", "profile_id", "kind", "names", "status"} <= set(
-        schema["required_fields"]
-    )
+    assert {"schema_version", "profile_id", "kind", "names", "status"} <= set(schema["required_fields"])
     assert set(schema["required_fields"]) <= set(schema["fields"])

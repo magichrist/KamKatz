@@ -50,9 +50,7 @@ def _udp_packet(dst: str = "10.55.0.50", payload: bytes = b"OPTIONS RTSP/1.0\r\n
 
 def _capture(tmp_path, packets: list[bytes] | None = None, name: str = "capture.pcapng"):
     payloads = packets if packets is not None else [_udp_packet()]
-    return write_pcapng(
-        tmp_path / name, payloads, timestamps=[1.0 + index for index in range(len(payloads))]
-    )
+    return write_pcapng(tmp_path / name, payloads, timestamps=[1.0 + index for index in range(len(payloads))])
 
 
 def _profile(**overrides) -> LabProfile:
@@ -222,9 +220,7 @@ def test_preflight_rejects_management_interface(tmp_path):
 
 
 def test_preflight_rejects_unapproved_interface_identity(tmp_path):
-    report = _report(
-        tmp_path, environment=_environment(interface_stable_id="mac-ffffffffffff")
-    )
+    report = _report(tmp_path, environment=_environment(interface_stable_id="mac-ffffffffffff"))
     assert report.passed is False
     assert "interface-identity" in _failed(report)
 

@@ -17,9 +17,7 @@ OTHER_MAC = "11:22:33:44:55:66"
 
 
 def _snapshot(asset_id: str, run_id: str, timestamp: float, **identity) -> AssetSnapshot:
-    return AssetSnapshot(
-        asset_id=asset_id, run_id=run_id, timestamp=timestamp, identity=identity
-    )
+    return AssetSnapshot(asset_id=asset_id, run_id=run_id, timestamp=timestamp, identity=identity)
 
 
 def test_address_change_is_continuity_not_a_new_asset() -> None:

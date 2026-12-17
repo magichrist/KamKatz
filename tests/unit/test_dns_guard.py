@@ -154,9 +154,7 @@ async def test_dns_rebinding_mixed_answer_set_is_rejected() -> None:
 async def test_empty_or_invalid_answer_set_is_rejected() -> None:
     policy = _policy()
     with pytest.raises(PolicyDenied, match="no addresses"):
-        await resolve_in_scope(
-            "cam.example.local", policy, port=443, protocol="https", resolver=_resolver()
-        )
+        await resolve_in_scope("cam.example.local", policy, port=443, protocol="https", resolver=_resolver())
     with pytest.raises(PolicyDenied, match="invalid resolved address"):
         await resolve_in_scope(
             "cam.example.local",

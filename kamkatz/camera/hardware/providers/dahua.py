@@ -224,9 +224,7 @@ class DahuaProvider(HttpVendorProvider):
             return ValidationResult.reject("PTZ value must be a mapping of direction/speed/duration")
         direction = str(value.get("direction", "")).casefold()
         if direction not in DIRECTION_CODES:
-            return ValidationResult.reject(
-                f"direction must be one of {', '.join(sorted(DIRECTION_CODES))}"
-            )
+            return ValidationResult.reject(f"direction must be one of {', '.join(sorted(DIRECTION_CODES))}")
         try:
             speed = float(value.get("speed", 0.5))
             duration = float(value.get("duration", 0.0))
@@ -235,9 +233,7 @@ class DahuaProvider(HttpVendorProvider):
         if not 0.0 <= speed <= 1.0:
             return ValidationResult.reject("speed must be within 0..1")
         if not 0 < duration <= MAX_MOVE_DURATION:
-            return ValidationResult.reject(
-                f"duration must be in (0, {MAX_MOVE_DURATION:g}] seconds"
-            )
+            return ValidationResult.reject(f"duration must be in (0, {MAX_MOVE_DURATION:g}] seconds")
         return ValidationResult(
             allowed=True,
             reason="validated",

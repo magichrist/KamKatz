@@ -57,9 +57,7 @@ async def scan_host(
                 svc.extra["assumed_http"] = True
             if banners and name in _BANNER_PROBES:
                 _raise_if_cancelled(cancel_token)
-                svc.banner = (
-                    await grab_banner(host, port, cfg.timeout, _BANNER_PROBES[name])
-                ).strip()
+                svc.banner = (await grab_banner(host, port, cfg.timeout, _BANNER_PROBES[name])).strip()
             return svc
 
     results = await asyncio.gather(*(probe(p) for p in ports), return_exceptions=True)
@@ -101,9 +99,7 @@ async def scan_hosts(
     async def one(host: str) -> Device:
         async with sem:
             _raise_if_cancelled(cancel_token)
-            device = await scan_host(
-                host, ports, cfg, banners=banners, cancel_token=cancel_token
-            )
+            device = await scan_host(host, ports, cfg, banners=banners, cancel_token=cancel_token)
             if callable(on_host):
                 on_host(device)
             return device

@@ -193,9 +193,7 @@ def _executor(
 
 async def test_out_of_scope_asset_is_rejected_and_audited() -> None:
     provider = FakeProvider()
-    executor, audit = _executor(
-        provider, policy=ScopePolicy(_scope(authorized=("198.51.100.7",)))
-    )
+    executor, audit = _executor(provider, policy=ScopePolicy(_scope(authorized=("198.51.100.7",))))
     result = await executor.execute(
         provider,
         OperationRequest(CAPABILITY_DAY_NIGHT, "night", confirm=True),
@@ -238,9 +236,7 @@ async def test_no_scope_policy_rejects_writes_but_allows_reads() -> None:
     assert provider.writes == []
     assert log.events[-1].decision == "deny"
 
-    read = await executor.execute(
-        provider, OperationRequest(CAPABILITY_DAY_NIGHT), asset_id=ASSET
-    )
+    read = await executor.execute(provider, OperationRequest(CAPABILITY_DAY_NIGHT), asset_id=ASSET)
     assert read.outcome is OperationOutcome.ACCEPTED
 
 
@@ -248,9 +244,7 @@ async def test_scope_without_intrusive_class_rejects_write_but_allows_read() -> 
     provider = FakeProvider()
     executor, _audit = _executor(
         provider,
-        policy=ScopePolicy(
-            _scope(action_classes=frozenset({ActionClass.SAFE_READ_ONLY}))
-        ),
+        policy=ScopePolicy(_scope(action_classes=frozenset({ActionClass.SAFE_READ_ONLY}))),
     )
     write = await executor.execute(
         provider,
@@ -258,9 +252,7 @@ async def test_scope_without_intrusive_class_rejects_write_but_allows_read() -> 
         asset_id=ASSET,
     )
     assert write.outcome is OperationOutcome.REJECTED
-    read = await executor.execute(
-        provider, OperationRequest(CAPABILITY_DAY_NIGHT), asset_id=ASSET
-    )
+    read = await executor.execute(provider, OperationRequest(CAPABILITY_DAY_NIGHT), asset_id=ASSET)
     assert read.outcome is OperationOutcome.ACCEPTED
     assert read.reason == "state read"
 
@@ -348,9 +340,7 @@ async def test_mismatched_readback_is_unverified() -> None:
 async def test_failed_state_read_is_reported_not_faked() -> None:
     provider = FakeProvider(fail=True)
     executor, audit = _executor(provider)
-    result = await executor.execute(
-        provider, OperationRequest(CAPABILITY_DAY_NIGHT), asset_id=ASSET
-    )
+    result = await executor.execute(provider, OperationRequest(CAPABILITY_DAY_NIGHT), asset_id=ASSET)
     assert result.outcome is OperationOutcome.FAILED
     assert result.reason == "state read failed"
     assert audit.events[-1].decision == "deny"

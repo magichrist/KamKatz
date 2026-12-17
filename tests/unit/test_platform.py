@@ -28,9 +28,7 @@ def _info(
     python_version: str = "3.12.0",
     curses: bool = True,
 ) -> PlatformInfo:
-    return PlatformInfo(
-        os=os_name, arch=arch, python_version=python_version, curses_available=curses
-    )
+    return PlatformInfo(os=os_name, arch=arch, python_version=python_version, curses_available=curses)
 
 
 def test_current_platform_matches_interpreter() -> None:

@@ -266,9 +266,7 @@ class BinwalkRunner:
             raise FirmwareExtractionError(f"not a regular file: {path}")
         completed = self._run([self.binary, str(path.resolve())], cwd=path.parent)
         if completed.returncode != 0:
-            raise FirmwareExtractionError(
-                f"binwalk failed for {path}: {_stderr_excerpt(completed.stderr)}"
-            )
+            raise FirmwareExtractionError(f"binwalk failed for {path}: {_stderr_excerpt(completed.stderr)}")
         return parse_signature_output(completed.stdout or "")
 
     def extract(self, path: str | Path, outdir: str | Path) -> ExtractionResult:
@@ -298,9 +296,7 @@ class BinwalkRunner:
                 source_sha512=source_sha512,
                 format=file_format,
                 tools=(state,),
-                tool_invocations=(
-                    ToolInvocation(tool="binwalk", status="unavailable"),
-                ),
+                tool_invocations=(ToolInvocation(tool="binwalk", status="unavailable"),),
             )
         state = self.tool_state()
         secure_dir(outdir)
@@ -345,9 +341,7 @@ class BinwalkRunner:
             except FirmwareExtractionError as exc:
                 status = "timeout" if "timed out" in str(exc) else "failed"
                 invocations.append(
-                    ToolInvocation(
-                        tool="binwalk", options=options, version=state.version, status=status
-                    )
+                    ToolInvocation(tool="binwalk", options=options, version=state.version, status=status)
                 )
                 errors.append(str(exc))
                 continue
@@ -415,9 +409,7 @@ class BinwalkRunner:
                 **kwargs,
             )
         except subprocess.TimeoutExpired as exc:
-            raise FirmwareExtractionError(
-                f"binwalk timed out after {self.timeout:g}s on {argv[-1]}"
-            ) from exc
+            raise FirmwareExtractionError(f"binwalk timed out after {self.timeout:g}s on {argv[-1]}") from exc
         except OSError as exc:
             raise FirmwareExtractionError(f"cannot run binwalk: {exc}") from exc
 
@@ -431,9 +423,7 @@ class BinwalkRunner:
         errors: list[str],
     ) -> tuple[list[Path], bool]:
         """Validate one extraction level and delete anything over the caps."""
-        return _enforce_limits(
-            target, root, budget, ratio_cap, self.max_compression_ratio, warnings, errors
-        )
+        return _enforce_limits(target, root, budget, ratio_cap, self.max_compression_ratio, warnings, errors)
 
 
 # ------------------------------------------------------------------ helpers
@@ -582,9 +572,7 @@ def _enforce_limits(
     return kept, truncated
 
 
-def _resource_limiter(
-    memory_limit_mb: int | None, cpu_limit_seconds: int | None
-):
+def _resource_limiter(memory_limit_mb: int | None, cpu_limit_seconds: int | None):
     """Return a ``preexec_fn`` applying POSIX rlimits, or ``None``.
 
     ``preexec_fn`` runs between fork and exec and must stay tiny.  On platforms
@@ -739,10 +727,7 @@ class UnblobRunner:
         files: list[ExtractedFile] = []
         truncated = False
         if invocation.status != "ok":
-            errors.append(
-                f"unblob {invocation.status} for {path.name} "
-                f"(exit {invocation.exit_code})"
-            )
+            errors.append(f"unblob {invocation.status} for {path.name} (exit {invocation.exit_code})")
         else:
             level_files, truncated = _enforce_limits(
                 outdir,
@@ -779,9 +764,7 @@ class UnblobRunner:
             files=tuple(files),
         )
 
-    def _invoke(
-        self, argv: list[str], cwd: Path, state: ToolState
-    ) -> ToolInvocation:
+    def _invoke(self, argv: list[str], cwd: Path, state: ToolState) -> ToolInvocation:
         limiter = _resource_limiter(self.memory_limit_mb, self.cpu_limit_seconds)
         kwargs: dict[str, object] = {}
         if limiter is not None:
@@ -851,9 +834,7 @@ def extract_with_fallback(
 
 
 # ------------------------------------------------------------------ workspace
-def make_disposable_workspace(
-    parent: str | Path | None = None, *, prefix: str = WORKSPACE_PREFIX
-) -> Path:
+def make_disposable_workspace(parent: str | Path | None = None, *, prefix: str = WORKSPACE_PREFIX) -> Path:
     """Create a private, clearly-marked disposable extraction workspace."""
     base = Path(parent) if parent is not None else None
     if base is not None:

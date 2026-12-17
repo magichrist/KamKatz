@@ -173,7 +173,10 @@ async def fetch_description(
     port = parts.port or (443 if parts.scheme == "https" else 80)
     if policy is not None:
         decision = policy.authorize(
-            parts.hostname, "safe-read-only", protocol=parts.scheme, port=port,
+            parts.hostname,
+            "safe-read-only",
+            protocol=parts.scheme,
+            port=port,
         )
         if not decision.allowed:
             return None

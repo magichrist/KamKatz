@@ -63,9 +63,7 @@ def _parse_endpoint(text: str) -> Endpoint:
     address, _, port_text = token.rpartition(":")
     if address and port_text.isdigit():
         return Endpoint(str(ipaddress.ip_address(address)), int(port_text))
-    raise ReplayValidationError(
-        f"invalid conversation selector: {text!r} (use ADDRESS or ADDRESS:PORT)"
-    )
+    raise ReplayValidationError(f"invalid conversation selector: {text!r} (use ADDRESS or ADDRESS:PORT)")
 
 
 def _parse_conversation(text: str | None) -> tuple[Endpoint, ...]:
@@ -167,9 +165,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParse
     )
     semantic.set_defaults(replay_handler="semantic")
 
-    network = commands.add_parser(
-        "network", help="isolated-lab raw network replay (disabled by default)"
-    )
+    network = commands.add_parser("network", help="isolated-lab raw network replay (disabled by default)")
     network_commands = network.add_subparsers(dest="network_command", metavar="COMMAND")
 
     profiles = network_commands.add_parser("profiles", help="list stored lab profiles")
@@ -252,10 +248,7 @@ def _cmd_inspect(console: Console, args: argparse.Namespace) -> int:
     console.print(f"SHA-256: {sha256}")
     console.print(f"Size: {size} bytes")
     console.print(f"Packets: {inventory.packets}")
-    console.print(
-        "Link types: "
-        + (", ".join(str(item) for item in inventory.link_types) or "-")
-    )
+    console.print("Link types: " + (", ".join(str(item) for item in inventory.link_types) or "-"))
     console.print("Destinations: " + (", ".join(inventory.destinations) or "-"))
     console.print(f"Truncated: {'yes' if inventory.truncated else 'no'}")
     return 0
@@ -268,9 +261,7 @@ def _cmd_offline(console: Console, args: argparse.Namespace) -> int:
         protocols=frozenset(getattr(args, "protocol", []) or []),
         conversation=_parse_conversation(getattr(args, "conversation", None)),
     )
-    result = OfflineReplay().run(
-        args.capture, selection=selection, speed=parse_speed(args.speed)
-    )
+    result = OfflineReplay().run(args.capture, selection=selection, speed=parse_speed(args.speed))
     OfflineResultStore(Path(args.root)).save(result)
     if args.json_out:
         write_private_json(args.json_out, result.to_dict())
@@ -294,9 +285,7 @@ def _cmd_compare(console: Console, args: argparse.Namespace) -> int:
         prior = read_json_document(prior_path)
     else:
         prior = OfflineResultStore(Path(args.root)).load(args.against)
-    comparison = OfflineReplay().compare(
-        args.capture, prior, speed=parse_speed(args.speed)
-    )
+    comparison = OfflineReplay().compare(args.capture, prior, speed=parse_speed(args.speed))
     console.print(json.dumps(comparison.to_dict(), indent=2, sort_keys=True))
     return 0 if comparison.explainable else 1
 

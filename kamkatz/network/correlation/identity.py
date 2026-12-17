@@ -216,9 +216,7 @@ def _coerce_match(raw: Any) -> AssetMatch:
             confidence=raw.get("confidence", MatchConfidence.MEDIUM),
             evidence=tuple(raw.get("evidence") or ("custom-resolver",)),
         )
-    raise CorrelationIdentityError(
-        "a custom resolver must return an AssetMatch, an asset id or a mapping"
-    )
+    raise CorrelationIdentityError("a custom resolver must return an AssetMatch, an asset id or a mapping")
 
 
 def _looks_like_asset_record(mapping: Mapping[Any, Any]) -> bool:
@@ -364,11 +362,7 @@ class IdentityResolver:
                 notes.append("ambiguous:" + ",".join(sorted(matched)))
             return AssetMatch(sorted(matched)[0], _CONFIDENCE_BY_KIND[kind], tuple(notes))
 
-        candidate = (
-            f"{UNATTRIBUTED_PREFIX}{evidence.ip}"
-            if evidence.ip
-            else f"{UNATTRIBUTED_PREFIX}unknown"
-        )
+        candidate = f"{UNATTRIBUTED_PREFIX}{evidence.ip}" if evidence.ip else f"{UNATTRIBUTED_PREFIX}unknown"
         return AssetMatch(candidate, MatchConfidence.UNATTRIBUTED, ("no-identifier-match",))
 
 

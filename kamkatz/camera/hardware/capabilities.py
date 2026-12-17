@@ -221,9 +221,7 @@ class Capability:
         if not isinstance(self.risk, OperationRisk):
             object.__setattr__(self, "risk", OperationRisk(self.risk))
         if not isinstance(self.confirmation_class, ConfirmationClass):
-            object.__setattr__(
-                self, "confirmation_class", ConfirmationClass(self.confirmation_class)
-            )
+            object.__setattr__(self, "confirmation_class", ConfirmationClass(self.confirmation_class))
         if not isinstance(self.evidence_refs, tuple):
             object.__setattr__(self, "evidence_refs", tuple(self.evidence_refs))
         if not 0.0 <= float(self.confidence) <= 1.0:
@@ -233,14 +231,12 @@ class Capability:
         expected = SINGLETON_CATEGORY_IDS.get(self.category)
         if expected is not None and self.capability_id != expected:
             raise CapabilityError(
-                f"{self.category.value} must use canonical id {expected!r}, "
-                f"not {self.capability_id!r}"
+                f"{self.category.value} must use canonical id {expected!r}, not {self.capability_id!r}"
             )
         canonical_category = CANONICAL_CAPABILITY_IDS.get(self.capability_id)
         if canonical_category is not None and canonical_category is not self.category:
             raise CapabilityError(
-                f"id {self.capability_id!r} belongs to {canonical_category.value}, "
-                f"not {self.category.value}"
+                f"id {self.capability_id!r} belongs to {canonical_category.value}, not {self.category.value}"
             )
 
     @property
@@ -427,9 +423,7 @@ class CapabilityRegistry:
         )
 
     def _merge(self, existing: Capability, incoming: Capability) -> Capability:
-        new_evidence = tuple(
-            ref for ref in incoming.evidence_refs if ref not in existing.evidence_refs
-        )
+        new_evidence = tuple(ref for ref in incoming.evidence_refs if ref not in existing.evidence_refs)
         status = self._merge_status(existing, incoming, has_new_evidence=bool(new_evidence))
         supported = status not in (DiscoveryStatus.UNSUPPORTED, DiscoveryStatus.FAILED)
         readable = (existing.readable or incoming.readable) and supported
@@ -463,14 +457,9 @@ class CapabilityRegistry:
             current_value=current_value,
             current_value_at=current_value_at,
             value_range=self._merge_range(existing, incoming),
-            evidence_refs=existing.evidence_refs
-            + tuple(ref for ref in new_evidence),
+            evidence_refs=existing.evidence_refs + tuple(ref for ref in new_evidence),
             confidence=max(existing.confidence, incoming.confidence),
-            risk=(
-                incoming.risk
-                if incoming.risk.rank > existing.risk.rank
-                else existing.risk
-            ),
+            risk=(incoming.risk if incoming.risk.rank > existing.risk.rank else existing.risk),
             confirmation_class=(
                 incoming.confirmation_class
                 if incoming.confirmation_class.rank > existing.confirmation_class.rank

@@ -165,9 +165,7 @@ def annotate_finding(finding: Any, suppression: Suppression) -> Any:
 
 def _iter_finding_dicts(value: Any) -> Iterator[dict[str, Any]]:
     if isinstance(value, dict):
-        is_finding = "title" in value and any(
-            key in value for key in ("host", "port", "cve", "source")
-        )
+        is_finding = "title" in value and any(key in value for key in ("host", "port", "cve", "source"))
         if is_finding:
             yield value
             return
@@ -299,8 +297,7 @@ class SuppressionRegistry:
         if version_number not in SUPPORTED_SCHEMA_VERSIONS:
             supported = ", ".join(str(item) for item in sorted(SUPPORTED_SCHEMA_VERSIONS))
             raise ValueError(
-                f"{target}: unsupported suppression schema_version {version_number} "
-                f"(supported: {supported})"
+                f"{target}: unsupported suppression schema_version {version_number} (supported: {supported})"
             )
         entries = document.get("suppressions") or []
         if not isinstance(entries, list):

@@ -18,8 +18,12 @@ from ..core.net import HttpProbe, NetConfig
 
 #: RTSP URL shapes per vendor, used for suggestions when probing is impossible
 VENDOR_RTSP_PATTERNS: dict[str, tuple[str, ...]] = {
-    "Hikvision": ("/Streaming/Channels/101", "/Streaming/Channels/102",
-                  "/h264/ch1/main/av_stream", "/ISAPI/Streaming/channels/101"),
+    "Hikvision": (
+        "/Streaming/Channels/101",
+        "/Streaming/Channels/102",
+        "/h264/ch1/main/av_stream",
+        "/ISAPI/Streaming/channels/101",
+    ),
     "Dahua": ("/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1"),
     "Axis": ("/axis-media/media.amp", "/axis-media/media.amp?videocodec=h264"),
     "Vivotek": ("/live.sdp", "/live1.sdp", "/live2.sdp"),
@@ -41,11 +45,25 @@ VENDOR_RTSP_PATTERNS: dict[str, tuple[str, ...]] = {
 
 #: MJPEG / HLS / snapshot style HTTP media endpoints
 HTTP_MEDIA_PATHS: tuple[str, ...] = (
-    "/video", "/videostream.cgi", "/video.cgi", "/video.mjpg", "/mjpg/video.mjpg",
-    "/mjpg.cgi", "/stream.cgi", "/live.cgi", "/cgi-bin/mjpg/video.cgi",
-    "/axis-cgi/mjpg/video.cgi", "/cgi-bin/viewer/video.jpg", "/anony/mjpg.cgi",
-    "/live/0/mjpeg.jpg", "/api/video", "/api/stream", "/api/camera/live",
-    "/hls/stream.m3u8", "/live/index.m3u8", "/flv?port=1935&app=live&stream=0",
+    "/video",
+    "/videostream.cgi",
+    "/video.cgi",
+    "/video.mjpg",
+    "/mjpg/video.mjpg",
+    "/mjpg.cgi",
+    "/stream.cgi",
+    "/live.cgi",
+    "/cgi-bin/mjpg/video.cgi",
+    "/axis-cgi/mjpg/video.cgi",
+    "/cgi-bin/viewer/video.jpg",
+    "/anony/mjpg.cgi",
+    "/live/0/mjpeg.jpg",
+    "/api/video",
+    "/api/stream",
+    "/api/camera/live",
+    "/hls/stream.m3u8",
+    "/live/index.m3u8",
+    "/flv?port=1935&app=live&stream=0",
 )
 RTMP_PATHS: tuple[str, ...] = ("/live", "/live/stream", "/live/main", "/stream", "/hls", "/flv")
 
@@ -76,9 +94,7 @@ async def discover(
 
 
 # ----------------------------------------------------------------------- RTSP
-async def _rtsp(
-    device: Device, cfg: NetConfig, credentials: list[tuple[str, str]] | None
-) -> list[Finding]:
+async def _rtsp(device: Device, cfg: NetConfig, credentials: list[tuple[str, str]] | None) -> list[Finding]:
     from .rtsp import discover_streams
 
     findings: list[Finding] = []
@@ -136,13 +152,14 @@ async def _http_media(device: Device, probe: HttpProbe) -> list[Finding]:
                     source="unauth-snapshot",
                     vendor=device.vendor,
                     evidence=f"anonymous GET returned {ctype or 'media'} ({len(resp.content)} bytes)",
-                    remediation=entry.remediation if entry else
-                    "Require authentication on all media endpoints.",
+                    remediation=entry.remediation
+                    if entry
+                    else "Require authentication on all media endpoints.",
                     tags=["exposure", "media", protocol],
                     matched_at=url,
                 )
             )
-            break                 # one proven endpoint per port is enough
+            break  # one proven endpoint per port is enough
     return findings
 
 
@@ -199,9 +216,7 @@ async def _rtmp_handshake(host: str, port: int, timeout: float) -> bool:
     c0 = b"\x03"
     c1 = struct.pack(">II", 0, 0) + bytes(1528)
     try:
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port), timeout=timeout
-        )
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
     except (OSError, asyncio.TimeoutError):
         return False
     try:

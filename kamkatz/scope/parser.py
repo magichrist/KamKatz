@@ -64,9 +64,7 @@ _APPROVAL_KEYS = frozenset(
     {"approver", "decision", "approved_at", "reference", "notes", "approved_action_classes"}
 )
 _CREDENTIAL_KEYS = frozenset({"name", "source", "username"})
-_CREDENTIAL_SOURCES = frozenset(
-    {"env", "keychain", "vault", "prompt", "stdin", "operator", "file"}
-)
+_CREDENTIAL_SOURCES = frozenset({"env", "keychain", "vault", "prompt", "stdin", "operator", "file"})
 _APPROVAL_DECISIONS = frozenset({"approved", "conditional"})
 _INTERFACE_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _TOKEN_RE = re.compile(r"^[a-z][a-z0-9+._-]{0,63}$")
@@ -415,17 +413,11 @@ def parse_scope(mapping: Any, *, now: datetime | None = None) -> Scope:
         allow_empty=True,
         lower=False,
     )
-    methods = _tokens(
-        mapping.get("discovery_methods", []), "discovery_methods", _TOKEN_RE, allow_empty=True
-    )
+    methods = _tokens(mapping.get("discovery_methods", []), "discovery_methods", _TOKEN_RE, allow_empty=True)
     protocols = frozenset(
-        _tokens(
-            mapping.get("allowed_protocols", []), "allowed_protocols", _PROTOCOL_RE, allow_empty=True
-        )
+        _tokens(mapping.get("allowed_protocols", []), "allowed_protocols", _PROTOCOL_RE, allow_empty=True)
     )
-    action_classes = _action_classes(
-        mapping.get("allowed_action_classes"), "allowed_action_classes"
-    )
+    action_classes = _action_classes(mapping.get("allowed_action_classes"), "allowed_action_classes")
     ports = _ports(mapping.get("allowed_ports", []), "allowed_ports")
     credentials = _credentials(mapping.get("credentials", []))
     external_services = _external_services(mapping.get("external_services", []))
@@ -437,9 +429,7 @@ def parse_scope(mapping: Any, *, now: datetime | None = None) -> Scope:
     rate_limit = _positive_number(mapping.get("rate_limit"), "rate_limit")
     concurrency = _integer(mapping.get("concurrency"), "concurrency")
     max_response_bytes = _integer(mapping.get("max_response_bytes"), "max_response_bytes")
-    max_duration_seconds = _positive_number(
-        mapping.get("max_duration_seconds"), "max_duration_seconds"
-    )
+    max_duration_seconds = _positive_number(mapping.get("max_duration_seconds"), "max_duration_seconds")
 
     moment = _as_utc(datetime.now(timezone.utc) if now is None else now)
     if window is not None:
@@ -542,9 +532,7 @@ def _scope_to_document(scope: Scope) -> dict[str, Any]:
             {
                 "approver": approval.approver,
                 "decision": approval.decision,
-                "approved_at": _isoformat(approval.approved_at)
-                if approval.approved_at is not None
-                else None,
+                "approved_at": _isoformat(approval.approved_at) if approval.approved_at is not None else None,
                 "reference": approval.reference,
                 "notes": approval.notes,
                 "approved_action_classes": [

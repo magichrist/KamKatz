@@ -62,13 +62,12 @@ def _stages(result) -> list[MatchStage]:
 
 # ------------------------------------------------------------ stage evidence
 def test_exact_identifier_records_model_basis() -> None:
-    result = run_staged_match(_asset(cpes=(), components=(), services=(), text=""), _advisory(
-        cpes=(), components=(), service_signatures=(), keywords=()
-    ))
+    result = run_staged_match(
+        _asset(cpes=(), components=(), services=(), text=""),
+        _advisory(cpes=(), components=(), service_signatures=(), keywords=()),
+    )
     stage = next(
-        item
-        for item in result.matches
-        if item.stage is MatchStage.EXACT_IDENTIFIER and item.basis == "model"
+        item for item in result.matches if item.stage is MatchStage.EXACT_IDENTIFIER and item.basis == "model"
     )
     assert stage.outcome is StageOutcome.MATCH
 

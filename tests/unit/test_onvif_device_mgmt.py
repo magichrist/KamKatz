@@ -82,6 +82,7 @@ SOAP_FAULT_XML = """<?xml version="1.0" encoding="UTF-8"?>
 def _client(reply: str) -> DeviceManagementClient:
     async def send(xml: str, headers: dict[str, str]):
         return 200, reply
+
     return DeviceManagementClient("http://10.0.0.10:80/onvif/device_service", send)
 
 
@@ -168,8 +169,7 @@ def test_ws_username_token_shape() -> None:
     header = ws_username_token("admin", "1234")
     assert "<Username>admin</Username>" in header
     digest_type = (
-        "http://docs.oasis-open.org/wss/2004/01/"
-        "oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
+        "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
     )
     assert f'Type="{digest_type}"' in header
     assert "<Nonce" in header

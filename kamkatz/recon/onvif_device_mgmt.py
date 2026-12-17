@@ -25,21 +25,13 @@ from typing import Any
 
 DEVICE_NS = "http://www.onvif.org/ver10/device/wsdl"
 SOAP_ENV_NS = "http://www.w3.org/2003/05/soap-envelope"
-WSSEC_NS = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-wssecurity-secext-1.0.xsd"
-)
-WSSEC_UTIL_NS = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-wssecurity-utility-1.0.xsd"
-)
+WSSEC_NS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"
+WSSEC_UTIL_NS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd"
 PASSWORD_DIGEST_TYPE = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
 )
 NONCE_ENCODING = (
-    "http://docs.oasis-open.org/wss/2004/01/"
-    "oasis-200401-wss-soap-message-security-1.0#Base64Binary"
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary"
 )
 
 SendFn = Callable[[str, dict[str, str]], Any]
@@ -92,7 +84,7 @@ def ws_username_token(user: str, password: str) -> str:
         hashlib.sha1(nonce_bytes + created.encode() + password.encode()).digest()
     ).decode()
     return (
-        '<s:Header>'
+        "<s:Header>"
         f'<Security s:mustUnderstand="1" xmlns="{WSSEC_NS}">'
         "<UsernameToken>"
         f"<Username>{user}</Username>"
@@ -212,7 +204,9 @@ class Capabilities:
             "media": dict(self.media),
             "extensions": dict(self.extensions),
             "xaddrs": dict(self.xaddrs),
-            "fault": None if self.fault is None else {
+            "fault": None
+            if self.fault is None
+            else {
                 "code": self.fault.code,
                 "subcode": self.fault.subcode,
                 "reason": self.fault.reason,
@@ -281,7 +275,7 @@ class DeviceManagementClient:
         self, action: str, body: str, credentials: tuple[str, str] | None = None
     ) -> tuple[int, str]:
         header = ws_username_token(*credentials) if credentials else ""
-        envelope = _soap_envelope(f"<{action} xmlns=\"{DEVICE_NS}\">{body}</{action}>", header)
+        envelope = _soap_envelope(f'<{action} xmlns="{DEVICE_NS}">{body}</{action}>', header)
         headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
         return await self.send(envelope, headers)
 
@@ -309,9 +303,7 @@ class DeviceManagementClient:
 
     # ------------------------------------------------------------------ operations
 
-    async def get_device_information(
-        self, credentials: tuple[str, str] | None = None
-    ) -> DeviceInfo:
+    async def get_device_information(self, credentials: tuple[str, str] | None = None) -> DeviceInfo:
         """Anonymous (or authenticated) GetDeviceInformation."""
         status, text = await self._request("GetDeviceInformation", "", credentials)
         if status == 0:
@@ -334,9 +326,7 @@ class DeviceManagementClient:
         info.hardware_id = _first_text(root, "HardwareId")
         return info
 
-    async def get_services(
-        self, credentials: tuple[str, str] | None = None
-    ) -> GetServicesResult:
+    async def get_services(self, credentials: tuple[str, str] | None = None) -> GetServicesResult:
         status, text = await self._request("GetServices", "", credentials)
         if status == 0:
             return GetServicesResult()
@@ -424,9 +414,7 @@ class DeviceManagementClient:
                 caps.xaddrs[name] = xaddr
         return result
 
-    async def get_scopes(
-        self, credentials: tuple[str, str] | None = None
-    ) -> GetScopesResult:
+    async def get_scopes(self, credentials: tuple[str, str] | None = None) -> GetScopesResult:
         status, text = await self._request("GetScopes", "", credentials)
         if status == 0:
             return GetScopesResult()
@@ -479,9 +467,7 @@ class DeviceManagementClient:
             )
         return result
 
-    async def get_system_date_and_time(
-        self, credentials: tuple[str, str] | None = None
-    ) -> SystemDateTime:
+    async def get_system_date_and_time(self, credentials: tuple[str, str] | None = None) -> SystemDateTime:
         status, text = await self._request("GetSystemDateAndTime", "", credentials)
         if status == 0:
             return SystemDateTime()

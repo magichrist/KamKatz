@@ -47,9 +47,7 @@ def load_golden_fixtures(path: str | Path) -> list[GoldenFixture]:
         [root]
         if root.is_file()
         else sorted(
-            entry
-            for entry in root.iterdir()
-            if entry.is_file() and entry.suffix.lower() in _FIXTURE_SUFFIXES
+            entry for entry in root.iterdir() if entry.is_file() and entry.suffix.lower() in _FIXTURE_SUFFIXES
         )
     )
     fixtures: list[GoldenFixture] = []

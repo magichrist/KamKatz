@@ -100,9 +100,7 @@ def test_rfc1918_addresses_do_not_replace_egress_evidence():
     # Private addressing is not isolation: a profile cannot omit the evidence.
     with pytest.raises(ReplayValidationError):
         _profile(egress_deny_required=True, egress_deny_evidence=())
-    profile = _profile(
-        expected_interface=InterfaceExpectation(addresses=("192.168.1.10", "172.16.0.5"))
-    )
+    profile = _profile(expected_interface=InterfaceExpectation(addresses=("192.168.1.10", "172.16.0.5")))
     assert profile.egress_deny_required is True
     assert profile.egress_deny_evidence
 
@@ -134,10 +132,7 @@ def test_parse_netstat_routes():
 
 
 def test_parse_ip_routes():
-    text = (
-        "default via 192.168.1.1 dev en0 proto dhcp metric 100\n"
-        "10.55.0.0/24 dev en7 scope link\n"
-    )
+    text = "default via 192.168.1.1 dev en0 proto dhcp metric 100\n10.55.0.0/24 dev en7 scope link\n"
     entries = parse_ip_routes(text)
     assert entries[0].is_default
     assert entries[0].gateway == "192.168.1.1"

@@ -196,9 +196,7 @@ class PcapReader:
             if len(record_header) < 16:
                 self.truncated = True
                 return
-            ts_sec, ts_frac, captured_len, original_len = struct.unpack(
-                endian + "IIII", record_header
-            )
+            ts_sec, ts_frac, captured_len, original_len = struct.unpack(endian + "IIII", record_header)
             if captured_len > MAX_PACKET_BYTES:
                 self.truncated = True
                 return
@@ -339,8 +337,8 @@ class PcapReader:
                     if len(body) < 20:
                         self.truncated = True
                         return
-                    interface_id, _drops, ts_high, ts_low, captured_len, original_len = (
-                        struct.unpack(endian + "HHIIII", body[:20])
+                    interface_id, _drops, ts_high, ts_low, captured_len, original_len = struct.unpack(
+                        endian + "HHIIII", body[:20]
                     )
                     record = self._packet_block(
                         index,
@@ -540,12 +538,7 @@ def write_pcap(
 def _block(block_type: int, body: bytes) -> bytes:
     padding = b"\x00" * (-len(body) % 4)
     total = 12 + len(body) + len(padding)
-    return (
-        struct.pack("<II", block_type, total)
-        + body
-        + padding
-        + struct.pack("<I", total)
-    )
+    return struct.pack("<II", block_type, total) + body + padding + struct.pack("<I", total)
 
 
 def write_pcapng(
@@ -564,8 +557,6 @@ def write_pcapng(
         handle.write(_block(_BLOCK_IDB, struct.pack("<HHI", link, 0, MAX_PACKET_BYTES)))
         for packet, moment in zip(payloads, times, strict=True):
             micros = round(moment * 1_000_000)
-            body = struct.pack(
-                "<IIIII", 0, micros >> 32, micros & 0xFFFFFFFF, len(packet), len(packet)
-            )
+            body = struct.pack("<IIIII", 0, micros >> 32, micros & 0xFFFFFFFF, len(packet), len(packet))
             handle.write(_block(_BLOCK_EPB, body + packet))
     return target

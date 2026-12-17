@@ -144,9 +144,7 @@ def _check_version_consistent(root: Path) -> tuple[bool, str]:
     pyproject = root / "pyproject.toml"
     if not pyproject.is_file():
         return False, f"{pyproject}: missing"
-    match = re.search(
-        r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.MULTILINE
-    )
+    match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.MULTILINE)
     if match is None:
         return False, f"{pyproject}: no project version declared"
     declared = match.group(1)
@@ -172,11 +170,7 @@ def _check_lock_file(root: Path) -> tuple[bool, str]:
 
 def _check_ci_config(root: Path) -> tuple[bool, str]:
     workflows = root / ".github" / "workflows"
-    files = (
-        sorted(path for path in workflows.glob("*.y*ml") if path.is_file())
-        if workflows.is_dir()
-        else []
-    )
+    files = sorted(path for path in workflows.glob("*.y*ml") if path.is_file()) if workflows.is_dir() else []
     if not files:
         return False, f"{workflows}: no CI workflow"
     return True, ", ".join(path.name for path in files)
@@ -329,9 +323,7 @@ def external_tool_summary(*, probe_versions: bool = False) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------- data packs
-def preflight_data_pack(
-    bundle_path: str | Path, *, hmac_key: str | bytes | None = None
-) -> Any:
+def preflight_data_pack(bundle_path: str | Path, *, hmac_key: str | bytes | None = None) -> Any:
     """Validate a pack directory before any activation touches the store.
 
     Returns the :class:`~kamkatz.app.data_packs.ValidationReport`; an invalid
@@ -473,17 +465,13 @@ def run_ruff_check(
     """Run ``ruff check`` over the package (and tests) without failing when absent."""
     root = _project_root()
     targets = list(paths) if paths is not None else ["kamkatz", "tests"]
-    result = _run_command(
-        [sys.executable, "-m", "ruff", "check", *targets], cwd=root, timeout=timeout
-    )
+    result = _run_command([sys.executable, "-m", "ruff", "check", *targets], cwd=root, timeout=timeout)
     return {"name": "ruff", **result}
 
 
 def smoke_cli_help(*, timeout: float = 180.0) -> dict[str, Any]:
     """``python -m kamkatz --help`` must exit zero."""
-    result = _run_command(
-        [sys.executable, "-m", "kamkatz", "--help"], cwd=_project_root(), timeout=timeout
-    )
+    result = _run_command([sys.executable, "-m", "kamkatz", "--help"], cwd=_project_root(), timeout=timeout)
     return {"name": "cli_help", **result}
 
 

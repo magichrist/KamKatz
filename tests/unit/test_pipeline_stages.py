@@ -97,16 +97,12 @@ def test_expired_scope_stops_pipeline() -> None:
         exclusions=(),
         allowed_interfaces=(),
         discovery_methods=(),
-        allowed_action_classes=frozenset(
-            {ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}
-        ),
+        allowed_action_classes=frozenset({ActionClass.PASSIVE, ActionClass.SAFE_READ_ONLY}),
         allowed_ports=frozenset({80, 443, 554}),
         allowed_protocols=frozenset({"tcp", "http", "rtsp"}),
         credentials=(),
         external_services=(),
-        time_window=TimeWindow(
-            not_before=None, not_after=datetime(2020, 1, 1, tzinfo=timezone.utc)
-        ),
+        time_window=TimeWindow(not_before=None, not_after=datetime(2020, 1, 1, tzinfo=timezone.utc)),
         max_hosts=64,
         max_requests=1000,
         rate_limit=10.0,

@@ -101,11 +101,15 @@ class DashboardScreen(Screen):
         summary.setdefault("findings", len(findings))
         summary.setdefault("jobs", len(jobs))
         summary.setdefault("recent_runs", runs[-5:])
-        summary.setdefault("open_jobs", [
-            job for job in jobs
-            if str(_field(job, "status", _field(job, "state", ""))).lower()
-            not in {"done", "completed", "stopped", "failed", "cancelled"}
-        ])
+        summary.setdefault(
+            "open_jobs",
+            [
+                job
+                for job in jobs
+                if str(_field(job, "status", _field(job, "state", ""))).lower()
+                not in {"done", "completed", "stopped", "failed", "cancelled"}
+            ],
+        )
         self.summary = summary
         if not self.status_message:
             self.status_message = (

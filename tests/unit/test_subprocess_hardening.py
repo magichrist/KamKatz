@@ -184,17 +184,13 @@ async def test_shell_keyword_is_not_supported() -> None:
 
 
 async def test_output_is_capped_and_truncated() -> None:
-    result = await _run(
-        [PY, "-c", "print('A' * 100000)"], max_output_bytes=128
-    )
+    result = await _run([PY, "-c", "print('A' * 100000)"], max_output_bytes=128)
     assert len(result.stdout) <= 128
     assert result.truncated is True
 
 
 async def test_timeout_kills_the_process() -> None:
-    result = await _run(
-        [PY, "-c", "import time; time.sleep(30)"], timeout=0.3
-    )
+    result = await _run([PY, "-c", "import time; time.sleep(30)"], timeout=0.3)
     assert result.timed_out is True
     assert result.returncode is not None
     assert result.duration < 10.0
@@ -217,10 +213,7 @@ async def test_secrets_are_redacted_from_argv_and_output() -> None:
 async def test_cancellation_kills_the_process_group(tmp_path: Path) -> None:
     """A cancelled run kills the whole group, including grandchildren."""
     marker = tmp_path / "child-survived.txt"
-    child_code = (
-        "import time, pathlib; "
-        f"time.sleep(1.0); pathlib.Path({str(marker)!r}).write_text('alive')"
-    )
+    child_code = f"import time, pathlib; time.sleep(1.0); pathlib.Path({str(marker)!r}).write_text('alive')"
     parent_code = (
         "import subprocess, sys, time; "
         f"subprocess.Popen([sys.executable, '-c', {child_code!r}]); "

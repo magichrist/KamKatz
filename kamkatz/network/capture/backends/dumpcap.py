@@ -95,9 +95,7 @@ def parse_rotation_segments(output_path: str | Path) -> tuple[str, ...]:
     directory = target.parent
     if not directory.is_dir():
         return ()
-    pattern = re.compile(
-        rf"^{re.escape(target.stem)}_(\d+).*{re.escape(target.suffix)}$"
-    )
+    pattern = re.compile(rf"^{re.escape(target.stem)}_(\d+).*{re.escape(target.suffix)}$")
     found: list[tuple[int, str]] = []
     try:
         entries = list(directory.iterdir())
@@ -183,9 +181,7 @@ def ensure_private_output_directory(path: str | Path) -> Path:
         try:
             os.chmod(target, 0o700)
         except OSError as exc:
-            raise CaptureBackendError(
-                f"cannot restrict capture directory {target} to 0700: {exc}"
-            ) from exc
+            raise CaptureBackendError(f"cannot restrict capture directory {target} to 0700: {exc}") from exc
     return target
 
 
@@ -256,9 +252,7 @@ class DumpcapBackend:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise CaptureBackendError(
-                f"cannot execute dumpcap: {type(exc).__name__}"
-            ) from exc
+            raise CaptureBackendError(f"cannot execute dumpcap: {type(exc).__name__}") from exc
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or "").strip()
             raise CaptureBackendError(
@@ -488,9 +482,7 @@ class DumpcapBackend:
             message += f" (exit code {exit_code})"
         if diagnostics:
             message += f": {diagnostics.splitlines()[-1][:200]}"
-        return BackendStopResult(
-            stopped=True, escalated=escalated, exit_code=exit_code, message=message
-        )
+        return BackendStopResult(stopped=True, escalated=escalated, exit_code=exit_code, message=message)
 
     def status(self) -> BackendStatus:
         process = self._process

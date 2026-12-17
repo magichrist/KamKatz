@@ -74,9 +74,7 @@ def _is_candidate(address: str) -> bool:
         parsed = ipaddress.ip_address(str(address).strip())
     except ValueError:
         return False
-    return not (
-        parsed.is_global or parsed.is_multicast or parsed.is_reserved or parsed.is_unspecified
-    )
+    return not (parsed.is_global or parsed.is_multicast or parsed.is_reserved or parsed.is_unspecified)
 
 
 def _attr(obj: Any, name: str, default: Any = "") -> Any:
@@ -329,8 +327,7 @@ class CorrelationService:
             claimed = str(report.capture_sha256 or "").strip().lower()
             if claimed and claimed != sha256:
                 raise CorrelationIntegrityError(
-                    f"capture hash {sha256[:12]} does not match the report's {claimed[:12]}; "
-                    "refusing to link"
+                    f"capture hash {sha256[:12]} does not match the report's {claimed[:12]}; refusing to link"
                 )
         assets, confidence = self._assets(asset_ids, report)
         record = self._build_record(
@@ -374,17 +371,12 @@ class CorrelationService:
         """Compact human-readable summary of one record (no terminal styling)."""
         if not isinstance(record, TrafficRecord):
             raise TypeError("record must be a TrafficRecord")
-        assets = ", ".join(
-            f"{asset} ({record.confidence(asset).value})" for asset in record.asset_ids
-        )
+        assets = ", ".join(f"{asset} ({record.confidence(asset).value})" for asset in record.asset_ids)
         lines = [
-            f"traffic {record.record_id}  capture {record.capture_id or '-'}  "
-            f"sha256 {record.capture_short}",
-            f"  observed: {record.observed_at or 'unknown'}  "
-            f"from {record.observation_point or 'unknown'}",
+            f"traffic {record.record_id}  capture {record.capture_id or '-'}  sha256 {record.capture_short}",
+            f"  observed: {record.observed_at or 'unknown'}  from {record.observation_point or 'unknown'}",
             f"  assets: {assets or 'none'}",
-            f"  endpoints: {len(record.endpoints)}  "
-            f"protocols: {', '.join(record.protocols) or '-'}",
+            f"  endpoints: {len(record.endpoints)}  protocols: {', '.join(record.protocols) or '-'}",
             f"  media streams: {len(record.media_streams)}  "
             f"external destinations: {len(record.external_destinations)}",
         ]

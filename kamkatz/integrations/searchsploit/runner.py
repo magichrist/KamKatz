@@ -34,9 +34,7 @@ class CommandResult:
 class CommandRunner(Protocol):
     """Callable seam so tests can answer without the real binary."""
 
-    def __call__(
-        self, argv: Sequence[str], *, timeout: float = DEFAULT_TIMEOUT
-    ) -> CommandResult: ...
+    def __call__(self, argv: Sequence[str], *, timeout: float = DEFAULT_TIMEOUT) -> CommandResult: ...
 
 
 class SubprocessRunner:
@@ -45,9 +43,7 @@ class SubprocessRunner:
     def __init__(self, timeout: float = DEFAULT_TIMEOUT) -> None:
         self.timeout = timeout
 
-    def __call__(
-        self, argv: Sequence[str], *, timeout: float | None = None
-    ) -> CommandResult:
+    def __call__(self, argv: Sequence[str], *, timeout: float | None = None) -> CommandResult:
         args = tuple(str(part) for part in argv)
         if not args:
             return CommandResult(argv=(), returncode=2, stderr="empty argv")

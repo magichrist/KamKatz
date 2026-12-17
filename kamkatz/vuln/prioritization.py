@@ -231,8 +231,8 @@ class ExploitationSignal:
 class AssetContext:
     """Exposure, role and optional operator-supplied business criticality."""
 
-    exposure: str = "unknown"        # internet / internal / isolated / unknown
-    role: str = "unknown"            # camera / nvr / dvr / vms / ...
+    exposure: str = "unknown"  # internet / internal / isolated / unknown
+    role: str = "unknown"  # camera / nvr / dvr / vms / ...
     business_criticality: str | None = None  # low / medium / high / critical
 
 
@@ -251,7 +251,7 @@ class ApplicabilitySignal:
 class EvidenceQuality:
     """How much independent evidence backs the finding."""
 
-    band: str = "unknown"            # strong / moderate / weak / unknown
+    band: str = "unknown"  # strong / moderate / weak / unknown
     sources: tuple[str, ...] = ()
     note: str = ""
 
@@ -333,9 +333,7 @@ class PrioritizedItem:
         }
 
 
-_APPLICABLE_STATES = frozenset(
-    {FindingState.CONFIRMED, FindingState.LIKELY, FindingState.POSSIBLE}
-)
+_APPLICABLE_STATES = frozenset({FindingState.CONFIRMED, FindingState.LIKELY, FindingState.POSSIBLE})
 
 
 def _base_index(severity: Severity) -> int:
@@ -380,11 +378,7 @@ def prioritize(data: PrioritizationInput) -> PrioritizedItem:
 
     exploitation = data.exploitation
     if applicable and exploitation.kev:
-        target = (
-            PriorityBand.CRITICAL
-            if data.severity.rank >= Severity.HIGH.rank
-            else PriorityBand.HIGH
-        )
+        target = PriorityBand.CRITICAL if data.severity.rank >= Severity.HIGH.rank else PriorityBand.HIGH
         new_index = _max_index(index, target)
         if new_index != index:
             contributing.append("kev")
@@ -522,9 +516,7 @@ def prioritization_input_from_finding(
         severity_score=finding.severity_provenance.score,
         exploitation=exploitation,
         asset=asset or AssetContext(),
-        applicability=ApplicabilitySignal(
-            state=finding.technical_state, confidence=finding.confidence.band
-        ),
+        applicability=ApplicabilitySignal(state=finding.technical_state, confidence=finding.confidence.band),
         evidence=evidence,
         remediation=remediation or RemediationAvailability(),
     )

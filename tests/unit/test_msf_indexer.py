@@ -217,9 +217,7 @@ def test_min_relevance_filters_index(tmp_path: Path) -> None:
     _write_module(root, "auxiliary/scanner/http/hikvision.rb", CAMERA_MODULE)
     _write_module(root, "auxiliary/gather/ftp_banner.rb", GENERIC_MODULE)
     index = MetasploitIndexer(_install(root), min_relevance=0.5).index()
-    assert [module.module_path for module in index.modules] == [
-        "auxiliary/scanner/http/hikvision"
-    ]
+    assert [module.module_path for module in index.modules] == ["auxiliary/scanner/http/hikvision"]
 
 
 # ------------------------------------------------------------------ re-index / diff
@@ -268,9 +266,7 @@ def test_needs_reindex_on_version_or_tree_change(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------------------------ CLI
-def test_msf_index_cli_writes_catalogue_and_skips_unchanged(
-    tmp_path: Path, capsys
-) -> None:
+def test_msf_index_cli_writes_catalogue_and_skips_unchanged(tmp_path: Path, capsys) -> None:
     root = tmp_path / "msf"
     _write_module(root, "auxiliary/scanner/http/hikvision.rb", CAMERA_MODULE)
     catalogue = tmp_path / "catalogue.json"

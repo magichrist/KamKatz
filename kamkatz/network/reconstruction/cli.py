@@ -43,12 +43,8 @@ def add_media_command(capture_parser: argparse.ArgumentParser) -> None:
         ),
     )
     media.add_argument("capture", help="PCAP/PCAPNG capture file")
-    media.add_argument(
-        "--stream", default=None, metavar="ID", help="only reconstruct this media stream id"
-    )
-    media.add_argument(
-        "--output", default=None, metavar="FILE", help="artifact output path (single stream)"
-    )
+    media.add_argument("--stream", default=None, metavar="ID", help="only reconstruct this media stream id")
+    media.add_argument("--output", default=None, metavar="FILE", help="artifact output path (single stream)")
     media.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
     media.set_defaults(capture_handler="media")
 

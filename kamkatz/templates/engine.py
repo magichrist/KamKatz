@@ -96,13 +96,19 @@ def _eval_dsl(expression: str, resp: httpx.Response, parts: dict[str, str]) -> b
     if not m:
         return False
     subject, _, operator, number = m.groups()
-    value = resp.status_code if subject == "status_code" else len(parts.get(
-        subject[4:-1] if subject.startswith("len(") else "all", parts["all"]
-    ))
+    value = (
+        resp.status_code
+        if subject == "status_code"
+        else len(parts.get(subject[4:-1] if subject.startswith("len(") else "all", parts["all"]))
+    )
     target = int(number)
     return {
-        "==": value == target, "!=": value != target, ">": value > target,
-        "<": value < target, ">=": value >= target, "<=": value <= target,
+        "==": value == target,
+        "!=": value != target,
+        ">": value > target,
+        "<": value < target,
+        ">=": value >= target,
+        "<=": value <= target,
     }[operator]
 
 
@@ -179,8 +185,9 @@ def parse(data: dict[str, Any], source: Path | None = None) -> Template:
     if isinstance(cves, str):
         cves = [cves]
     tags = info.get("tags", "")
-    tag_tuple = tuple(t.strip() for t in tags.split(",") if t.strip()) if isinstance(tags, str) \
-        else tuple(tags)
+    tag_tuple = (
+        tuple(t.strip() for t in tags.split(",") if t.strip()) if isinstance(tags, str) else tuple(tags)
+    )
     refs = info.get("reference") or []
     if isinstance(refs, str):
         refs = [refs]
@@ -314,8 +321,7 @@ def _parts(resp: httpx.Response) -> dict[str, str]:
     except Exception:
         body = resp.content.decode("utf-8", "replace")
     header = "\n".join(f"{k}: {v}" for k, v in resp.headers.items())
-    return {"body": body, "header": header, "all": header + "\n\n" + body,
-            "response": header + "\n\n" + body}
+    return {"body": body, "header": header, "all": header + "\n\n" + body, "response": header + "\n\n" + body}
 
 
 def _parse_raw(raw: str, context: dict[str, str]) -> tuple[str, str, dict[str, str], str]:
@@ -333,7 +339,7 @@ def _parse_raw(raw: str, context: dict[str, str]) -> tuple[str, str, dict[str, s
         if ":" in line:
             key, _, value = line.partition(":")
             headers[key.strip()] = value.strip()
-    headers.pop("Host", None)        # httpx sets this from the URL
+    headers.pop("Host", None)  # httpx sets this from the URL
     return method, path, headers, body
 
 
@@ -345,12 +351,14 @@ async def run_template(
     for request in template.requests:
         responses: list[tuple[str, httpx.Response]] = []
 
-        async def _send(method: str, url: str, headers: dict[str, str], body: str
-                        ) -> httpx.Response | None:
+        async def _send(method: str, url: str, headers: dict[str, str], body: str) -> httpx.Response | None:
             try:
                 return await client.request(
-                    method, url, headers=headers or None,
-                    content=body.encode() if body else None, timeout=timeout,
+                    method,
+                    url,
+                    headers=headers or None,
+                    content=body.encode() if body else None,
+                    timeout=timeout,
                 )
             except (httpx.HTTPError, OSError):
                 return None
@@ -398,6 +406,10 @@ def _check(template: Template, request: Request, url: str, resp: httpx.Response)
         extracted.extend(extractor.extract(resp, parts))
     named = next((m.name for m, r in results if r and m.name), "")
     return Match(
-        template=template, url=url, matched_at=url, extracted=extracted,
-        matcher_name=named, status=resp.status_code,
+        template=template,
+        url=url,
+        matched_at=url,
+        extracted=extracted,
+        matcher_name=named,
+        status=resp.status_code,
     )

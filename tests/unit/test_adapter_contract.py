@@ -70,9 +70,7 @@ class DemoAdapter(VendorAdapter):
     async def inspect(
         self, target: AdapterTarget, credentials: AdapterCredentials | None = None
     ) -> AdapterResult:
-        return AdapterResult(
-            protocol_id=self.protocol_id, host=target.host, port=target.port
-        )
+        return AdapterResult(protocol_id=self.protocol_id, host=target.host, port=target.port)
 
 
 def _adapter_class(**overrides: Any) -> type[VendorAdapter]:
@@ -82,13 +80,23 @@ def _adapter_class(**overrides: Any) -> type[VendorAdapter]:
 
 # ------------------------------------------------------------------ contract declaration
 
+
 def test_contract_declares_every_required_field() -> None:
     contract = DemoAdapter.contract()
     for key in (
-        "protocol_id", "schema_version", "contract_schema_version", "device_roles",
-        "transport_requirements", "discovery_operations", "fingerprint_operations",
-        "capability_extraction", "safe_read_only_operations", "authenticated_operations",
-        "intrusive_operations", "rate_timeout_requirements", "result_evidence_schema",
+        "protocol_id",
+        "schema_version",
+        "contract_schema_version",
+        "device_roles",
+        "transport_requirements",
+        "discovery_operations",
+        "fingerprint_operations",
+        "capability_extraction",
+        "safe_read_only_operations",
+        "authenticated_operations",
+        "intrusive_operations",
+        "rate_timeout_requirements",
+        "result_evidence_schema",
         "fixtures",
     ):
         assert key in contract, key
@@ -185,13 +193,15 @@ def test_require_safe_operation_guards_the_runtime() -> None:
 def test_enabled_operations_are_safe_by_default() -> None:
     assert DemoAdapter.enabled_operations() == ["get_device_info"]
     assert DemoAdapter.enabled_operations(authenticated=True) == [
-        "get_device_info", "get_device_info_authenticated",
+        "get_device_info",
+        "get_device_info_authenticated",
     ]
     with_intrusive = DemoAdapter.enabled_operations(allow_intrusive=True)
     assert "set_device_time" in with_intrusive
 
 
 # ------------------------------------------------------------------ model awareness
+
 
 def test_model_aware_matching() -> None:
     assert DemoAdapter.supports_model("DC-1234") is True
@@ -209,6 +219,7 @@ def test_family_agnostic_adapter_supports_anything() -> None:
 
 
 # ------------------------------------------------------------------ registry
+
 
 def test_registry_register_get_and_list() -> None:
     registry = AdapterRegistry()
@@ -255,11 +266,13 @@ def test_registry_version_view() -> None:
 
 # ------------------------------------------------------------------ auth helpers
 
+
 def test_parse_auth_schemes() -> None:
     assert parse_auth_schemes('Basic realm="Cam"') == [AuthScheme.BASIC]
-    assert parse_auth_schemes(
-        'Digest realm="Login", nonce="abc", qop="auth", Basic realm="Cam"'
-    ) == [AuthScheme.DIGEST, AuthScheme.BASIC]
+    assert parse_auth_schemes('Digest realm="Login", nonce="abc", qop="auth", Basic realm="Cam"') == [
+        AuthScheme.DIGEST,
+        AuthScheme.BASIC,
+    ]
     assert parse_auth_schemes("") == []
 
 
@@ -278,6 +291,7 @@ def test_describe_auth_challenge_has_no_secrets() -> None:
 
 # ------------------------------------------------------------------ result / credentials
 
+
 def test_credentials_require_a_username_and_redact() -> None:
     creds = AdapterCredentials("admin", "secret")
     assert creds.redacted() == "admin:***"
@@ -293,8 +307,13 @@ def test_redact_mapping_masks_secret_keys() -> None:
 def test_adapter_result_observations_serialize() -> None:
     result = AdapterResult(protocol_id="demo_vendor", host="10.0.0.1", port=80)
     observation = result.observe(
-        "Demo observation", severity="low", confidence="confirmed", evidence="proof",
-        tags=["demo"], extra={"k": "v"}, matched_at="http://10.0.0.1:80/x",
+        "Demo observation",
+        severity="low",
+        confidence="confirmed",
+        evidence="proof",
+        tags=["demo"],
+        extra={"k": "v"},
+        matched_at="http://10.0.0.1:80/x",
     )
     assert isinstance(observation, AdapterObservation)
     data = result.to_dict()
@@ -318,6 +337,7 @@ def test_target_base_url() -> None:
 
 # ------------------------------------------------------------------ shipped adapters
 
+
 def test_shipped_vendor_adapters_satisfy_the_contract() -> None:
     from kamkatz.recon.adapters.dahua import DahuaAdapter
     from kamkatz.recon.adapters.hikvision_isapi import HikvisionISAPIAdapter
@@ -329,10 +349,10 @@ def test_shipped_vendor_adapters_satisfy_the_contract() -> None:
         contract = adapter.contract()
         assert contract["intrusive_enabled"] is False
         assert contract["safe_by_default"] is True
-        assert set(contract["safe_read_only_operations"]).isdisjoint(
-            contract["intrusive_operations"]
-        )
+        assert set(contract["safe_read_only_operations"]).isdisjoint(contract["intrusive_operations"])
         assert contract["fixtures"], f"{adapter.protocol_id} must name its fixtures"
     assert registry.protocol_ids() == [
-        "hikvision_isapi", "dahua_http_api", "xiongmai_dvrip",
+        "hikvision_isapi",
+        "dahua_http_api",
+        "xiongmai_dvrip",
     ]

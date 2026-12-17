@@ -77,6 +77,7 @@ GET_SNAPSHOT_URI_XML = """<?xml version="1.0" encoding="UTF-8"?>
 def _client(reply: str) -> MediaClient:
     async def send(xml: str, headers: dict[str, str]):
         return 200, reply
+
     return MediaClient("http://10.0.0.10:80/onvif/media", send)
 
 

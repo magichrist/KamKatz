@@ -61,9 +61,7 @@ def _capture(tmp_path):
         tmp_path / "camera.pcapng",
         [
             _tcp_packet(request),
-            _tcp_packet(
-                response, seq=100, sport=554, dport=40000, src=(10, 55, 0, 50), dst=(10, 55, 0, 2)
-            ),
+            _tcp_packet(response, seq=100, sport=554, dport=40000, src=(10, 55, 0, 50), dst=(10, 55, 0, 2)),
         ],
         timestamps=[1.0, 3.0],
     )
@@ -84,9 +82,7 @@ def test_offline_selection_keeps_evidence_timestamps(tmp_path):
     capture = _capture(tmp_path)
     replay = OfflineReplay()
     full = replay.run(capture)
-    selected = replay.run(
-        capture, selection=OfflineSelection(from_timestamp=0.5, to_timestamp=1.5)
-    )
+    selected = replay.run(capture, selection=OfflineSelection(from_timestamp=0.5, to_timestamp=1.5))
     assert selected.first_timestamp == 1.0
     assert selected.last_timestamp == 1.0
     assert selected.selected_packets == 1
@@ -105,9 +101,7 @@ def test_speed_changes_only_the_schedule(tmp_path):
     schedule_normal = replay.schedule(capture, speed=1.0)
     schedule_fast = replay.schedule(capture, speed=2.0)
     assert [item.timestamp for item in schedule_normal] == [item.timestamp for item in schedule_fast]
-    assert schedule_fast[-1].delay_seconds == pytest.approx(
-        schedule_normal[-1].delay_seconds / 2
-    )
+    assert schedule_fast[-1].delay_seconds == pytest.approx(schedule_normal[-1].delay_seconds / 2)
 
 
 def test_protocol_and_conversation_selection(tmp_path):
@@ -117,12 +111,8 @@ def test_protocol_and_conversation_selection(tmp_path):
     dns = replay.run(capture, selection=OfflineSelection(protocols=frozenset({"dns"})))
     assert rtsp.observation_ids
     assert dns.observation_ids == ()
-    matching = replay.run(
-        capture, selection=OfflineSelection(conversation=(Endpoint("10.55.0.2", 40000),))
-    )
-    non_matching = replay.run(
-        capture, selection=OfflineSelection(conversation=(Endpoint("192.0.2.99", 0),))
-    )
+    matching = replay.run(capture, selection=OfflineSelection(conversation=(Endpoint("10.55.0.2", 40000),)))
+    non_matching = replay.run(capture, selection=OfflineSelection(conversation=(Endpoint("192.0.2.99", 0),)))
     assert matching.observation_ids
     assert non_matching.observation_ids == ()
 

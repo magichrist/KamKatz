@@ -100,9 +100,7 @@ class _MissingProvider:
         return None
 
     async def validate_operation(self, request: OperationRequest) -> ValidationResult:
-        return ValidationResult.reject(
-            f"no configured provider serves capability {request.capability_id!r}"
-        )
+        return ValidationResult.reject(f"no configured provider serves capability {request.capability_id!r}")
 
     async def execute_operation(self, request: OperationRequest) -> OperationResult:
         return OperationResult(
@@ -152,18 +150,13 @@ class SnapshotRestorer:
         if not isinstance(snapshot, StateSnapshot):
             raise SnapshotError("restore requires a StateSnapshot")
         if self._asset_id and snapshot.asset_id != self._asset_id:
-            raise SnapshotError(
-                f"snapshot belongs to asset {snapshot.asset_id!r}, "
-                f"not {self._asset_id!r}"
-            )
+            raise SnapshotError(f"snapshot belongs to asset {snapshot.asset_id!r}, not {self._asset_id!r}")
         results: list[OperationResult] = []
         for capability_id in sorted(snapshot.values):
             capability = self._registry.get(capability_id)
             provider = self._provider_for(capability_id) if capability is not None else None
             if provider is None:
-                provider = _MissingProvider(
-                    capability.provider if capability is not None else "unknown"
-                )
+                provider = _MissingProvider(capability.provider if capability is not None else "unknown")
             request = OperationRequest(
                 capability_id=capability_id,
                 value=snapshot.values[capability_id],
@@ -172,7 +165,5 @@ class SnapshotRestorer:
                 operator=operator,
                 reason=f"restore from snapshot {snapshot.created_at}",
             )
-            results.append(
-                await self._executor.execute(provider, request, asset_id=self._asset_id)
-            )
+            results.append(await self._executor.execute(provider, request, asset_id=self._asset_id))
         return results

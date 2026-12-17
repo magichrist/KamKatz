@@ -34,9 +34,7 @@ def test_research_preserves_raw_observations() -> None:
 def test_role_classification_is_not_a_brand() -> None:
     researcher = UnknownDeviceResearcher()
     # RTSP port suggests a camera role without naming any vendor.
-    report = researcher.research(
-        {"host": "10.0.0.2", "ports": [554, 80]}, [_obs("rtsp", port=554)]
-    )
+    report = researcher.research({"host": "10.0.0.2", "ports": [554, 80]}, [_obs("rtsp", port=554)])
     assert report.role is DeviceRole.CAMERA
     assert "brand" not in report.role_reason.lower()
     assert report.role_reason

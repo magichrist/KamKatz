@@ -66,9 +66,7 @@ def test_job_records_are_private(tmp_path):
 def test_transitions_are_validated_and_recorded(tmp_path):
     store = ReplayJobStore(tmp_path)
     store.create(_job())
-    running = store.transition(
-        "replay-20260101T000000Z-abcdef12", ReplayState.RUNNING, note="confirmed"
-    )
+    running = store.transition("replay-20260101T000000Z-abcdef12", ReplayState.RUNNING, note="confirmed")
     assert running.state is ReplayState.RUNNING
     assert running.started_at is not None
     assert [entry.state for entry in running.history] == [
@@ -94,9 +92,7 @@ def test_illegal_transition_is_refused(tmp_path):
     store = ReplayJobStore(tmp_path)
     store.create(_job())
     with pytest.raises(ReplayJobError):
-        store.transition(
-            "replay-20260101T000000Z-abcdef12", ReplayState.RECEIVER_OBSERVED
-        )
+        store.transition("replay-20260101T000000Z-abcdef12", ReplayState.RECEIVER_OBSERVED)
 
 
 def test_audit_records_full_replay_context():

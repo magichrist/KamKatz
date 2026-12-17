@@ -446,9 +446,7 @@ def _reject_escaping_symlink(path: Path) -> None:
     if not path.is_symlink():
         return
     if not is_within(path.parent, path):
-        raise FirmwareArtifactError(
-            f"symlink escapes its directory: {path} -> {os.readlink(path)}"
-        )
+        raise FirmwareArtifactError(f"symlink escapes its directory: {path} -> {os.readlink(path)}")
 
 
 def _safe_filename(name: str) -> str:

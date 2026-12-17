@@ -15,17 +15,15 @@ from kamkatz.app.profiling import ResourceProfiler, ResourceSample, profile_scan
 
 
 def _sample(ts: float, rss: int, fds: int, tasks: int, cpu: float) -> ResourceSample:
-    return ResourceSample(
-        timestamp=ts, rss_bytes=rss, open_fds=fds, task_count=tasks, cpu_time=cpu
-    )
+    return ResourceSample(timestamp=ts, rss_bytes=rss, open_fds=fds, task_count=tasks, cpu_time=cpu)
 
 
 def test_sample_records_process_resources() -> None:
     profiler = ResourceProfiler()
     sample = profiler.sample()
     assert sample.rss_bytes >= 0
-    assert sample.open_fds >= -1          # -1 only when the count is unavailable
-    assert sample.task_count >= 0        # 0 outside asyncio
+    assert sample.open_fds >= -1  # -1 only when the count is unavailable
+    assert sample.task_count >= 0  # 0 outside asyncio
     assert sample.cpu_time >= 0.0
     assert profiler.samples == [sample]
 
@@ -33,7 +31,7 @@ def test_sample_records_process_resources() -> None:
 async def test_sample_inside_loop_counts_tasks() -> None:
     profiler = ResourceProfiler()
     sample = profiler.sample()
-    assert sample.task_count >= 1        # at least the current task
+    assert sample.task_count >= 1  # at least the current task
 
 
 def test_report_is_zeroed_without_samples() -> None:

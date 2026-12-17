@@ -94,11 +94,7 @@ class TopologyGraph:
         """Add one relationship, enforcing evidence/confidence/timestamp."""
         if not isinstance(evidence, str) or not evidence.strip():
             raise ValueError("every topology relationship requires evidence")
-        rel = (
-            relationship
-            if isinstance(relationship, RelationshipType)
-            else RelationshipType(relationship)
-        )
+        rel = relationship if isinstance(relationship, RelationshipType) else RelationshipType(relationship)
         return self._graph.add_relationship(
             Relationship(
                 source=source,
@@ -134,9 +130,7 @@ class TopologyGraph:
         if self._graph.get_node(camera_id) is None:
             self.add_asset(camera_id, AssetRole.IP_CAMERA, attributes={"source": "channel-mapping"})
         if self._graph.get_node(recorder_id) is None:
-            raise ValueError(
-                f"recorder asset {recorder_id!r} must be added before channel mappings"
-            )
+            raise ValueError(f"recorder asset {recorder_id!r} must be added before channel mappings")
         evidence = f"channel {channel.index} ({channel.channel_id}): {channel.mapping_evidence}"
         edges = [
             self.add_relationship(
@@ -226,11 +220,7 @@ class TopologyGraph:
         return self._graph.get_edges()
 
     def edges_of_type(self, relationship: RelationshipType | str) -> list[Edge]:
-        rel = (
-            relationship
-            if isinstance(relationship, RelationshipType)
-            else RelationshipType(relationship)
-        )
+        rel = relationship if isinstance(relationship, RelationshipType) else RelationshipType(relationship)
         return [edge for edge in self._graph.edges if edge.relationship is rel]
 
     def related(self, asset_id: str, relationship: RelationshipType | str) -> list[Node]:

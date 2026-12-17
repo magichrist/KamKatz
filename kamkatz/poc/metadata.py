@@ -287,9 +287,7 @@ class TrustMetadata:
             status=status,
             reviewed_by=_optional_str(data.get("reviewed_by")),
             reviewed_at=_optional_str(data.get("reviewed_at")),
-            static_analysis=(
-                static_analysis if static_analysis in STATIC_ANALYSIS_VALUES else "pending"
-            ),
+            static_analysis=(static_analysis if static_analysis in STATIC_ANALYSIS_VALUES else "pending"),
             lab_test=lab_test if lab_test in LAB_TEST_VALUES else "pending",
             sandbox_required=bool(data.get("sandbox_required", True)),
         )
@@ -376,17 +374,11 @@ def validate_artifact(artifact: PoCArtifact) -> list[str]:
     if sha256 and not _SHA256_RE.match(sha256):
         errors.append("source.sha256 must be a 64-character hex digest")
     if artifact.execution.state_change not in STATE_CHANGE_VALUES:
-        errors.append(
-            "execution.state_change must be one of: " + ", ".join(STATE_CHANGE_VALUES)
-        )
+        errors.append("execution.state_change must be one of: " + ", ".join(STATE_CHANGE_VALUES))
     if artifact.execution.privilege_required not in PRIVILEGE_VALUES:
-        errors.append(
-            "execution.privilege_required must be one of: " + ", ".join(PRIVILEGE_VALUES)
-        )
+        errors.append("execution.privilege_required must be one of: " + ", ".join(PRIVILEGE_VALUES))
     if artifact.trust.static_analysis not in STATIC_ANALYSIS_VALUES:
-        errors.append(
-            "trust.static_analysis must be one of: " + ", ".join(STATIC_ANALYSIS_VALUES)
-        )
+        errors.append("trust.static_analysis must be one of: " + ", ".join(STATIC_ANALYSIS_VALUES))
     if artifact.trust.lab_test not in LAB_TEST_VALUES:
         errors.append("trust.lab_test must be one of: " + ", ".join(LAB_TEST_VALUES))
     if artifact.trust.reviewed_by and not artifact.trust.reviewed_at:

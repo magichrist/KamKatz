@@ -57,9 +57,7 @@ def test_version_in_banner_is_likely():
 
 
 def test_exact_model_match_is_likely():
-    result = correlate_firmware_to_asset(
-        _analysis(), _live(model="IPC-HDW2831T")
-    )
+    result = correlate_firmware_to_asset(_analysis(), _live(model="IPC-HDW2831T"))
     assert result is not None
     assert result.match_basis == "model_string"
     assert result.confidence == "likely"
@@ -103,16 +101,12 @@ def test_model_string_equal_to_vendor_is_not_evidence():
 
 
 def test_empty_versions_never_match():
-    result = correlate_firmware_to_asset(
-        {"artifact_id": "fw-5", "version": ""}, _live(firmware="")
-    )
+    result = correlate_firmware_to_asset({"artifact_id": "fw-5", "version": ""}, _live(firmware=""))
     assert result is None
 
 
 def test_short_strings_are_not_evidence():
-    result = correlate_firmware_to_asset(
-        {"artifact_id": "fw-6", "model": "IPC"}, _live(banner="IPC")
-    )
+    result = correlate_firmware_to_asset({"artifact_id": "fw-6", "model": "IPC"}, _live(banner="IPC"))
     assert result is None
 
 

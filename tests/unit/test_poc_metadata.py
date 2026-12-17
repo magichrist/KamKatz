@@ -100,9 +100,7 @@ def test_unsupported_schema_version_is_rejected() -> None:
 
 
 def test_invalid_enum_values_normalize_to_unknown() -> None:
-    execution = ExecutionMetadata.from_dict(
-        {"state_change": "probably", "privilege_required": "god-mode"}
-    )
+    execution = ExecutionMetadata.from_dict({"state_change": "probably", "privilege_required": "god-mode"})
     assert execution.state_change == "unknown"
     assert execution.privilege_required == "unknown"
 

@@ -89,13 +89,9 @@ def test_missing_ffmpeg_degrades_gracefully(monkeypatch):
 def test_unsupported_codec_and_container_are_rejected(tmp_path: Path):
     stub = _success_stub(tmp_path)
     assert "input format" in mux_with_ffmpeg(b"x", codec=Codec.MJPEG, executable=stub).reason
-    assert "container" in mux_with_ffmpeg(
-        b"x", codec=Codec.H264, container="mkv", executable=stub
-    ).reason
+    assert "container" in mux_with_ffmpeg(b"x", codec=Codec.H264, container="mkv", executable=stub).reason
     assert "no Annex B data" in mux_with_ffmpeg(b"", codec=Codec.H264, executable=stub).reason
-    assert "timeout" in mux_with_ffmpeg(
-        b"x", codec=Codec.H264, executable=stub, timeout=0
-    ).reason
+    assert "timeout" in mux_with_ffmpeg(b"x", codec=Codec.H264, executable=stub, timeout=0).reason
 
 
 # ------------------------------------------------------------------ real invocation
@@ -104,9 +100,7 @@ def test_unsupported_codec_and_container_are_rejected(tmp_path: Path):
 def test_success_writes_container_and_output(tmp_path: Path):
     stub = _success_stub(tmp_path)
     output = tmp_path / "nested" / "video.ts"
-    result = mux_with_ffmpeg(
-        b"\x00\x00\x00\x01\x67\x42", codec=Codec.H264, executable=stub, output=output
-    )
+    result = mux_with_ffmpeg(b"\x00\x00\x00\x01\x67\x42", codec=Codec.H264, executable=stub, output=output)
     assert result.muxed is True
     assert result.data == b"FAKE-TS-DATA"
     assert result.container == "mpegts"
@@ -125,9 +119,7 @@ def test_failure_returns_reason_not_exception(tmp_path: Path):
 
 def test_timeout_is_reported(tmp_path: Path):
     stub = _stub(tmp_path, "exec sleep 5\n")
-    result = mux_with_ffmpeg(
-        b"\x00\x00\x00\x01\x65", codec=Codec.H264, executable=stub, timeout=0.2
-    )
+    result = mux_with_ffmpeg(b"\x00\x00\x00\x01\x65", codec=Codec.H264, executable=stub, timeout=0.2)
     assert result.muxed is False
     assert "timeout" in result.reason
 

@@ -69,9 +69,7 @@ def ws_username_token(user: str, password: str) -> str:
     """Build a WS-Security UsernameToken header (PasswordDigest profile)."""
     nonce = os.urandom(16)
     created = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    digest = base64.b64encode(
-        hashlib.sha1(nonce + created.encode() + password.encode()).digest()
-    ).decode()
+    digest = base64.b64encode(hashlib.sha1(nonce + created.encode() + password.encode()).digest()).decode()
     return f"""<s:Header>
     <Security s:mustUnderstand="1"
       xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">

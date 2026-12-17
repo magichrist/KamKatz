@@ -42,10 +42,7 @@ def _digest_header(user: str, password: str, method: str, uri: str, challenge: s
     ha1 = hashlib.md5(f"{user}:{realm}:{password}".encode()).hexdigest()
     ha2 = hashlib.md5(f"{method}:{uri}".encode()).hexdigest()
     response = hashlib.md5(f"{ha1}:{nonce}:{ha2}".encode()).hexdigest()
-    return (
-        f'Digest username="{user}", realm="{realm}", nonce="{nonce}", '
-        f'uri="{uri}", response="{response}"'
-    )
+    return f'Digest username="{user}", realm="{realm}", nonce="{nonce}", uri="{uri}", response="{response}"'
 
 
 def _kv(header: str, key: str) -> str:
@@ -67,7 +64,7 @@ class SDPMedia:
         self.multicast: bool = False
         self.tcp_interleaved: bool = False
         self.control: str = ""
-        self.rtpmap: dict[int, tuple[str, int]] = {}   # pt -> (encoding, clock rate)
+        self.rtpmap: dict[int, tuple[str, int]] = {}  # pt -> (encoding, clock rate)
         self.fmtp: dict[int, str] = {}
         self.attributes: dict[str, str] = {}
 
@@ -167,9 +164,9 @@ def parse_sdp(text: str) -> SDP:
                 if pt_int >= 0:
                     current.fmtp[pt_int] = rest.strip()
             elif value.startswith("control:"):
-                current.control = value[len("control:"):].strip()
+                current.control = value[len("control:") :].strip()
             elif value.startswith("rtcpport:"):
-                current.attributes["rtcpport"] = value[len("rtcpport:"):].strip()
+                current.attributes["rtcpport"] = value[len("rtcpport:") :].strip()
         elif name == "m":
             current = SDPMedia()
             fields = value.split(" ")
@@ -280,15 +277,18 @@ class RtspSession:
             token = base64.b64encode(f"{user}:{password}".encode()).decode()
             auth = f"Basic {token}"
         self.cseq += 1
-        req = "\r\n".join(
-            [
-                f"{method} {uri} RTSP/1.0",
-                f"CSeq: {self.cseq}",
-                f"User-Agent: {_UA}",
-                f"Authorization: {auth}",
-                "Accept: application/sdp",
-            ]
-        ) + "\r\n\r\n"
+        req = (
+            "\r\n".join(
+                [
+                    f"{method} {uri} RTSP/1.0",
+                    f"CSeq: {self.cseq}",
+                    f"User-Agent: {_UA}",
+                    f"Authorization: {auth}",
+                    "Accept: application/sdp",
+                ]
+            )
+            + "\r\n\r\n"
+        )
         raw = await self._exchange(req)
         status = int(m.group(1)) if (m := _STATUS.search(raw)) else 0
         return status, raw

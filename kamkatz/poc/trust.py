@@ -67,11 +67,7 @@ def _is_executable(language: str, kind: str) -> bool:
 
 
 def _is_data_only_template(inspection: InspectionReport) -> bool:
-    return not (
-        inspection.dangerous_calls
-        or inspection.has_code_indicators
-        or inspection.eval_calls
-    )
+    return not (inspection.dangerous_calls or inspection.has_code_indicators or inspection.eval_calls)
 
 
 def _is_blocked(inspection: InspectionReport) -> bool:
@@ -79,8 +75,7 @@ def _is_blocked(inspection: InspectionReport) -> bool:
     if inspection.risk_score >= 90:
         return True
     return bool(
-        inspection.destructive_operations
-        and (inspection.persistence_hints or inspection.credentials_touched)
+        inspection.destructive_operations and (inspection.persistence_hints or inspection.credentials_touched)
     )
 
 
@@ -105,9 +100,7 @@ def is_quarantined(artifact: PoCArtifact) -> bool:
     }
 
 
-def eligible_for_execution(
-    artifact: PoCArtifact, policy: SandboxPolicy | None = None
-) -> bool:
+def eligible_for_execution(artifact: PoCArtifact, policy: SandboxPolicy | None = None) -> bool:
     """The execution gate. ``False`` unless every review condition is met.
 
     Required: a named reviewer and review timestamp, passed static analysis,

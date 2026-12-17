@@ -149,10 +149,7 @@ def test_narrow_render_shows_only_the_focused_section() -> None:
 
 
 def test_scrolling_within_the_focused_section() -> None:
-    many = [
-        _observation(f"obs-onvif-{index}", "onvif", "onvif", {"index": index})
-        for index in range(10)
-    ]
+    many = [_observation(f"obs-onvif-{index}", "onvif", "onvif", {"index": index}) for index in range(10)]
     screen = ProtocolInspectorScreen("cam-1", many)
     assert screen.item_count == 20  # header + attributes per observation
     assert screen.selected == 0

@@ -201,9 +201,7 @@ class TrafficHistoryStore:
         try:
             event = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as exc:
-            raise CorrelationIntegrityError(
-                f"{self.journal_path}: line {number} is not valid JSON"
-            ) from exc
+            raise CorrelationIntegrityError(f"{self.journal_path}: line {number} is not valid JSON") from exc
         if not isinstance(event, Mapping):
             raise CorrelationIntegrityError(f"{self.journal_path}: line {number} is not an object")
         version = str(event.get("schema_version") or TRAFFIC_HISTORY_SCHEMA_VERSION)
@@ -310,9 +308,7 @@ class TrafficHistoryStore:
         for entry in entries:
             if wanted in entry.record.asset_ids:
                 by_capture[entry.record.capture_sha256] = entry.record
-        ordered = sorted(
-            by_capture.values(), key=lambda record: (record.observed_at, record.capture_sha256)
-        )
+        ordered = sorted(by_capture.values(), key=lambda record: (record.observed_at, record.capture_sha256))
         if limit is not None:
             ordered = ordered[-limit:]
         return ordered

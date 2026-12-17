@@ -226,13 +226,9 @@ def build_capability_matrix(adapter_cls: type[VendorAdapter]) -> CapabilityMatri
         report.entries.append(record)
 
         if record.state_changing and record.enabled_default:
-            report.mismatches.append(
-                f"state-changing operation {operation!r} is enabled by default"
-            )
+            report.mismatches.append(f"state-changing operation {operation!r} is enabled by default")
         if operation in by_category["safe"] and not record.enabled_default:
-            report.mismatches.append(
-                f"safe operation {operation!r} is refused in the default posture"
-            )
+            report.mismatches.append(f"safe operation {operation!r} is refused in the default posture")
         if operation in by_category["authenticated"]:
             if record.enabled_default:
                 report.mismatches.append(
@@ -244,17 +240,13 @@ def build_capability_matrix(adapter_cls: type[VendorAdapter]) -> CapabilityMatri
                 )
         if operation in state_changing:
             if record.enabled_default:
-                report.mismatches.append(
-                    f"intrusive operation {operation!r} runs without allow_intrusive"
-                )
+                report.mismatches.append(f"intrusive operation {operation!r} runs without allow_intrusive")
             if not record.enabled_intrusive:
                 report.mismatches.append(
                     f"intrusive operation {operation!r} is unreachable even with allow_intrusive"
                 )
         if operation in unsupported and record.enabled_intrusive:
-            report.mismatches.append(
-                f"unsupported operation {operation!r} is accepted with allow_intrusive"
-            )
+            report.mismatches.append(f"unsupported operation {operation!r} is accepted with allow_intrusive")
         if not operation.strip():
             report.mismatches.append("empty operation name declared")
 

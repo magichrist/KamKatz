@@ -54,10 +54,7 @@ class ProbeMatch:
     @property
     def is_camera(self) -> bool:
         """True when the advertised types look like an ONVIF video transmitter."""
-        return any(
-            "NetworkVideoTransmitter" in t or "VideoTransmitter" in t
-            for t in self.types
-        )
+        return any("NetworkVideoTransmitter" in t or "VideoTransmitter" in t for t in self.types)
 
 
 def build_probe_message(
@@ -80,7 +77,7 @@ def build_probe_message(
         f' xmlns:a="{ADDRESSING_NS}"'
         f' xmlns:d="{WS_DISCOVERY_NS}">'
         "<s:Header>"
-        f"<a:MessageID s:mustUnderstand=\"1\">{message_id}</a:MessageID>"
+        f'<a:MessageID s:mustUnderstand="1">{message_id}</a:MessageID>'
         f'<a:To s:mustUnderstand="1">urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To>'
         f'<a:Action s:mustUnderstand="1">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action>'
         "</s:Header>"
@@ -217,7 +214,7 @@ class WSDiscovery:
         destinations: list[tuple[str, int]] = []
         if self.multicast:
             destinations.append((MULTICAST_GROUP, PORT))
-        for host in (targets or []):
+        for host in targets or []:
             destinations.append((host, PORT))
         if not destinations:
             return []

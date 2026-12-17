@@ -90,9 +90,7 @@ def test_controls_set_requires_control_value_and_flag() -> None:
 
 
 def test_controls_restore_parser() -> None:
-    args = _parse(
-        "controls", "restore", "192.0.2.10", "--snapshot", "state.json", "--confirm"
-    )
+    args = _parse("controls", "restore", "192.0.2.10", "--snapshot", "state.json", "--confirm")
     assert args.hardware_command == "controls-restore"
     assert args.snapshot == "state.json"
     assert args.confirm is True

@@ -73,9 +73,7 @@ def test_mapping_registry_parses_measured_coverage() -> None:
 
 
 def test_registry_with_profiles_attribute() -> None:
-    registry = SimpleNamespace(
-        profiles={"demo": {"profile_id": "demo", "tested_models": ["M1"]}}
-    )
+    registry = SimpleNamespace(profiles={"demo": {"profile_id": "demo", "tested_models": ["M1"]}})
     [report] = generate_coverage_report(registry)
     assert report.profile_id == "demo"
     assert report.tested_models == ("M1",)
@@ -131,9 +129,7 @@ def test_string_values_are_normalized_to_tuples() -> None:
 
 
 def test_path_registry_loads_yaml(tmp_path) -> None:
-    (tmp_path / "b.yaml").write_text(
-        "profile_id: b\ncoverage:\n  tested_models: [MB]\n", encoding="utf-8"
-    )
+    (tmp_path / "b.yaml").write_text("profile_id: b\ncoverage:\n  tested_models: [MB]\n", encoding="utf-8")
     (tmp_path / "a.yml").write_text("profile_id: a\n", encoding="utf-8")
     (tmp_path / "notes.txt").write_text("ignored", encoding="utf-8")
     reports = generate_coverage_report(tmp_path)

@@ -249,12 +249,8 @@ def inspect_elf(path: str | Path, *, max_size: int = DEFAULT_MAX_ELF_SIZE) -> EL
     sections = _sections(header, data, order)
     dynamic = _dynamic_entries(header, data, order, segments)
     dynstr = _dynamic_strings(header, segments, dynamic, data)
-    needed = tuple(
-        name for tag, value in dynamic if tag == DT_NEEDED and (name := _cstring(dynstr, value))
-    )
-    rpath = ":".join(
-        name for tag, value in dynamic if tag == DT_RPATH and (name := _cstring(dynstr, value))
-    )
+    needed = tuple(name for tag, value in dynamic if tag == DT_NEEDED and (name := _cstring(dynstr, value)))
+    rpath = ":".join(name for tag, value in dynamic if tag == DT_RPATH and (name := _cstring(dynstr, value)))
     runpath = ":".join(
         name for tag, value in dynamic if tag == DT_RUNPATH and (name := _cstring(dynstr, value))
     )
@@ -346,12 +342,12 @@ def _segments(header: ELFHeader, data: bytes, order: str) -> list[_Segment]:
         offset = header.phoff + index * header.phentsize
         try:
             if header.bits == 64:
-                p_type, p_flags, p_offset, p_vaddr, _paddr, p_filesz, _memsz, _align = (
-                    struct.unpack_from(order + "IIQQQQQQ", data, offset)
+                p_type, p_flags, p_offset, p_vaddr, _paddr, p_filesz, _memsz, _align = struct.unpack_from(
+                    order + "IIQQQQQQ", data, offset
                 )
             else:
-                p_type, p_offset, p_vaddr, _paddr, p_filesz, _memsz, p_flags, _align = (
-                    struct.unpack_from(order + "IIIIIIII", data, offset)
+                p_type, p_offset, p_vaddr, _paddr, p_filesz, _memsz, p_flags, _align = struct.unpack_from(
+                    order + "IIIIIIII", data, offset
                 )
         except struct.error:
             break
@@ -414,10 +410,7 @@ def _dynamic_strings(
     if strtab_vaddr is None:
         return b""
     for segment in segments:
-        if (
-            segment.p_type == PT_LOAD
-            and segment.p_vaddr <= strtab_vaddr < segment.p_vaddr + segment.p_filesz
-        ):
+        if segment.p_type == PT_LOAD and segment.p_vaddr <= strtab_vaddr < segment.p_vaddr + segment.p_filesz:
             offset = strtab_vaddr - segment.p_vaddr + segment.p_offset
             if 0 <= offset < len(data):
                 return data[offset : offset + _MAX_DYNSTR]

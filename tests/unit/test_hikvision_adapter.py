@@ -129,8 +129,7 @@ class FakeFetcher:
         auth: AuthScheme = AuthScheme.NONE,
         headers: dict[str, str] | None = None,
     ) -> AdapterHttpResponse | None:
-        self.calls.append({"url": url, "path": urlsplit(url).path, "auth": auth,
-                           "credentials": credentials})
+        self.calls.append({"url": url, "path": urlsplit(url).path, "auth": auth, "credentials": credentials})
         queue = self.routes.get(urlsplit(url).path)
         if not queue:
             return None
@@ -140,14 +139,13 @@ class FakeFetcher:
         return [str(call["path"]) for call in self.calls]
 
 
-def _response(
-    status: int, body: str = "", headers: dict[str, str] | None = None
-) -> AdapterHttpResponse:
+def _response(status: int, body: str = "", headers: dict[str, str] | None = None) -> AdapterHttpResponse:
     return AdapterHttpResponse(status_code=status, headers=headers or {}, body=body)
 
 
 def _challenge(scheme: str = "Basic") -> AdapterHttpResponse:
     return _response(401, "", {"WWW-Authenticate": f'{scheme} realm="Hikvision"'})
+
 
 # ------------------------------------------------------------------ parsing
 
@@ -208,7 +206,8 @@ def test_parse_streaming_channels() -> None:
 def test_extract_capabilities_ptz_channels_and_codecs() -> None:
     info = parse_device_info(DEVICE_INFO_XML)
     caps = extract_capabilities(
-        info, parse_status(STATUS_XML),
+        info,
+        parse_status(STATUS_XML),
         parse_input_proxy_channels(INPUT_PROXY_XML),
         parse_streaming_channels(STREAMING_XML),
     )
@@ -261,7 +260,9 @@ def test_contract_declares_isapi_surfaces() -> None:
     assert contract["intrusive_operations"] == []
     assert contract["intrusive_enabled"] is False
     assert contract["safe_read_only_operations"] == [
-        "get_device_info", "get_device_status", "get_input_proxy_channels",
+        "get_device_info",
+        "get_device_status",
+        "get_input_proxy_channels",
         "get_streaming_channels",
     ]
     assert "Hikvision" in contract["vendors"]
@@ -290,16 +291,12 @@ def test_model_family_matching() -> None:
 def _inspect(routes, credentials=None):
     fetcher = FakeFetcher(routes)
     adapter = HikvisionISAPIAdapter(fetch=fetcher)
-    result = asyncio.run(
-        adapter.inspect(AdapterTarget("10.0.0.10", 80, "http"), credentials)
-    )
+    result = asyncio.run(adapter.inspect(AdapterTarget("10.0.0.10", 80, "http"), credentials))
     return result, fetcher
 
 
 def test_inspect_without_fetcher_records_an_error() -> None:
-    result = asyncio.run(
-        HikvisionISAPIAdapter().inspect(AdapterTarget("10.0.0.10", 80, "http"))
-    )
+    result = asyncio.run(HikvisionISAPIAdapter().inspect(AdapterTarget("10.0.0.10", 80, "http")))
     assert result.errors
     assert result.reachable is False
 

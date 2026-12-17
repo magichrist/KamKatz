@@ -64,9 +64,7 @@ APPROVAL_REQUIRED_CLASSES = frozenset(
 )
 
 #: Classes that additionally need a per-operation operator confirmation.
-CONFIRMATION_REQUIRED_CLASSES = frozenset(
-    {ActionClass.STATE_CHANGING, ActionClass.LAB_REPLAY}
-)
+CONFIRMATION_REQUIRED_CLASSES = frozenset({ActionClass.STATE_CHANGING, ActionClass.LAB_REPLAY})
 
 
 class PolicyOutcome(str, Enum):

@@ -76,9 +76,7 @@ def _check_sha256(value: Any, artifact_id: str = "") -> str:
     digest = str(value or "").strip().lower()
     if len(digest) != 64 or any(char not in _HEX_DIGITS for char in digest):
         prefix = f"{artifact_id}: " if artifact_id else ""
-        raise ArtifactReviewError(
-            f"{prefix}sha256 must be a 64-character hex digest, got {value!r}"
-        )
+        raise ArtifactReviewError(f"{prefix}sha256 must be a 64-character hex digest, got {value!r}")
     return digest
 
 
@@ -187,9 +185,7 @@ def is_released(artifact: ReviewRecord) -> bool:
     """
     if not isinstance(artifact, ReviewRecord):
         raise TypeError(f"expected a ReviewRecord, got {type(artifact).__name__}")
-    return artifact.decision == APPROVED and (
-        not artifact.sandbox_required or artifact.lab_tested
-    )
+    return artifact.decision == APPROVED and (not artifact.sandbox_required or artifact.lab_tested)
 
 
 # ----------------------------------------------------------------------- queue
@@ -216,9 +212,7 @@ class ReviewQueue:
         try:
             version = int(raw_version)
         except (TypeError, ValueError) as exc:
-            raise ArtifactReviewError(
-                f"{self.path}: invalid schema_version {raw_version!r}"
-            ) from exc
+            raise ArtifactReviewError(f"{self.path}: invalid schema_version {raw_version!r}") from exc
         if version not in SUPPORTED_REVIEW_SCHEMA_VERSIONS:
             supported = ", ".join(str(item) for item in sorted(SUPPORTED_REVIEW_SCHEMA_VERSIONS))
             raise ArtifactReviewError(
@@ -297,11 +291,7 @@ class ReviewQueue:
 
     def pending(self) -> list[ReviewRecord]:
         """Records still waiting for a decision, sorted by artifact id."""
-        return [
-            record
-            for record in self.records()
-            if record.decision == NEEDS_MORE_REVIEW
-        ]
+        return [record for record in self.records() if record.decision == NEEDS_MORE_REVIEW]
 
     def records(self) -> list[ReviewRecord]:
         return [self._records[key] for key in sorted(self._records)]

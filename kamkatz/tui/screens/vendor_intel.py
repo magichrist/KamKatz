@@ -151,9 +151,7 @@ class VendorIntelScreen(Screen):
         lines = [
             self.title_line(f"Vendor/OEM intelligence ({len(self.profiles)})", width),
             self.separator(width),
-            self.truncate(
-                "profile_id                 kind       canonical              status", width
-            ),
+            self.truncate("profile_id                 kind       canonical              status", width),
             self.separator(width),
         ]
         if not self.profiles:
@@ -164,9 +162,7 @@ class VendorIntelScreen(Screen):
             start, end = self.window(len(self.profiles), visible)
             for index in range(start, end):
                 marker = "▸ " if index == self.selected else "  "
-                lines.append(
-                    marker + self.truncate(self._row_text(self.profiles[index]), max(1, width - 2))
-                )
+                lines.append(marker + self.truncate(self._row_text(self.profiles[index]), max(1, width - 2)))
         lines.append(self.prompt_line() or self.status_line())
         return self.fit(lines, width, height)
 

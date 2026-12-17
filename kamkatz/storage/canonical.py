@@ -151,9 +151,7 @@ def derive_identity_key(
     if not parts and (vendor.strip() or model.strip()):
         parts.append("model:" + f"{vendor.strip().lower()}|{model.strip().lower()}")
     if not parts:
-        raise CanonicalValidationError(
-            "identity requires a MAC, serial or at least a vendor/model"
-        )
+        raise CanonicalValidationError("identity requires a MAC, serial or at least a vendor/model")
     digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
     return f"id-{digest[:24]}"
 
@@ -284,11 +282,7 @@ class CanonicalRecord:
                 f"{cls.__name__}: unsupported schema_version {version} (supported: {supported})"
             )
         known = {item.name for item in fields(cls)}
-        kwargs = {
-            key: value
-            for key, value in data.items()
-            if key in known and key != "schema_version"
-        }
+        kwargs = {key: value for key, value in data.items() if key in known and key != "schema_version"}
         try:
             return cls(schema_version=version, **kwargs)
         except TypeError as exc:
@@ -868,8 +862,7 @@ def import_canonical_bundle(path: str | Path) -> CanonicalBundle:
         actual = _document_digest(values[index])
         if not expected or actual != expected:
             raise CanonicalIntegrityError(
-                f"{source}: manifest mismatch for {section}[{index}]: "
-                "the bundle was modified after export"
+                f"{source}: manifest mismatch for {section}[{index}]: the bundle was modified after export"
             )
     for name, values in sections.items():
         for item in values:

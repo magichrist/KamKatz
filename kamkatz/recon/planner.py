@@ -233,8 +233,13 @@ class AdaptiveProbePlanner:
         remaining_global = budget.max_requests_global
 
         candidates = self._candidates(
-            asset, normalized, capabilities_set, host, ports,
-            unsupported_probes, operator_disabled_probes,
+            asset,
+            normalized,
+            capabilities_set,
+            host,
+            ports,
+            unsupported_probes,
+            operator_disabled_probes,
         )
         # High information, low impact first; stable tie-break by probe id.
         candidates.sort(key=lambda p: (-p.info_value, p.impact, p.id))
@@ -282,7 +287,11 @@ class AdaptiveProbePlanner:
             for kind, protocol in self._source_probes.get(obs.source, []):
                 probe_id = f"{kind.value}:{host}:{port}"
                 probe = self._make_probe(
-                    obs.id, host, port, protocol, kind,
+                    obs.id,
+                    host,
+                    port,
+                    protocol,
+                    kind,
                     unsupported=probe_id in unsupported_probes,
                     operator_disabled=probe_id in operator_disabled_probes,
                 )

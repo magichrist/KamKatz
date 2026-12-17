@@ -90,10 +90,7 @@ def _privacy_scrub_value(value: Any) -> Any:
     if isinstance(value, str):
         return _privacy_scrub_text(value)
     if isinstance(value, Mapping):
-        return {
-            _privacy_scrub_text(str(key)): _privacy_scrub_value(item)
-            for key, item in value.items()
-        }
+        return {_privacy_scrub_text(str(key)): _privacy_scrub_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_privacy_scrub_value(item) for item in value]
     return value
@@ -281,17 +278,13 @@ class EvidenceStore:
     def _replay_journal(self) -> None:
         if not self.journal_path.is_file():
             return
-        for number, line in enumerate(
-            self.journal_path.read_text(encoding="utf-8").splitlines(), start=1
-        ):
+        for number, line in enumerate(self.journal_path.read_text(encoding="utf-8").splitlines(), start=1):
             if not line.strip():
                 continue
             try:
                 event = json.loads(line)
             except json.JSONDecodeError as exc:
-                raise EvidenceIntegrityError(
-                    f"{self.journal_path}: line {number} is not valid JSON"
-                ) from exc
+                raise EvidenceIntegrityError(f"{self.journal_path}: line {number} is not valid JSON") from exc
             if not isinstance(event, Mapping):
                 raise EvidenceIntegrityError(f"{self.journal_path}: line {number} is not an object")
             kind = event.get("event")
@@ -315,9 +308,7 @@ class EvidenceStore:
                 else:
                     raise EvidenceIntegrityError(f"unknown journal event {kind!r} on line {number}")
             except (EvidenceValidationError, KeyError) as exc:
-                raise EvidenceIntegrityError(
-                    f"{self.journal_path}: line {number} is invalid: {exc}"
-                ) from exc
+                raise EvidenceIntegrityError(f"{self.journal_path}: line {number} is invalid: {exc}") from exc
 
     def _register_loaded(self, artifact: EvidenceArtifact) -> None:
         if artifact.evidence_id in self._artifacts or artifact.evidence_id in self._deleted:
@@ -352,9 +343,7 @@ class EvidenceStore:
             text = _privacy_scrub_text(text)
         return text.encode(encoding)
 
-    def _prepare(
-        self, data: bytes, requested_state: str
-    ) -> tuple[bytes, str, str, str]:
+    def _prepare(self, data: bytes, requested_state: str) -> tuple[bytes, str, str, str]:
         """Return ``(stored_bytes, sha256, state, relative_path)`` before writing."""
         state = RedactionState(requested_state).value
         if state == RedactionState.WITHHELD.value:
@@ -477,9 +466,7 @@ class EvidenceStore:
             if not operator.strip():
                 raise EvidenceValidationError("a correction requires the operator identity")
             new_id = self._next_correction_id(evidence_id)
-            stored, digest, state, relative = self._prepare(
-                payload, RedactionState.REDACTED.value
-            )
+            stored, digest, state, relative = self._prepare(payload, RedactionState.REDACTED.value)
             if relative:
                 self._write_object(digest, stored)
             timestamp = utc_now()
@@ -720,9 +707,7 @@ class EvidenceStore:
     def verify_all(self) -> list[str]:
         """Return the ids of artifacts whose stored content fails verification."""
         return [
-            artifact.evidence_id
-            for artifact in self.artifacts()
-            if not self.verify(artifact.evidence_id)
+            artifact.evidence_id for artifact in self.artifacts() if not self.verify(artifact.evidence_id)
         ]
 
     def manifest_sha256(self) -> str:
@@ -756,9 +741,7 @@ class EvidenceStore:
                     f"{self.manifest_path}: manifest is unreadable or malformed: {exc}"
                 ) from exc
             problems = {
-                evidence_id
-                for evidence_id, digest in expected.items()
-                if stored.get(evidence_id) != digest
+                evidence_id for evidence_id, digest in expected.items() if stored.get(evidence_id) != digest
             }
             problems.update(evidence_id for evidence_id in stored if evidence_id not in expected)
             return sorted(problems)
@@ -814,9 +797,7 @@ class EvidenceStore:
                 if artifact.retention_metadata.get("legal_hold"):
                     legal_hold.append(artifact.evidence_id)
                 elif self._is_expired(artifact, moment):
-                    expired.append(
-                        {"evidence_id": artifact.evidence_id, "deadline": f"{field_name}={raw}"}
-                    )
+                    expired.append({"evidence_id": artifact.evidence_id, "deadline": f"{field_name}={raw}"})
             return {
                 "schema_version": EVIDENCE_SCHEMA_VERSION,
                 "root": str(self.root),
@@ -883,9 +864,7 @@ class EvidenceStore:
             asset_id=_privacy_scrub_text(artifact.asset_id),
             target_id=_privacy_scrub_text(artifact.target_id),
             retention_metadata=_privacy_scrub_value(dict(artifact.retention_metadata)),
-            redaction_state=(
-                RedactionState.WITHHELD.value if is_screenshot else artifact.redaction_state
-            ),
+            redaction_state=(RedactionState.WITHHELD.value if is_screenshot else artifact.redaction_state),
         )
 
     @staticmethod

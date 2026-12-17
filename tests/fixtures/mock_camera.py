@@ -45,8 +45,9 @@ class MockCameraHandler(BaseHTTPRequestHandler):
         pass
 
     # ------------------------------------------------------------------ helpers
-    def _send(self, status: int, body: bytes, ctype: str = "text/html",
-              extra: dict[str, str] | None = None) -> None:
+    def _send(
+        self, status: int, body: bytes, ctype: str = "text/html", extra: dict[str, str] | None = None
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -96,8 +97,7 @@ class MockCameraHandler(BaseHTTPRequestHandler):
             if self._authenticated():
                 self._send(
                     200,
-                    b"<userCheck><statusValue>200</statusValue>"
-                    b"<statusString>OK</statusString></userCheck>",
+                    b"<userCheck><statusValue>200</statusValue><statusString>OK</statusString></userCheck>",
                     "application/xml",
                 )
             else:
@@ -109,8 +109,7 @@ class MockCameraHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         if length:
             self.rfile.read(length)
-        self._send(200, b"<ResponseStatus><statusCode>1</statusCode></ResponseStatus>",
-                   "application/xml")
+        self._send(200, b"<ResponseStatus><statusCode>1</statusCode></ResponseStatus>", "application/xml")
 
 
 class MockCamera:

@@ -496,13 +496,9 @@ class VendorProfileRegistry:
             )
         hypotheses.sort(key=lambda h: (-h.score, -len(h.matched_fingerprints), h.vendor_id))
         for hypothesis in hypotheses:
-            observed = [
-                match.observed_at for match in hypothesis.matched_fingerprints if match.observed_at
-            ]
+            observed = [match.observed_at for match in hypothesis.matched_fingerprints if match.observed_at]
             hypothesis.last_observed = max(observed) if observed else None
-            hypothesis.alternatives = [
-                other.vendor_id for other in hypotheses if other is not hypothesis
-            ][:4]
+            hypothesis.alternatives = [other.vendor_id for other in hypotheses if other is not hypothesis][:4]
         return hypotheses
 
 
@@ -691,11 +687,7 @@ def _validate_fingerprint(entry: Any, index: int, errors: list[str]) -> None:
     if not isinstance(pattern, str) or not pattern.strip():
         errors.append(f"{where}.pattern must be a non-empty string")
     weight = entry.get("weight")
-    if (
-        isinstance(weight, bool)
-        or not isinstance(weight, (int, float))
-        or not 0.0 <= float(weight) <= 1.0
-    ):
+    if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not 0.0 <= float(weight) <= 1.0:
         errors.append(f"{where}.weight must be a number between 0 and 1")
     if entry.get("confidence") not in FINGERPRINT_CONFIDENCES:
         errors.append(f"{where}.confidence must be one of: {', '.join(FINGERPRINT_CONFIDENCES)}")
@@ -798,9 +790,7 @@ def bundled_vendor_dir() -> Path:
 def bundled_schema_path() -> Path:
     """Path of the bundled vendor profile schema document."""
     return Path(
-        str(resources.files("kamkatz.data").joinpath("schemas").joinpath(
-            "vendor_profile_schema.yaml"
-        ))
+        str(resources.files("kamkatz.data").joinpath("schemas").joinpath("vendor_profile_schema.yaml"))
     )
 
 

@@ -247,9 +247,7 @@ def inventory() -> tuple[InterfaceInfo, ...]:
     return tuple(result)
 
 
-def resolve_interface(
-    selector: str, interfaces: tuple[InterfaceInfo, ...] | None = None
-) -> InterfaceInfo:
+def resolve_interface(selector: str, interfaces: tuple[InterfaceInfo, ...] | None = None) -> InterfaceInfo:
     """Resolve ``selector`` by stable id first, then by exact interface name."""
     if not isinstance(selector, str) or not selector.strip():
         raise CaptureInterfaceError("interface selector must be a non-empty string")
@@ -261,6 +259,4 @@ def resolve_interface(
         if info.name == selector:
             return info
     available = ", ".join(f"{info.name} ({info.stable_id})" for info in candidates) or "none"
-    raise CaptureInterfaceError(
-        f"no capture interface matches {selector!r}; available: {available}"
-    )
+    raise CaptureInterfaceError(f"no capture interface matches {selector!r}; available: {available}")

@@ -95,14 +95,10 @@ def test_setuptools_discovers_the_kamkatz_packages() -> None:
 
 
 def test_requirements_lock_is_fully_pinned() -> None:
-    lines = [
-        line.strip()
-        for line in (ROOT / "requirements.lock").read_text(encoding="utf-8").splitlines()
-    ]
+    lines = [line.strip() for line in (ROOT / "requirements.lock").read_text(encoding="utf-8").splitlines()]
     pins = [line for line in lines if line and not line.startswith("#")]
     assert pins
     assert all("==" in pin for pin in pins)
     names = {pin.split("==")[0].lower() for pin in pins}
     assert {"httpx", "pyyaml", "rich", "pytest", "pytest-asyncio", "ruff"} <= names
     assert not any(pin.startswith("-e") for pin in pins)
-

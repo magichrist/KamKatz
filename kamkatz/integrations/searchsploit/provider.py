@@ -130,9 +130,7 @@ class SearchSploitProvider:
         age = install.database_age_days
         db_stale = age is not None and age > self.max_age_days
         if db_stale:
-            problems.append(
-                f"Exploit-DB database is {age:.1f} days old (threshold {self.max_age_days:g})"
-            )
+            problems.append(f"Exploit-DB database is {age:.1f} days old (threshold {self.max_age_days:g})")
         cache_stale = cached is None or cached.is_stale(self.max_age_days * 86400, self._now)
         if install.database_present and install.available:
             mode = DataMode.LOCAL.value
@@ -147,8 +145,7 @@ class SearchSploitProvider:
             name=self.name,
             available=available,
             data_mode=mode,
-            source_timestamp=install.database_updated_at
-            or (cached.source_timestamp if cached else None),
+            source_timestamp=install.database_updated_at or (cached.source_timestamp if cached else None),
             content_hash=cached.content_hash if cached else "",
             stale=bool(db_stale or cache_stale),
             detail=(
@@ -173,20 +170,14 @@ class SearchSploitProvider:
         if self.install.executable is None:
             cached = self._cached_search(query)
             if cached:
-                return SearchSploitSearchResult(
-                    records=tuple(cached), data_mode=DataMode.CACHE.value
-                )
-            raise SearchSploitError(
-                "searchsploit executable not found and no cached snapshot matches"
-            )
+                return SearchSploitSearchResult(records=tuple(cached), data_mode=DataMode.CACHE.value)
+            raise SearchSploitError("searchsploit executable not found and no cached snapshot matches")
         try:
             output = self._run_search(query)
         except SearchSploitError:
             cached = self._cached_search(query)
             if cached:
-                return SearchSploitSearchResult(
-                    records=tuple(cached), data_mode=DataMode.CACHE.value
-                )
+                return SearchSploitSearchResult(records=tuple(cached), data_mode=DataMode.CACHE.value)
             raise
         self.last_output = output
         records = self._to_records(output.results)
@@ -229,9 +220,7 @@ class SearchSploitProvider:
             self._json_supported = False
         result = self.runner(self._argv(query, json_output=False))
         if not result.ok and not result.stdout.strip():
-            raise SearchSploitError(
-                f"searchsploit failed ({result.returncode}): {result.stderr.strip()}"
-            )
+            raise SearchSploitError(f"searchsploit failed ({result.returncode}): {result.stderr.strip()}")
         try:
             return parse_text_output(result.stdout)
         except SearchSploitParseError as exc:
@@ -260,9 +249,7 @@ class SearchSploitProvider:
         terms = [query.cve.strip().upper()] if query.cve.strip() else query.terms()
         return self.cache.search(self.name, terms, limit=query.limit)
 
-    def _merge_cache(
-        self, records: list[VulnerabilityRecord], *, source_timestamp: str
-    ) -> None:
+    def _merge_cache(self, records: list[VulnerabilityRecord], *, source_timestamp: str) -> None:
         if self.cache is None:
             return
         existing = self.cache.read(self.name)
@@ -344,9 +331,7 @@ class SearchSploitProvider:
                 seen.add(key)
                 codes = str(row.get("codes") or row.get("cve") or "")
                 cves = extract_cves(codes, title)
-                raw = "|".join(
-                    f"{name}={row.get(name, '')}" for name in _CSV_FIELDS if name in row
-                )
+                raw = "|".join(f"{name}={row.get(name, '')}" for name in _CSV_FIELDS if name in row)
                 result = ExploitDBResult(
                     edb_id=edb_id,
                     title=title,

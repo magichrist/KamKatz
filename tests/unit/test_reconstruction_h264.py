@@ -130,7 +130,7 @@ def test_out_of_order_fragment_is_detected():
 
 
 def test_truncated_fu_a_header():
-    result = depacketize([_packet(0, 10, b"\x7C")])
+    result = depacketize([_packet(0, 10, b"\x7c")])
     assert any("truncated FU-A header" in issue.reason for issue in result.issues)
     assert result.access_units == ()
 
@@ -148,7 +148,7 @@ def test_interleaved_packetization_mode_is_rejected():
 
 
 def test_forbidden_bit_and_empty_payload():
-    result = depacketize([_packet(0, 10, b"\xE5" + IDR[1:]), _packet(1, 11, b"")])
+    result = depacketize([_packet(0, 10, b"\xe5" + IDR[1:]), _packet(1, 11, b"")])
     reasons = " ".join(issue.reason for issue in result.issues)
     assert "forbidden_zero_bit" in reasons
     assert "empty RTP payload" in reasons

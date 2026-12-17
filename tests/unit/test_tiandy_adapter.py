@@ -65,8 +65,9 @@ async def test_no_device_info_is_invented() -> None:
     assert result.device_type == ""
     assert result.capabilities["http-api"] == "unknown"
     assert result.capabilities["tiandy-sdk"] == "unknown"
-    assert "Tiandy HTTP device-info paths are not publicly documented; none are probed or claimed." in (
-        result.evidence["unknowns"]
+    assert (
+        "Tiandy HTTP device-info paths are not publicly documented; none are probed or claimed."
+        in (result.evidence["unknowns"])
     )
 
 

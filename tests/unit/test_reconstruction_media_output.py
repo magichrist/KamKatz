@@ -57,9 +57,7 @@ def test_h264_fixture_produces_expected_annex_b():
     stream = depacketize_h264(packets)
     assert stream.issues == ()
     result = to_annex_b(stream.access_units, codec=Codec.H264)
-    expected = b"".join(
-        ANNEX_B_START_CODE + unit for unit in (SPS, PPS, IDR, SLICE)
-    )
+    expected = b"".join(ANNEX_B_START_CODE + unit for unit in (SPS, PPS, IDR, SLICE))
     assert result.data == expected
     assert result.nal_units == 4
     assert result.parameter_sets[7] == (SPS,)
@@ -77,24 +75,17 @@ def test_h265_fixture_produces_expected_annex_b():
     stream = depacketize_h265(packets)
     assert stream.issues == ()
     result = to_annex_b(stream.access_units, codec=Codec.H265)
-    expected = b"".join(
-        ANNEX_B_START_CODE + unit
-        for unit in (VPS, HEVC_SPS, HEVC_PPS, HEVC_IDR)
-    )
+    expected = b"".join(ANNEX_B_START_CODE + unit for unit in (VPS, HEVC_SPS, HEVC_PPS, HEVC_IDR))
     assert result.data == expected
     assert result.nal_units == 4
     assert result.has_required_parameter_sets(Codec.H265)
 
 
 def test_h265_aggregation_packet_produces_expected_annex_b():
-    stream = depacketize_h265(
-        [_packet(0, 10, _hevc_ap(VPS, HEVC_SPS, HEVC_PPS), marker=True)]
-    )
+    stream = depacketize_h265([_packet(0, 10, _hevc_ap(VPS, HEVC_SPS, HEVC_PPS), marker=True)])
     assert stream.issues == ()
     result = to_annex_b(stream.access_units, codec=Codec.H265)
-    assert result.data == b"".join(
-        ANNEX_B_START_CODE + unit for unit in (VPS, HEVC_SPS, HEVC_PPS)
-    )
+    assert result.data == b"".join(ANNEX_B_START_CODE + unit for unit in (VPS, HEVC_SPS, HEVC_PPS))
 
 
 def test_reordered_and_duplicated_packets_still_depacketize_in_order():

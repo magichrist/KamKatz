@@ -51,7 +51,7 @@ SCHEMA_VERSION = 1
 #: Header layout: head, version, reserved, session, sequence,
 #: total, current, msg_id, length.
 DVRIP_HEADER = struct.Struct("<BBHIIBBHI")
-DVRIP_HEADER_SIZE = DVRIP_HEADER.size          # 20
+DVRIP_HEADER_SIZE = DVRIP_HEADER.size  # 20
 DVRIP_MAGIC = 0xFF
 DVRIP_VERSION = 0x01
 DVRIP_MAX_PAYLOAD = 4 * 1024 * 1024
@@ -101,6 +101,7 @@ _SECRET_KEY_TOKENS = ("password", "passwd", "secret", "token", "privatekey", "ps
 
 # --------------------------------------------------------------------------- password hash
 
+
 def sofia_hash(password: str) -> str:
     """The 8-character Sofia password hash used by DVRIP login.
 
@@ -110,12 +111,12 @@ def sofia_hash(password: str) -> str:
     """
     digest = hashlib.md5(password.encode("utf-8")).digest()
     return "".join(
-        _SOFIA_ALPHABET[(digest[2 * i] + digest[2 * i + 1]) % len(_SOFIA_ALPHABET)]
-        for i in range(8)
+        _SOFIA_ALPHABET[(digest[2 * i] + digest[2 * i + 1]) % len(_SOFIA_ALPHABET)] for i in range(8)
     )
 
 
 # --------------------------------------------------------------------------- framing
+
 
 @dataclass(slots=True)
 class DVRIPFrame:
@@ -192,8 +193,15 @@ def build_frame(
     if len(body) > DVRIP_MAX_PAYLOAD:
         raise ValueError(f"payload of {len(body)} bytes exceeds DVRIP limit")
     header = DVRIP_HEADER.pack(
-        DVRIP_MAGIC, version, 0, session_id & 0xFFFFFFFF, sequence & 0xFFFFFFFF,
-        total & 0xFF, current & 0xFF, msg_id & 0xFFFF, len(body),
+        DVRIP_MAGIC,
+        version,
+        0,
+        session_id & 0xFFFFFFFF,
+        sequence & 0xFFFFFFFF,
+        total & 0xFF,
+        current & 0xFF,
+        msg_id & 0xFFFF,
+        len(body),
     )
     return header + body
 
@@ -301,6 +309,7 @@ class DVRIPFragmentAssembler:
 
 # --------------------------------------------------------------------------- fingerprinting
 
+
 @dataclass(slots=True)
 class DVRIPFingerprint:
     """Explainable DVRIP protocol evidence."""
@@ -365,6 +374,7 @@ def fingerprint_port_only(port: int) -> DVRIPFingerprint:
 
 # --------------------------------------------------------------------------- transport
 
+
 class DVRIPTransport(Protocol):
     """Minimal duplex byte transport (asyncio streams or a test fake)."""
 
@@ -381,8 +391,7 @@ ConnectFn = Callable[[str, int, float], Awaitable[DVRIPTransport]]
 class _StreamTransport:
     """asyncio-streams transport with a bounded read timeout."""
 
-    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter,
-                 timeout: float) -> None:
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, timeout: float) -> None:
         self._reader = reader
         self._writer = writer
         self._timeout = timeout
@@ -405,9 +414,7 @@ class _StreamTransport:
 
 async def open_stream_transport(host: str, port: int, timeout: float) -> DVRIPTransport:
     """Connect with asyncio streams (only used outside tests)."""
-    reader, writer = await asyncio.wait_for(
-        asyncio.open_connection(host, port), timeout=timeout
-    )
+    reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
     return _StreamTransport(reader, writer, timeout)
 
 
@@ -462,9 +469,7 @@ class DVRIPChannel:
         if msg_id not in READ_ONLY_MESSAGE_IDS:
             raise ValueError(f"message id {msg_id} is not a read-only DVRIP request")
         self.sequence = (self.sequence + 1) & 0xFFFFFFFF
-        await self.transport.send(
-            build_frame(msg_id, payload, session_id=session_id, sequence=self.sequence)
-        )
+        await self.transport.send(build_frame(msg_id, payload, session_id=session_id, sequence=self.sequence))
         expected = expected_msg_id if expected_msg_id is not None else msg_id + 1
         for _ in range(max_frames or self.max_frames):
             chunk = await self.transport.recv()
@@ -474,16 +479,12 @@ class DVRIPChannel:
                 complete = self.assembler.add(frame)
                 if complete is None:
                     continue
-                if frame.msg_id != expected and not (
-                    frame.msg_id == msg_id and _has_status_keys(complete)
-                ):
-                    continue          # unsolicited message: ignore it
+                if frame.msg_id != expected and not (frame.msg_id == msg_id and _has_status_keys(complete)):
+                    continue  # unsolicited message: ignore it
                 parsed = decode_json_payload(complete)
                 if parsed is None:
                     continue
-                return DVRIPExchange(
-                    frame=frame, request_msg_id=msg_id, payload=complete, data=parsed
-                )
+                return DVRIPExchange(frame=frame, request_msg_id=msg_id, payload=complete, data=parsed)
         return None
 
 
@@ -493,6 +494,7 @@ def _has_status_keys(payload: bytes) -> bool:
 
 
 # --------------------------------------------------------------------------- login
+
 
 @dataclass(slots=True)
 class DVRIPLoginResult:
@@ -571,6 +573,7 @@ def parse_login_response(data: dict[str, Any]) -> DVRIPLoginResult:
 
 # --------------------------------------------------------------------------- config helpers
 
+
 def section_body(name: str, data: dict[str, Any]) -> dict[str, Any]:
     """The section payload out of a config reply (shape varies by firmware)."""
     if isinstance(data.get(name), dict):
@@ -614,9 +617,7 @@ def _normalise_codec(value: Any) -> str:
     return text
 
 
-def capabilities_from_configs(
-    configs: dict[str, dict[str, Any]], login: DVRIPLoginResult
-) -> dict[str, Any]:
+def capabilities_from_configs(configs: dict[str, dict[str, Any]], login: DVRIPLoginResult) -> dict[str, Any]:
     """Summarise stream/PTZ capability from read-only config sections."""
     flat: dict[str, dict[str, Any]] = {}
     for name, data in configs.items():
@@ -659,6 +660,7 @@ def summarise_config(data: dict[str, Any], *, name: str = "") -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- adapter
+
 
 class XiongmaiDVRIPAdapter(VendorAdapter):
     """Safe read-only Xiongmai/Sofia DVRIP adapter."""
@@ -808,9 +810,7 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
     async def inspect(
         self, target: AdapterTarget, credentials: AdapterCredentials | None = None
     ) -> AdapterResult:
-        result = AdapterResult(
-            protocol_id=self.protocol_id, host=target.host, port=target.port
-        )
+        result = AdapterResult(protocol_id=self.protocol_id, host=target.host, port=target.port)
         result.evidence["port_hint"] = fingerprint_port_only(target.port).to_dict()
         try:
             transport = await self._open(target.host, target.port)
@@ -837,9 +837,7 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
 
             channel = DVRIPChannel(transport)
             login = await self.login_via(channel, credentials)
-            result.auth_state = (
-                "vendor-handshake" if login.success else "failed"
-            )
+            result.auth_state = "vendor-handshake" if login.success else "failed"
             result.authenticated = login.success
             result.device_type = login.device_type
             result.evidence["login"] = login.to_dict()
@@ -906,9 +904,7 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
         finally:
             await transport.close()
 
-    async def login_via(
-        self, channel: DVRIPChannel, credentials: AdapterCredentials
-    ) -> DVRIPLoginResult:
+    async def login_via(self, channel: DVRIPChannel, credentials: AdapterCredentials) -> DVRIPLoginResult:
         """Login handshake on an existing channel (operator-supplied credentials only)."""
         exchange = await channel.request(
             MSG_LOGIN_REQUEST,
@@ -939,9 +935,7 @@ class XiongmaiDVRIPAdapter(VendorAdapter):
         )
         return exchange.data if exchange is not None else None
 
-    async def device_info_query(
-        self, channel: DVRIPChannel, login: DVRIPLoginResult
-    ) -> dict[str, Any]:
+    async def device_info_query(self, channel: DVRIPChannel, login: DVRIPLoginResult) -> dict[str, Any]:
         """Read the General section and redact any secret-looking values."""
         data = await self.read_config(channel, login, "General") or {}
         body = section_body("General", data)

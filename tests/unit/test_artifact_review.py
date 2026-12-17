@@ -165,9 +165,7 @@ def test_decisions_survive_a_reload(tmp_path: Path) -> None:
 
 def test_unsupported_schema_version_is_rejected(tmp_path: Path) -> None:
     path = tmp_path / "queue.json"
-    path.write_text(
-        json.dumps({"schema_version": 99, "records": []}), encoding="utf-8"
-    )
+    path.write_text(json.dumps({"schema_version": 99, "records": []}), encoding="utf-8")
     with pytest.raises(ArtifactReviewError):
         ReviewQueue(path)
 
@@ -206,9 +204,7 @@ def test_release_requires_a_lab_test_when_the_sandbox_is_required() -> None:
 
 
 def test_declarative_artifact_is_released_after_approval() -> None:
-    approved = _record(
-        decision=APPROVED, reviewer="alice", sandbox_required=False, lab_tested=False
-    )
+    approved = _record(decision=APPROVED, reviewer="alice", sandbox_required=False, lab_tested=False)
     assert is_released(approved)
 
 

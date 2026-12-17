@@ -71,9 +71,7 @@ def _packets(count: int = 5) -> list[bytes]:
 
 def _capture(tmp_path, packets: list[bytes] | None = None, name: str = "lab.pcapng") -> Path:
     items = packets if packets is not None else _packets()
-    return write_pcapng(
-        tmp_path / name, items, timestamps=[1.0 + 0.1 * index for index in range(len(items))]
-    )
+    return write_pcapng(tmp_path / name, items, timestamps=[1.0 + 0.1 * index for index in range(len(items))])
 
 
 def _hash(path: Path) -> str:
@@ -265,9 +263,7 @@ def test_named_profile_is_mandatory(tmp_path):
 def test_preflight_rejection_prevents_transmission(tmp_path):
     capture = _capture(tmp_path)
     backend = _RecordingBackend()
-    service = _service(
-        tmp_path, backend=backend, provider=_StaticProvider(_environment(default_route=True))
-    )
+    service = _service(tmp_path, backend=backend, provider=_StaticProvider(_environment(default_route=True)))
     job = _run(service, capture)
     assert job.state is ReplayState.PREFLIGHT_REJECTED
     assert backend.sent == []
@@ -318,9 +314,7 @@ def test_successful_run_reports_unverified_not_success(tmp_path):
 def test_packet_budget_is_enforced_in_the_loop(tmp_path):
     capture = _capture(tmp_path)
     backend = _RecordingBackend()
-    profile = _profile(
-        budgets=ReplayBudgets(max_duration_seconds=30, max_packets=2, max_rate_pps=10)
-    )
+    profile = _profile(budgets=ReplayBudgets(max_duration_seconds=30, max_packets=2, max_rate_pps=10))
     service = _service(tmp_path, backend=backend, profile=profile)
     job = _run(service, capture)
     assert job.state is ReplayState.STOPPED_BY_BUDGET
@@ -331,12 +325,8 @@ def test_packet_budget_is_enforced_in_the_loop(tmp_path):
 
 def test_time_budget_is_enforced_in_the_loop(tmp_path):
     capture = _capture(tmp_path)
-    profile = _profile(
-        budgets=ReplayBudgets(max_duration_seconds=1.5, max_packets=100, max_rate_pps=10)
-    )
-    service = _service(
-        tmp_path, profile=profile, clock=_SteppingClock(step=1.0)
-    )
+    profile = _profile(budgets=ReplayBudgets(max_duration_seconds=1.5, max_packets=100, max_rate_pps=10))
+    service = _service(tmp_path, profile=profile, clock=_SteppingClock(step=1.0))
     job = _run(service, capture)
     assert job.state is ReplayState.STOPPED_BY_BUDGET
     assert job.metrics.transmitted == 1
@@ -440,9 +430,7 @@ def test_receiver_capture_without_matches_never_upgrades(tmp_path):
     capture = _capture(tmp_path)
     service = _service(tmp_path)
     job = _run(service, capture)
-    unrelated = _capture(
-        tmp_path, [_udp_packet(99, dst="10.55.0.99")], name="unrelated.pcapng"
-    )
+    unrelated = _capture(tmp_path, [_udp_packet(99, dst="10.55.0.99")], name="unrelated.pcapng")
     with pytest.raises(ReplayEvidenceError):
         service.record_receiver_evidence(job.job_id, unrelated)
     assert service.status(job.job_id).state is ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED
@@ -595,9 +583,7 @@ def test_tcpreplay_backend_is_bounded_and_never_passes_evasion_flags():
         calls.append((argv, timeout))
         return _Done()
 
-    backend = TcpreplayBackend(
-        executable="/usr/bin/tcpreplay", runner=runner, pps=5, duration_seconds=2
-    )
+    backend = TcpreplayBackend(executable="/usr/bin/tcpreplay", runner=runner, pps=5, duration_seconds=2)
     assert backend.available().available is True
     backend.open("en7", link_type=1)
     backend.send(_udp_packet())
@@ -621,9 +607,7 @@ def test_tcpreplay_backend_records_a_nonzero_exit_as_failure():
         stdout = ""
         stderr = "interface down"
 
-    backend = TcpreplayBackend(
-        executable="/usr/bin/tcpreplay", runner=lambda argv, timeout=None: _Done()
-    )
+    backend = TcpreplayBackend(executable="/usr/bin/tcpreplay", runner=lambda argv, timeout=None: _Done())
     backend.open("en7")
     backend.send(_udp_packet())
     with pytest.raises(ReplayBackendError, match="exited with 3"):

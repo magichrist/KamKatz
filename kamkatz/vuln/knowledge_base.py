@@ -103,9 +103,7 @@ class VulnerabilityKnowledgeBase:
         if not isinstance(entries_raw, list):
             raise CatalogError(f"{file}: 'entries' must be a list")
 
-        provenance = Provenance(
-            source_file=str(file), sha256=digest, loaded_at=time.time()
-        )
+        provenance = Provenance(source_file=str(file), sha256=digest, loaded_at=time.time())
         loaded = 0
         for item in entries_raw:
             if not isinstance(item, Mapping):
@@ -199,11 +197,7 @@ def _yaml_files(root: Path) -> list[Path]:
         return [root] if root.suffix.lower() in _YAML_SUFFIXES else []
     if not root.is_dir():
         raise FileNotFoundError(f"vulnerability catalog not found: {root}")
-    return sorted(
-        file
-        for file in root.iterdir()
-        if file.is_file() and file.suffix.lower() in _YAML_SUFFIXES
-    )
+    return sorted(file for file in root.iterdir() if file.is_file() and file.suffix.lower() in _YAML_SUFFIXES)
 
 
 def _severity(value: Severity | str) -> Severity:

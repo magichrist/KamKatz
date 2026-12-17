@@ -84,6 +84,7 @@ _CONFIG_KEY_RE = re.compile(r"^[A-Za-z0-9_.\[\]-]+$")
 
 # --------------------------------------------------------------------------- URL builders
 
+
 def config_url(name: str) -> str:
     """URL for a read-only config section; reject anything outside the allow-list."""
     if name not in READ_ONLY_CONFIG_NAMES:
@@ -105,6 +106,7 @@ def ptz_url(action: str, channel: int = 1) -> str:
 
 
 # --------------------------------------------------------------------------- parsing
+
 
 def parse_kv_lines(text: str, *, limit: int = 256) -> dict[str, str]:
     """Parse Dahua's ``key=value`` line format (values may contain ``=``)."""
@@ -171,6 +173,7 @@ def parse_device_type(text: str) -> str:
 
 # --------------------------------------------------------------------------- digest
 
+
 @dataclass(frozen=True, slots=True)
 class DigestChallenge:
     """Parsed HTTP Digest challenge (RFC 7616/2617)."""
@@ -206,7 +209,7 @@ def parse_digest_challenge(header: str) -> DigestChallenge | None:
     match = _DIGEST_SCHEME_RE.search(header)
     if match is None:
         return None
-    rest = header[match.end():]
+    rest = header[match.end() :]
     following = _NEXT_SCHEME_RE.search(rest)
     if following is not None:
         rest = rest[: following.start()]
@@ -249,9 +252,7 @@ def digest_authorization(
     ha2 = _md5(f"{method.upper()}:{uri}")
     qop = "auth" if "auth" in challenge.qop else ""
     if qop:
-        response = _md5(
-            f"{ha1}:{challenge.nonce}:{nc:08x}:{cnonce}:{qop}:{ha2}"
-        )
+        response = _md5(f"{ha1}:{challenge.nonce}:{nc:08x}:{cnonce}:{qop}:{ha2}")
     else:
         response = _md5(f"{ha1}:{challenge.nonce}:{ha2}")
     parts = [
@@ -270,6 +271,7 @@ def digest_authorization(
 
 
 # --------------------------------------------------------------------------- fingerprint
+
 
 @dataclass(slots=True)
 class DahuaFingerprint:
@@ -330,6 +332,7 @@ def _redact_config(values: dict[str, str]) -> dict[str, str]:
 
 # --------------------------------------------------------------------------- adapter
 
+
 class DahuaAdapter(VendorAdapter):
     """Safe read-only Dahua HTTP/CGI adapter."""
 
@@ -340,7 +343,13 @@ class DahuaAdapter(VendorAdapter):
     transport_requirements: ClassVar[tuple[str, ...]] = ("http", "https")
     vendors: ClassVar[tuple[str, ...]] = ("Dahua",)
     model_families: ClassVar[tuple[str, ...]] = (
-        "IPC-", "NVR", "XVR", "HCVR", "SD-", "DH-", "DHI-",
+        "IPC-",
+        "NVR",
+        "XVR",
+        "HCVR",
+        "SD-",
+        "DH-",
+        "DHI-",
     )
     notes: ClassVar[tuple[str, ...]] = (
         "Imou is a related consumer brand, not proof of protocol equivalence.",
@@ -498,9 +507,7 @@ class DahuaAdapter(VendorAdapter):
         config_names: tuple[str, ...] | None = None,
         ptz_channel: int = 1,
     ) -> AdapterResult:
-        result = AdapterResult(
-            protocol_id=self.protocol_id, host=target.host, port=target.port
-        )
+        result = AdapterResult(protocol_id=self.protocol_id, host=target.host, port=target.port)
         if self.fetch is None:
             result.errors.append("no HTTP fetcher configured")
             return result
@@ -525,9 +532,7 @@ class DahuaAdapter(VendorAdapter):
             digest = parse_digest_challenge(first.www_authenticate)
             if digest is not None:
                 result.evidence["digest_challenge"] = digest.to_public_dict()
-            auth = AuthScheme.DIGEST if digest is not None else preferred_auth_scheme(
-                first.www_authenticate
-            )
+            auth = AuthScheme.DIGEST if digest is not None else preferred_auth_scheme(first.www_authenticate)
             if credentials is None:
                 result.auth_state = "required-not-supplied"
             else:
@@ -565,14 +570,11 @@ class DahuaAdapter(VendorAdapter):
         )
 
         type_resp = await self._get(
-            base + MAGICBOX_DEVICE_TYPE, active_credentials,
+            base + MAGICBOX_DEVICE_TYPE,
+            active_credentials,
             auth if active_credentials else AuthScheme.NONE,
         )
-        device_type = (
-            parse_device_type(type_resp.body)
-            if type_resp is not None and type_resp.ok
-            else ""
-        )
+        device_type = parse_device_type(type_resp.body) if type_resp is not None and type_resp.ok else ""
         if device_type:
             result.device_type = device_type
             result.evidence["device_type"] = device_type
@@ -595,7 +597,8 @@ class DahuaAdapter(VendorAdapter):
                 configs_error.append(str(exc))
                 continue
             resp = await self._get(
-                base + url, active_credentials,
+                base + url,
+                active_credentials,
                 auth if active_credentials else AuthScheme.NONE,
             )
             if resp is None or not resp.ok:
@@ -623,7 +626,8 @@ class DahuaAdapter(VendorAdapter):
             result.errors.extend(configs_error)
 
         ptz_resp = await self._get(
-            base + ptz_url("getStatus", ptz_channel), active_credentials,
+            base + ptz_url("getStatus", ptz_channel),
+            active_credentials,
             auth if active_credentials else AuthScheme.NONE,
         )
         ptz_status = (
@@ -643,9 +647,7 @@ class DahuaAdapter(VendorAdapter):
         )
         result.evidence["paths"] = paths
 
-        result.capabilities = _extract_capabilities(
-            result.model, system_info, configs, ptz_status
-        )
+        result.capabilities = _extract_capabilities(result.model, system_info, configs, ptz_status)
 
         if first.ok and result.auth_state == "none":
             result.observe(

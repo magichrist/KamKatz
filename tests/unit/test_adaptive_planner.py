@@ -59,9 +59,7 @@ def test_selects_probes_motivated_by_observations() -> None:
     planner = AdaptiveProbePlanner()
     asset = {"host": "10.0.0.1", "ports": [80, 554]}
     observations = [_obs("10.0.0.1", 80, "http", server="GoAhead")]
-    plan = planner.plan_probes(
-        asset, observations, ["tcp-connect", "http-get", "rtsp-options"], _budget()
-    )
+    plan = planner.plan_probes(asset, observations, ["tcp-connect", "http-get", "rtsp-options"], _budget())
     ids = {p.id for p in plan.probes_to_run}
     assert any("http-get:10.0.0.1:80" in i for i in ids)
     assert any("rtsp-options:10.0.0.1:554" in i for i in ids)
@@ -72,9 +70,7 @@ def test_skips_probes_missing_a_required_capability() -> None:
     planner = AdaptiveProbePlanner()
     asset = {"host": "10.0.0.1", "ports": [80]}
     observations = [_obs("10.0.0.1", 80, "http")]
-    plan = planner.plan_probes(
-        asset, observations, ["tcp-connect"], _budget()
-    )
+    plan = planner.plan_probes(asset, observations, ["tcp-connect"], _budget())
     skipped = {s["probe_id"]: s["reason"] for s in plan.skipped_probes}
     http_skips = [r for i, r in skipped.items() if i.startswith("http-get")]
     assert http_skips == [SkipReason.MISSING_PREREQUISITE.value]
@@ -84,9 +80,7 @@ def test_records_a_skip_reason_for_every_skipped_candidate() -> None:
     planner = AdaptiveProbePlanner()
     asset = {"host": "10.0.0.1", "ports": [80]}
     observations = [_obs("10.0.0.1", 80, "http")]
-    plan = planner.plan_probes(
-        asset, observations, [], _budget(max_requests_global=0)
-    )
+    plan = planner.plan_probes(asset, observations, [], _budget(max_requests_global=0))
     ran = {p.id for p in plan.probes_to_run}
     skipped_ids = {s["probe_id"] for s in plan.skipped_probes}
     # every candidate is either run or skipped with a reason
@@ -164,9 +158,7 @@ def test_stopped_on_service_instability() -> None:
         _obs("10.0.0.1", 80, "banner", failed=True),
         _obs("10.0.0.1", 80, "banner", failed=True),
     ]
-    plan = planner.plan_probes(
-        asset, observations, ["tcp-connect", "http-get"], _budget()
-    )
+    plan = planner.plan_probes(asset, observations, ["tcp-connect", "http-get"], _budget())
     assert plan.stopped is True
     assert plan.stop_reason == "service-instability"
 
@@ -218,9 +210,7 @@ def test_stopped_on_scope_mismatch() -> None:
     planner = AdaptiveProbePlanner()
     asset = {"host": "10.0.0.1", "ports": [80]}
     observations = [_obs("10.0.0.1", 80, "http")]
-    plan = planner.plan_probes(
-        asset, observations, ["http-get"], _budget(), policy=_Policy(["10.0.0.2"])
-    )
+    plan = planner.plan_probes(asset, observations, ["http-get"], _budget(), policy=_Policy(["10.0.0.2"]))
     assert plan.stopped is True
     assert plan.stop_reason == "scope-mismatch"
 
@@ -229,8 +219,6 @@ def test_not_stopped_when_scope_allows() -> None:
     planner = AdaptiveProbePlanner()
     asset = {"host": "10.0.0.1", "ports": [80]}
     observations = [_obs("10.0.0.1", 80, "http")]
-    plan = planner.plan_probes(
-        asset, observations, ["http-get"], _budget(), policy=_Policy(["10.0.0.1"])
-    )
+    plan = planner.plan_probes(asset, observations, ["http-get"], _budget(), policy=_Policy(["10.0.0.1"]))
     assert plan.stopped is False
     assert plan.stop_reason is None

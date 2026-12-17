@@ -57,17 +57,13 @@ def _finding(**overrides) -> dict:
 def test_finding_key_from_mapping_object_and_string() -> None:
     expected = "10.0.0.1/80/CVE-2021-36260/check-cve"
     assert finding_key_for(_finding()) == expected
-    finding = Finding(
-        host="10.0.0.1", port=80, cve=["CVE-2021-36260"], source="check-cve", title="x"
-    )
+    finding = Finding(host="10.0.0.1", port=80, cve=["CVE-2021-36260"], source="check-cve", title="x")
     assert finding_key_for(finding) == expected
     assert finding_key_for(expected) == expected
 
 
 def test_finding_key_normalizes_host_source_and_cves() -> None:
-    key = finding_key_for(
-        {"host": "CAM.Local ", "port": None, "cve": ["cve-2", "cve-1"], "source": "Check"}
-    )
+    key = finding_key_for({"host": "CAM.Local ", "port": None, "cve": ["cve-2", "cve-1"], "source": "Check"})
     assert key == "cam.local/-/CVE-1,CVE-2/check"
 
 

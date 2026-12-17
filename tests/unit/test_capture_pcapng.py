@@ -34,12 +34,7 @@ def _pcap_bytes(endian: str, magic: bytes, *, snaplen: int = 1024, link_type: in
 def _block(block_type: int, body: bytes, endian: str = "<") -> bytes:
     padding = b"\x00" * (-len(body) % 4)
     total = 12 + len(body) + len(padding)
-    return (
-        struct.pack(endian + "II", block_type, total)
-        + body
-        + padding
-        + struct.pack(endian + "I", total)
-    )
+    return struct.pack(endian + "II", block_type, total) + body + padding + struct.pack(endian + "I", total)
 
 
 def _pcapng_bytes(endian: str = "<"):
@@ -92,9 +87,7 @@ def test_detect_format_rejects_unknown_magic(tmp_path):
 
 def test_big_endian_classic_pcap_is_understood(tmp_path):
     path = tmp_path / "be.pcap"
-    path.write_bytes(
-        _pcap_bytes(">", b"\xa1\xb2\xc3\xd4", records=[(10, 500_000, b"be-packet")])
-    )
+    path.write_bytes(_pcap_bytes(">", b"\xa1\xb2\xc3\xd4", records=[(10, 500_000, b"be-packet")]))
     records = list(PcapReader(path))
     assert records[0].data == b"be-packet"
     assert records[0].timestamp == pytest.approx(10.5)
@@ -102,9 +95,7 @@ def test_big_endian_classic_pcap_is_understood(tmp_path):
 
 def test_nanosecond_magic_is_understood(tmp_path):
     path = tmp_path / "nano.pcap"
-    path.write_bytes(
-        _pcap_bytes("<", b"\x4d\x3c\xb2\xa1", records=[(1, 500_000_000, b"nano")])
-    )
+    path.write_bytes(_pcap_bytes("<", b"\x4d\x3c\xb2\xa1", records=[(1, 500_000_000, b"nano")]))
     records = list(PcapReader(path))
     assert records[0].timestamp == pytest.approx(1.5)
 

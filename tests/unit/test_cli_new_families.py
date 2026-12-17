@@ -41,5 +41,3 @@ def test_vuln_list_filters_by_severity(capsys: pytest.CaptureFixture[str]) -> No
     payload = json.loads(capsys.readouterr().out)
     assert payload
     assert all(item["severity"] == "critical" for item in payload)
-
-

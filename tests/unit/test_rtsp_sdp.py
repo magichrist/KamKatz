@@ -108,11 +108,7 @@ def test_parse_sdp_malformed_yields_empty_sdp() -> None:
 
 
 def test_parse_sdp_multicast_and_tcp_hints() -> None:
-    sdp = (
-        "m=video 5004 RTP/AVP/TCP 96\r\n"
-        "c=IN IP4 239.255.1.1\r\n"
-        "a=rtpmap:96 H264/90000\r\n"
-    )
+    sdp = "m=video 5004 RTP/AVP/TCP 96\r\nc=IN IP4 239.255.1.1\r\na=rtpmap:96 H264/90000\r\n"
     parsed = parse_sdp(sdp)
     assert parsed.connection_address.startswith("239.")
 
@@ -174,7 +170,10 @@ async def test_describe_401_digest_retries_with_credentials(monkeypatch) -> None
     )
     _install_responses(monkeypatch, [challenge, success])
     client = RTSPClient(
-        "10.0.0.10", 554, NetConfig(), credentials=("admin", "1234"),
+        "10.0.0.10",
+        554,
+        NetConfig(),
+        credentials=("admin", "1234"),
     )
     result = await client.describe("/stream")
     assert result.status == 200
@@ -196,12 +195,7 @@ async def test_describe_403_and_404_stay_candidate(monkeypatch) -> None:
 async def test_describe_http_200_error_page_without_sdp_is_not_a_stream(monkeypatch) -> None:
     # An HTTP server answering on the RTSP port with an HTML error page: 200 but
     # no SDP media description -> must NOT be reported as an accessible stream.
-    reply = (
-        b"HTTP/1.1 200 OK\r\n"
-        b"Content-Type: text/html\r\n"
-        b"\r\n"
-        b"<html><body>Not Found</body></html>\r\n"
-    )
+    reply = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body>Not Found</body></html>\r\n"
     _install_responses(monkeypatch, [reply])
     client = RTSPClient("10.0.0.10", 554, NetConfig())
     result = await client.describe("/stream")
@@ -233,9 +227,7 @@ async def test_probe_path_classifies_and_builds_stream_url(monkeypatch) -> None:
 
 
 async def test_discover_streams_reports_no_auth_stream(monkeypatch) -> None:
-    options = (
-        b"RTSP/1.0 200 OK\r\nPublic: DESCRIBE\r\nCSeq: 1\r\n\r\n"
-    )
+    options = b"RTSP/1.0 200 OK\r\nPublic: DESCRIBE\r\nCSeq: 1\r\n\r\n"
     describe = (
         b"RTSP/1.0 200 OK\r\nContent-Type: application/sdp\r\nCSeq: 2\r\n\r\n"
         b"v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\n"
@@ -252,13 +244,8 @@ async def test_discover_streams_reports_no_auth_stream(monkeypatch) -> None:
 
 
 async def test_discover_streams_default_credentials(monkeypatch) -> None:
-    options = (
-        b"RTSP/1.0 200 OK\r\nPublic: DESCRIBE\r\nCSeq: 1\r\n\r\n"
-    )
-    challenge = (
-        b"RTSP/1.0 401 Unauthorized\r\n"
-        b'WWW-Authenticate: Basic realm="cam"\r\nCSeq: 2\r\n\r\n'
-    )
+    options = b"RTSP/1.0 200 OK\r\nPublic: DESCRIBE\r\nCSeq: 1\r\n\r\n"
+    challenge = b'RTSP/1.0 401 Unauthorized\r\nWWW-Authenticate: Basic realm="cam"\r\nCSeq: 2\r\n\r\n'
     success = (
         b"RTSP/1.0 200 OK\r\nContent-Type: application/sdp\r\nCSeq: 3\r\n\r\n"
         b"v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\n"
@@ -267,7 +254,10 @@ async def test_discover_streams_default_credentials(monkeypatch) -> None:
     dev = _device(vendor="Hikvision")
     cfg = NetConfig()
     findings = await rtsp.discover_streams(
-        dev, 554, cfg, credentials=[("admin", "1234"), ("user", "pass")],
+        dev,
+        554,
+        cfg,
+        credentials=[("admin", "1234"), ("user", "pass")],
     )
     assert len(findings) == 1
     assert findings[0].severity is Severity.CRITICAL

@@ -101,17 +101,13 @@ def test_missing_approval_denies() -> None:
 
 
 def test_approval_must_name_the_artifact() -> None:
-    allowed, reason = is_execution_allowed(
-        _artifact(), _policy(), _approval(artifact_id="poc-0002")
-    )
+    allowed, reason = is_execution_allowed(_artifact(), _policy(), _approval(artifact_id="poc-0002"))
     assert allowed is False
     assert "does not name" in reason
 
 
 def test_approval_hash_must_match() -> None:
-    allowed, reason = is_execution_allowed(
-        _artifact(), _policy(), _approval(artifact_hash="b" * 64)
-    )
+    allowed, reason = is_execution_allowed(_artifact(), _policy(), _approval(artifact_hash="b" * 64))
     assert allowed is False
     assert "hash" in reason
 
@@ -154,17 +150,13 @@ def test_default_policy_approves_nothing() -> None:
 
 
 def test_policy_cannot_disable_the_sandbox() -> None:
-    allowed, reason = is_execution_allowed(
-        _artifact(), _policy(sandbox_required=False), _approval()
-    )
+    allowed, reason = is_execution_allowed(_artifact(), _policy(sandbox_required=False), _approval())
     assert allowed is False
     assert "sandbox" in reason
 
 
 def test_policy_cannot_make_the_filesystem_writable() -> None:
-    allowed, reason = is_execution_allowed(
-        _artifact(), _policy(read_only_filesystem=False), _approval()
-    )
+    allowed, reason = is_execution_allowed(_artifact(), _policy(read_only_filesystem=False), _approval())
     assert allowed is False
     assert "read-only" in reason
 
@@ -178,17 +170,13 @@ def test_policy_cannot_enable_default_egress() -> None:
 
 
 def test_policy_must_have_complete_limits() -> None:
-    allowed, reason = is_execution_allowed(
-        _artifact(), _policy(memory_mb=0), _approval()
-    )
+    allowed, reason = is_execution_allowed(_artifact(), _policy(memory_mb=0), _approval())
     assert allowed is False
     assert "limits" in reason
 
 
 def test_runtime_must_be_allowlisted() -> None:
-    allowed, reason = is_execution_allowed(
-        _artifact(), _policy(allowed_runtimes=("ruby",)), _approval()
-    )
+    allowed, reason = is_execution_allowed(_artifact(), _policy(allowed_runtimes=("ruby",)), _approval())
     assert allowed is False
     assert "runtime" in reason
 
@@ -212,9 +200,7 @@ def test_network_artifact_without_destinations_is_denied() -> None:
 def test_wildcard_destination_allowlist() -> None:
     artifact = _artifact()
     artifact["execution"]["destinations"] = ["10.0.0.7:80"]
-    allowed, _ = is_execution_allowed(
-        artifact, _policy(allowed_destinations=("10.0.0.*",)), _approval()
-    )
+    allowed, _ = is_execution_allowed(artifact, _policy(allowed_destinations=("10.0.0.*",)), _approval())
     assert allowed is True
 
 
@@ -225,9 +211,7 @@ def test_duck_typed_artifact_objects_are_supported() -> None:
         artifact_id="poc-0001",
         kind="poc",
         source=SimpleNamespace(sha256=SHA),
-        execution=SimpleNamespace(
-            language="python", requires_network=False, destinations=[]
-        ),
+        execution=SimpleNamespace(language="python", requires_network=False, destinations=[]),
         trust=SimpleNamespace(
             status="declarative-safe-candidate",
             reviewed_by="alice",

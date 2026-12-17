@@ -69,16 +69,22 @@ def _add_view_options(parser: argparse.ArgumentParser) -> None:
         help="only analyze flows involving these endpoints",
     )
     parser.add_argument(
-        "--from", dest="from_timestamp", type=float, default=None, metavar="TS",
+        "--from",
+        dest="from_timestamp",
+        type=float,
+        default=None,
+        metavar="TS",
         help="only analyze packets at or after this capture timestamp",
     )
     parser.add_argument(
-        "--to", dest="to_timestamp", type=float, default=None, metavar="TS",
+        "--to",
+        dest="to_timestamp",
+        type=float,
+        default=None,
+        metavar="TS",
         help="only analyze packets at or before this capture timestamp",
     )
-    parser.add_argument(
-        "--limit", type=int, default=50, help="maximum rows to print (default 50)"
-    )
+    parser.add_argument("--limit", type=int, default=50, help="maximum rows to print (default 50)")
 
 
 def add_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
@@ -104,14 +110,10 @@ def cmd_traffic(console: Console, args: argparse.Namespace) -> int:
     """Dispatch one ``traffic`` invocation; returns a process exit code."""
     handler = getattr(args, "traffic_handler", None)
     if not handler:
-        console.print(
-            "no traffic command given; try: kamkatz traffic conversations <capture>", style="red"
-        )
+        console.print("no traffic command given; try: kamkatz traffic conversations <capture>", style="red")
         return 2
     try:
-        conversation = (
-            _parse_conversation(args.conversation) if getattr(args, "conversation", None) else ()
-        )
+        conversation = _parse_conversation(args.conversation) if getattr(args, "conversation", None) else ()
         selection = TrafficSelection(
             from_timestamp=getattr(args, "from_timestamp", None),
             to_timestamp=getattr(args, "to_timestamp", None),

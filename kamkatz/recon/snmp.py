@@ -135,7 +135,7 @@ def _read_length(data: bytes, offset: int) -> tuple[int, int] | None:
     num_bytes = first & 0x7F
     if num_bytes == 0 or num_bytes > 4 or offset + num_bytes > len(data):
         return None
-    length = int.from_bytes(data[offset:offset + num_bytes], "big")
+    length = int.from_bytes(data[offset : offset + num_bytes], "big")
     return length, offset + num_bytes
 
 
@@ -151,7 +151,7 @@ def _read_tlv(data: bytes, offset: int) -> tuple[int, bytes, int] | None:
     length, offset = length
     if offset + length > len(data):
         return None
-    return tag, data[offset:offset + length], offset + length
+    return tag, data[offset : offset + length], offset + length
 
 
 def _read_integer(value: bytes) -> int:
@@ -327,7 +327,11 @@ async def system_inventory(
         return inventory
     oids = [OID_SYS_DESCR, OID_SYS_NAME, OID_SYS_OBJECT_ID, OID_IF_NUMBER]
     client = SNMPClient(
-        host, port=port, community=community, version=version, timeout=timeout,
+        host,
+        port=port,
+        community=community,
+        version=version,
+        timeout=timeout,
     )
     values = await client.get(oids)
     inventory.queried_oids = list(oids)

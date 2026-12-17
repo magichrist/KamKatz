@@ -57,9 +57,7 @@ def test_partial_confirmation_reports_only_the_missing_items() -> None:
 def test_missing_repository_files_block_the_release(tmp_path: Path) -> None:
     result = check_release(tmp_path, _confirmed_checklist())
     assert result["ready"] is False
-    failed = {
-        name for name, item in result["mechanical"].items() if item["status"] == "fail"
-    }
+    failed = {name for name, item in result["mechanical"].items() if item["status"] == "fail"}
     assert {"test_suite_present", "lock_file_present", "ci_config_present"} <= failed
     assert any("test_suite_present" in reason for reason in result["blocked_reasons"])
 
@@ -71,9 +69,7 @@ def test_check_release_writes_nothing(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------------------ package data
-def _fake_package_tree(
-    root: Path, *, skip: set[str] = frozenset()
-) -> Path:
+def _fake_package_tree(root: Path, *, skip: set[str] = frozenset()) -> Path:
     """Create one file per expected bundled-data directory under ``root/kamkatz``."""
     for relative, pattern in PACKAGE_DATA_EXPECTATIONS:
         if relative in skip:
@@ -130,9 +126,7 @@ def _write_pack(root: Path, *, version: str = "1.0", schema_version: int = 1) ->
         "description": "test pack",
     }
     (pack / "manifest.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
-    (pack / "vendors" / "acme.yaml").write_text(
-        yaml.safe_dump(_VENDOR_PROFILE), encoding="utf-8"
-    )
+    (pack / "vendors" / "acme.yaml").write_text(yaml.safe_dump(_VENDOR_PROFILE), encoding="utf-8")
     return pack
 
 
@@ -183,5 +177,3 @@ def test_packaging_smoke_imports_and_finds_bundled_data() -> None:
 def test_cli_help_smoke_passes() -> None:
     result = smoke_cli_help(timeout=180)
     assert result["status"] == "pass", result
-
-

@@ -383,8 +383,6 @@ def test_preflight_warns_when_ring_may_exhaust_disk(tmp_path, monkeypatch):
 
 def test_preflight_rejects_unsafe_capture_filter(tmp_path, monkeypatch):
     _patch_interface(monkeypatch)
-    report = _service(tmp_path).preflight(
-        interface="eth0", filter=CaptureFilter(expression="tcp; rm -rf /")
-    )
+    report = _service(tmp_path).preflight(interface="eth0", filter=CaptureFilter(expression="tcp; rm -rf /"))
     assert report.ok is False
     assert any("invalid capture filter" in error for error in report.errors)

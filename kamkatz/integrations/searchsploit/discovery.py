@@ -238,9 +238,7 @@ def discover_searchsploit(
     install (``executable=None``).  ``probe=False`` skips ``-h`` entirely.
     """
     executable = find_executable(explicit_path, which=which)
-    database = detect_database(
-        database_path, search_paths=search_paths, home=home, env=env
-    )
+    database = detect_database(database_path, search_paths=search_paths, home=home, env=env)
     details: list[str] = []
     version: str | None = None
     options = SearchSploitOptions()

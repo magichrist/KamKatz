@@ -70,9 +70,14 @@ def test_missing_target_file():
 @pytest.mark.parametrize(
     "host,private",
     [
-        ("192.168.1.1", True), ("10.255.0.1", True), ("172.16.0.1", True),
-        ("172.32.0.1", False), ("127.0.0.1", True), ("100.64.0.1", True),
-        ("8.8.8.8", False), ("example.com", False),
+        ("192.168.1.1", True),
+        ("10.255.0.1", True),
+        ("172.16.0.1", True),
+        ("172.32.0.1", False),
+        ("127.0.0.1", True),
+        ("100.64.0.1", True),
+        ("8.8.8.8", False),
+        ("example.com", False),
     ],
 )
 def test_is_private(host, private):

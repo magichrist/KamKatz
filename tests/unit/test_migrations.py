@@ -194,9 +194,7 @@ def test_import_rejects_non_bundle_and_future_versions(tmp_path: Path) -> None:
         import_bundle(plain)
 
     future = tmp_path / "future.json"
-    future.write_text(
-        json.dumps({"format": BUNDLE_FORMAT, "schema_version": 99}), encoding="utf-8"
-    )
+    future.write_text(json.dumps({"format": BUNDLE_FORMAT, "schema_version": 99}), encoding="utf-8")
     with pytest.raises(SchemaVersionError, match="unsupported"):
         import_bundle(future)
 

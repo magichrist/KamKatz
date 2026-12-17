@@ -210,12 +210,8 @@ class CaptureManifestCounters:
         _text(self.format, "format")
         _text(self.filter, "filter")
         object.__setattr__(self, "snaplen", _non_negative(self.snaplen, "snaplen"))
-        object.__setattr__(
-            self, "packet_count", _optional_non_negative(self.packet_count, "packet_count")
-        )
-        object.__setattr__(
-            self, "byte_count", _optional_non_negative(self.byte_count, "byte_count")
-        )
+        object.__setattr__(self, "packet_count", _optional_non_negative(self.packet_count, "packet_count"))
+        object.__setattr__(self, "byte_count", _optional_non_negative(self.byte_count, "byte_count"))
         object.__setattr__(
             self,
             "dropped_packets",
@@ -483,9 +479,7 @@ def aggregate_segment_hash(segments: tuple[CaptureSegmentIntegrity, ...]) -> str
     The document is ``name:sha256:size`` joined by newlines; hashing it means
     adding, removing, reordering or modifying any segment changes the result.
     """
-    document = "\n".join(
-        f"{segment.name}:{segment.sha256}:{segment.size_bytes}" for segment in segments
-    )
+    document = "\n".join(f"{segment.name}:{segment.sha256}:{segment.size_bytes}" for segment in segments)
     return hashlib.sha256(document.encode("utf-8")).hexdigest()
 
 
@@ -500,9 +494,7 @@ def integrity_for_files(paths: list[str | Path] | tuple[str | Path, ...]) -> Cap
     segments_list: list[CaptureSegmentIntegrity] = []
     for item in files:
         digest, size = hash_capture_file(item)
-        segments_list.append(
-            CaptureSegmentIntegrity(name=item.name, sha256=digest, size_bytes=size)
-        )
+        segments_list.append(CaptureSegmentIntegrity(name=item.name, sha256=digest, size_bytes=size))
     segments = tuple(segments_list)
     return CaptureManifestIntegrity(
         sha256=aggregate_segment_hash(segments),
@@ -532,8 +524,7 @@ def verify_capture(path: str | Path, manifest: CaptureManifest) -> bool:
                         return False
                 return (
                     aggregate_segment_hash(integrity.segments) == integrity.sha256
-                    and sum(segment.size_bytes for segment in integrity.segments)
-                    == integrity.size_bytes
+                    and sum(segment.size_bytes for segment in integrity.segments) == integrity.size_bytes
                 )
             digest, size = hash_capture_file(target)
             for segment in integrity.segments:

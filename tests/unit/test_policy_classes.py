@@ -112,8 +112,12 @@ def test_preset_descriptions_are_present() -> None:
 
 def test_validate_request_allows_safe_read_only_in_scope() -> None:
     ok, reason = validate_request(
-        "SAFE_READ_ONLY", "192.168.1.1", 80, protocol="http",
-        action_class=ActionClass.SAFE_READ_ONLY, policy=_policy(),
+        "SAFE_READ_ONLY",
+        "192.168.1.1",
+        80,
+        protocol="http",
+        action_class=ActionClass.SAFE_READ_ONLY,
+        policy=_policy(),
     )
     assert ok is True
     assert reason == "allowed"
@@ -121,8 +125,12 @@ def test_validate_request_allows_safe_read_only_in_scope() -> None:
 
 def test_validate_request_blocks_action_outside_policy_class() -> None:
     ok, reason = validate_request(
-        "SAFE_READ_ONLY", "192.168.1.1", 80, protocol="http",
-        action_class=ActionClass.INTRUSIVE_STATE_CHANGE, policy=_policy(),
+        "SAFE_READ_ONLY",
+        "192.168.1.1",
+        80,
+        protocol="http",
+        action_class=ActionClass.INTRUSIVE_STATE_CHANGE,
+        policy=_policy(),
     )
     assert ok is False
     assert "not permitted by policy class" in reason
@@ -131,16 +139,24 @@ def test_validate_request_blocks_action_outside_policy_class() -> None:
 def test_validate_request_blocks_passive_when_scope_forbids_it() -> None:
     scope = _scope(allowed_action_classes=["safe-read-only"])
     ok, _reason = validate_request(
-        "PASSIVE", "192.168.1.1", 80, protocol="http",
-        action_class=ActionClass.PASSIVE, policy=NetworkPolicy(ScopePolicy(scope)),
+        "PASSIVE",
+        "192.168.1.1",
+        80,
+        protocol="http",
+        action_class=ActionClass.PASSIVE,
+        policy=NetworkPolicy(ScopePolicy(scope)),
     )
     assert ok is False
 
 
 def test_validate_request_blocks_out_of_scope_host() -> None:
     ok, reason = validate_request(
-        "SAFE_READ_ONLY", "10.0.0.1", 80, protocol="http",
-        action_class=ActionClass.SAFE_READ_ONLY, policy=_policy(),
+        "SAFE_READ_ONLY",
+        "10.0.0.1",
+        80,
+        protocol="http",
+        action_class=ActionClass.SAFE_READ_ONLY,
+        policy=_policy(),
     )
     assert ok is False
     assert "out of scope" in reason
@@ -148,7 +164,10 @@ def test_validate_request_blocks_out_of_scope_host() -> None:
 
 def test_validate_request_denies_without_a_policy() -> None:
     ok, reason = validate_request(
-        "SAFE_READ_ONLY", "192.168.1.1", 80, protocol="http",
+        "SAFE_READ_ONLY",
+        "192.168.1.1",
+        80,
+        protocol="http",
         action_class=ActionClass.SAFE_READ_ONLY,
     )
     assert ok is False
@@ -157,8 +176,12 @@ def test_validate_request_denies_without_a_policy() -> None:
 
 def test_validate_request_rejects_unknown_policy_class() -> None:
     ok, reason = validate_request(
-        "not-a-class", "192.168.1.1", 80, protocol="http",
-        action_class=ActionClass.SAFE_READ_ONLY, policy=_policy(),
+        "not-a-class",
+        "192.168.1.1",
+        80,
+        protocol="http",
+        action_class=ActionClass.SAFE_READ_ONLY,
+        policy=_policy(),
     )
     assert ok is False
     assert "unknown policy class" in reason
@@ -166,8 +189,12 @@ def test_validate_request_rejects_unknown_policy_class() -> None:
 
 def test_validate_request_rejects_unknown_action_class() -> None:
     ok, reason = validate_request(
-        "SAFE_READ_ONLY", "192.168.1.1", 80, protocol="http",
-        action_class="no-such-action", policy=_policy(),
+        "SAFE_READ_ONLY",
+        "192.168.1.1",
+        80,
+        protocol="http",
+        action_class="no-such-action",
+        policy=_policy(),
     )
     assert ok is False
     assert "unknown action class" in reason
@@ -175,8 +202,12 @@ def test_validate_request_rejects_unknown_action_class() -> None:
 
 def test_validate_request_normalizes_string_action_class() -> None:
     ok, reason = validate_request(
-        "SAFE_READ_ONLY", "192.168.1.1", 80, protocol="http",
-        action_class="safe-read-only", policy=_policy(),
+        "SAFE_READ_ONLY",
+        "192.168.1.1",
+        80,
+        protocol="http",
+        action_class="safe-read-only",
+        policy=_policy(),
     )
     assert ok is True
     assert reason == "allowed"

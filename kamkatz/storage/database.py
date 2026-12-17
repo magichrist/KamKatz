@@ -190,9 +190,7 @@ class RunRecord:
         object.__setattr__(self, "config_hash", config_hash)
         object.__setattr__(self, "probe_ids", _normalize_ids(self.probe_ids, "probe_ids"))
         object.__setattr__(self, "evidence_ids", _normalize_ids(self.evidence_ids, "evidence_ids"))
-        object.__setattr__(
-            self, "findings_summary", MappingProxyType(dict(self.findings_summary))
-        )
+        object.__setattr__(self, "findings_summary", MappingProxyType(dict(self.findings_summary)))
 
     @property
     def finalized(self) -> bool:
@@ -226,8 +224,7 @@ class RunRecord:
         version = str(data.get("schema_version") or RUN_SCHEMA_VERSION)
         if version != RUN_SCHEMA_VERSION:
             raise RunValidationError(
-                f"unsupported run schema_version {version!r} "
-                f"(this build reads {RUN_SCHEMA_VERSION!r})"
+                f"unsupported run schema_version {version!r} (this build reads {RUN_SCHEMA_VERSION!r})"
             )
         try:
             return cls(
@@ -308,12 +305,10 @@ class RunDiff:
             "evidence_added": list(self.evidence_added),
             "evidence_removed": list(self.evidence_removed),
             "findings_changes": [
-                {"path": path, "a": _jsonable(a), "b": _jsonable(b)}
-                for path, a, b in self.findings_changes
+                {"path": path, "a": _jsonable(a), "b": _jsonable(b)} for path, a, b in self.findings_changes
             ],
             "metadata_changes": [
-                {"path": path, "a": _jsonable(a), "b": _jsonable(b)}
-                for path, a, b in self.metadata_changes
+                {"path": path, "a": _jsonable(a), "b": _jsonable(b)} for path, a, b in self.metadata_changes
             ],
         }
 
@@ -423,17 +418,13 @@ class RunStore:
             self._load_snapshots()
 
     def _replay_journal(self) -> None:
-        for number, line in enumerate(
-            self.journal_path.read_text(encoding="utf-8").splitlines(), start=1
-        ):
+        for number, line in enumerate(self.journal_path.read_text(encoding="utf-8").splitlines(), start=1):
             if not line.strip():
                 continue
             try:
                 event = json.loads(line)
             except json.JSONDecodeError as exc:
-                raise RunStoreIntegrityError(
-                    f"{self.journal_path}: line {number} is not valid JSON"
-                ) from exc
+                raise RunStoreIntegrityError(f"{self.journal_path}: line {number} is not valid JSON") from exc
             if not isinstance(event, Mapping):
                 raise RunStoreIntegrityError(f"{self.journal_path}: line {number} is not an object")
             kind = event.get("event")
@@ -442,9 +433,7 @@ class RunStore:
             try:
                 record = RunRecord.from_dict(event.get("record"))
             except RunValidationError as exc:
-                raise RunStoreIntegrityError(
-                    f"{self.journal_path}: line {number} is invalid: {exc}"
-                ) from exc
+                raise RunStoreIntegrityError(f"{self.journal_path}: line {number} is invalid: {exc}") from exc
             if kind == "run_created":
                 if record.run_id in self._records:
                     raise RunStoreIntegrityError(f"run {record.run_id!r} created twice")
@@ -457,9 +446,7 @@ class RunStore:
                 if record.run_id in self._finalized:
                     raise RunStoreIntegrityError(f"run {record.run_id!r} finalized twice")
                 if not record.finalized:
-                    raise RunStoreIntegrityError(
-                        f"run {record.run_id!r} finalization is not terminal"
-                    )
+                    raise RunStoreIntegrityError(f"run {record.run_id!r} finalization is not terminal")
                 self._records[record.run_id] = record
                 self._finalized.add(record.run_id)
 
@@ -471,9 +458,7 @@ class RunStore:
             except (OSError, ValueError) as exc:
                 raise RunStoreIntegrityError(f"{path}: cannot load run record: {exc}") from exc
             if record.run_id != path.stem:
-                raise RunStoreIntegrityError(
-                    f"{path}: run_id {record.run_id!r} does not match the file name"
-                )
+                raise RunStoreIntegrityError(f"{path}: run_id {record.run_id!r} does not match the file name")
             self._records[record.run_id] = record
             if record.finalized:
                 self._finalized.add(record.run_id)

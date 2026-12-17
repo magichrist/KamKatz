@@ -343,9 +343,7 @@ class TcpreplayBackend:
             try:
                 completed = self._runner(argv, timeout=self._duration_seconds)
             except subprocess.TimeoutExpired as exc:
-                raise ReplayBackendError(
-                    "tcpreplay exceeded the bounded replay duration"
-                ) from exc
+                raise ReplayBackendError("tcpreplay exceeded the bounded replay duration") from exc
             except OSError as exc:
                 raise ReplayBackendError(f"tcpreplay could not be executed: {exc}") from exc
             self._delivery = TcpreplayDelivery(
@@ -355,9 +353,7 @@ class TcpreplayBackend:
                 stderr=str(getattr(completed, "stderr", "") or ""),
             )
             if self._delivery.returncode not in (0, None):
-                raise ReplayBackendError(
-                    f"tcpreplay exited with {self._delivery.returncode}"
-                )
+                raise ReplayBackendError(f"tcpreplay exited with {self._delivery.returncode}")
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
 
@@ -595,9 +591,7 @@ class RawNetworkReplayService:
             raise ValueError("topology_check_interval must be positive")
         self.root = Path(root)
         self.profiles = profiles if profiles is not None else LabProfileStore(self.root)
-        self.environment = (
-            environment if environment is not None else SystemEnvironmentProvider()
-        )
+        self.environment = environment if environment is not None else SystemEnvironmentProvider()
         self.backend = backend if backend is not None else SocketTransmitBackend()
         self.audit = audit
         self.jobs = jobs if jobs is not None else ReplayJobStore(self.root)
@@ -665,9 +659,7 @@ class RawNetworkReplayService:
             interface=report.interface,
             budgets=profile.budgets if profile is not None else None,
             receiver_identity=profile.receiver_identity if profile is not None else "",
-            receiver_observation_point=(
-                profile.receiver_observation_point if profile is not None else ""
-            ),
+            receiver_observation_point=(profile.receiver_observation_point if profile is not None else ""),
         )
 
     # ------------------------------------------------------------------ run
@@ -693,10 +685,7 @@ class RawNetworkReplayService:
                 self.audit,
                 mode=ReplayMode.RAW_NETWORK,
                 action="confirmations",
-                outcome=(
-                    "denied: raw network replay requires confirm_isolated_lab=True "
-                    "and confirm=True"
-                ),
+                outcome=("denied: raw network replay requires confirm_isolated_lab=True and confirm=True"),
                 profile_id=profile_id,
                 operator=operator,
                 target=profile_id,
@@ -767,11 +756,7 @@ class RawNetworkReplayService:
             created_at=now,
             updated_at=now,
             report_path=report_path,
-            history=(
-                ReplayTransition(
-                    ReplayState.READY_FOR_OPERATOR_CONFIRMATION, now, "preflight passed"
-                ),
-            ),
+            history=(ReplayTransition(ReplayState.READY_FOR_OPERATOR_CONFIRMATION, now, "preflight passed"),),
         )
         self.jobs.create(job)
         record_replay_audit(
@@ -842,9 +827,7 @@ class RawNetworkReplayService:
                     now = self.clock()
                     if now - start >= profile.budgets.max_duration_seconds:
                         final_state = ReplayState.STOPPED_BY_BUDGET
-                        note = (
-                            f"duration budget {profile.budgets.max_duration_seconds:g}s exhausted"
-                        )
+                        note = f"duration budget {profile.budgets.max_duration_seconds:g}s exhausted"
                         break
                     if metrics.attempted >= profile.budgets.max_packets:
                         final_state = ReplayState.STOPPED_BY_BUDGET
@@ -852,14 +835,9 @@ class RawNetworkReplayService:
                         break
                     if metrics.attempted % self.topology_check_interval == 0:
                         current = self._facts(profile)
-                        if (
-                            current is None
-                            or current.topology_signature() != initial.topology_signature()
-                        ):
+                        if current is None or current.topology_signature() != initial.topology_signature():
                             final_state = ReplayState.STOPPED_BY_TOPOLOGY_CHANGE
-                            note = (
-                                "topology changed or interface disappeared during transmission"
-                            )
+                            note = "topology changed or interface disappeared during transmission"
                             break
                     elapsed = self.clock() - last_send
                     if elapsed < interval:
@@ -873,18 +851,14 @@ class RawNetworkReplayService:
                     if written != len(record.data):
                         final_state = ReplayState.FAILED
                         note = (
-                            f"backend wrote {written} of {len(record.data)} bytes for packet "
-                            f"{record.index}"
+                            f"backend wrote {written} of {len(record.data)} bytes for packet {record.index}"
                         )
                         errors.append(note)
                         break
                     metrics = replace(metrics, transmitted=metrics.transmitted + 1)
                     if on_packet is not None:
                         on_packet(job.job_id, metrics.attempted)
-                if (
-                    final_state is ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED
-                    and reader.truncated
-                ):
+                if final_state is ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED and reader.truncated:
                     final_state = ReplayState.FAILED
                     note = "capture file was truncated during transmission"
                     errors.append(note)
@@ -927,9 +901,7 @@ class RawNetworkReplayService:
                 raise ReplayBackendError(
                     "capture changed after preflight; refusing to transmit different bytes"
                 )
-        checks = ReplayPreflight(self.profiles, self.environment).transmit_checks(
-            profile, initial
-        )
+        checks = ReplayPreflight(self.profiles, self.environment).transmit_checks(profile, initial)
         failed = [check for check in checks if not check.passed]
         if failed:
             summary = "; ".join(f"{check.name}: {check.reason}" for check in failed)
@@ -979,8 +951,7 @@ class RawNetworkReplayService:
         if job.state.terminal:
             raise ReplayJobError(f"replay job {job_id} already finished in {job.state.value}")
         raise ReplayJobError(
-            "the replay is running in another process; cross-process stop is not "
-            "implemented in this build"
+            "the replay is running in another process; cross-process stop is not implemented in this build"
         )
 
     def status(self, job_id: str) -> ReplayJob:
@@ -991,9 +962,7 @@ class RawNetworkReplayService:
         """Human-readable report for one job, with claims kept separate."""
         job = self.jobs.get(job_id)
         application = (
-            str(job.metrics.application_accepted)
-            if job.metrics.application_accepted
-            else "NOT VERIFIED"
+            str(job.metrics.application_accepted) if job.metrics.application_accepted else "NOT VERIFIED"
         )
         lines = [
             f"Replay job: {job.job_id}",
@@ -1038,9 +1007,7 @@ class RawNetworkReplayService:
             ReplayState.TRANSMISSION_COMPLETE_UNVERIFIED,
             ReplayState.RECEIVER_OBSERVED,
         ):
-            raise ReplayEvidenceError(
-                f"receiver evidence cannot be applied in state {job.state.value}"
-            )
+            raise ReplayEvidenceError(f"receiver evidence cannot be applied in state {job.state.value}")
         source = str(job.params.get("capture_path", ""))
         if not source:
             raise ReplayEvidenceError("job does not record its source capture path")
@@ -1088,9 +1055,7 @@ class RawNetworkReplayService:
         preflight: PreflightReport | None = None,
         comparison: ReceiverComparison | None = None,
     ) -> Path:
-        path = Path(job.report_path) if job.report_path else (
-            self.root / "reports" / f"{job.job_id}.json"
-        )
+        path = Path(job.report_path) if job.report_path else (self.root / "reports" / f"{job.job_id}.json")
         document = {
             "schema_version": REPLAY_SCHEMA_VERSION,
             "job": job.to_dict(),

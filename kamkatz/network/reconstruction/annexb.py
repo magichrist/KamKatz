@@ -61,9 +61,7 @@ def required_parameter_set_types(codec: Codec) -> frozenset[int]:
     return _REQUIRED_PARAMETER_SETS.get(codec, frozenset())
 
 
-def collect_parameter_sets(
-    nal_units: Iterable[NalUnit], codec: Codec
-) -> dict[int, tuple[bytes, ...]]:
+def collect_parameter_sets(nal_units: Iterable[NalUnit], codec: Codec) -> dict[int, tuple[bytes, ...]]:
     """Unique, first-seen parameter-set payloads keyed by NAL type."""
     known = _PARAMETER_SET_TYPES.get(codec, frozenset())
     buckets: dict[int, list[bytes]] = {}

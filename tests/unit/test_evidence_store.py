@@ -44,6 +44,7 @@ def _observation(
 
 # ------------------------------------------------------------------ add / get
 
+
 def test_add_and_get_observation() -> None:
     store = EvidenceStore()
     obs = _observation("obs-1")
@@ -64,6 +65,7 @@ def test_re_add_same_id_is_noop() -> None:
 
 
 # ------------------------------------------------------------------ lookups
+
 
 def test_all_for_asset() -> None:
     store = EvidenceStore()
@@ -87,11 +89,10 @@ def test_get_by_probe() -> None:
 
 # ------------------------------------------------------------------ skipped probes
 
+
 def test_record_skipped_and_skipped_probes() -> None:
     store = EvidenceStore()
-    store.record_skipped(
-        "port-scan:1.2.3.4", "out of scope", asset_id="a-1", source_module="recon.stage3"
-    )
+    store.record_skipped("port-scan:1.2.3.4", "out of scope", asset_id="a-1", source_module="recon.stage3")
     store.record_skipped("ssdp", "dry-run: no network activity")
     skipped = store.skipped_probes()
     assert len(skipped) == 2
@@ -105,6 +106,7 @@ def test_record_skipped_and_skipped_probes() -> None:
 
 
 # ------------------------------------------------------------------ bounded memory
+
 
 def test_eviction_removes_oldest_observations() -> None:
     store = EvidenceStore(max_observations=3)
@@ -128,6 +130,7 @@ def test_max_observations_must_be_positive() -> None:
 
 
 # ------------------------------------------------------------------ thread safety
+
 
 def test_concurrent_adds_do_not_lose_observations() -> None:
     store = EvidenceStore(max_observations=100_000)

@@ -211,8 +211,7 @@ def test_confidence_ladder(tmp_path: Any, weights: list[float], expected: Confid
     ]
     registry.load_profile(_write(tmp_path, _profile_data(fingerprints=fingerprints)))
     observations = [
-        {"observation_type": "http_body", "value": f"token-{index}"}
-        for index in range(len(weights))
+        {"observation_type": "http_body", "value": f"token-{index}"} for index in range(len(weights))
     ]
     assert registry.match_fingerprints(observations)[0].confidence is expected
 
@@ -268,18 +267,14 @@ def test_observation_coercion_skips_unusable_items() -> None:
 def test_match_fingerprints_skips_unusable_observations(tmp_path: Any) -> None:
     registry = VendorProfileRegistry()
     registry.load_profile(_write(tmp_path, _profile_data()))
-    hypotheses = registry.match_fingerprints(
-        [None, {}, {"observation_type": "http_title", "value": "Acme"}]
-    )
+    hypotheses = registry.match_fingerprints([None, {}, {"observation_type": "http_title", "value": "Acme"}])
     assert len(hypotheses) == 1
 
 
 def test_hypothesis_to_dict_is_serializable(tmp_path: Any) -> None:
     registry = VendorProfileRegistry()
     registry.load_profile(_write(tmp_path, _profile_data()))
-    payload = registry.match_fingerprints(
-        [{"observation_type": "http_title", "value": "Acme"}]
-    )[0].to_dict()
+    payload = registry.match_fingerprints([{"observation_type": "http_title", "value": "Acme"}])[0].to_dict()
     assert payload["vendor_id"] == "acme"
     assert payload["brand"] == "Acme"
     assert payload["oem"] is None
@@ -305,9 +300,7 @@ def test_validate_profile_data_reports_bad_fingerprint_weight() -> None:
 
 
 def test_validate_profile_data_reports_bad_last_verified() -> None:
-    errors = validate_profile_data(
-        _profile_data(fingerprints=[_fingerprint(last_verified="2024-13-40")])
-    )
+    errors = validate_profile_data(_profile_data(fingerprints=[_fingerprint(last_verified="2024-13-40")]))
     assert any("last_verified" in error for error in errors)
 
 

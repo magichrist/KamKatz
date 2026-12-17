@@ -46,9 +46,9 @@ class ProviderCapability(str, Enum):
 class DataMode(str, Enum):
     """Where a provider's answers come from right now."""
 
-    LOCAL = "local"           # local database/tool, no network
-    NETWORK = "network"       # live network source
-    CACHE = "cache"           # answering from the offline cache
+    LOCAL = "local"  # local database/tool, no network
+    NETWORK = "network"  # live network source
+    CACHE = "cache"  # answering from the offline cache
     UNAVAILABLE = "unavailable"
 
 
@@ -141,7 +141,7 @@ class SyncResult:
     """Outcome of one provider sync."""
 
     provider: str
-    status: str            # ok / unavailable / error / skipped
+    status: str  # ok / unavailable / error / skipped
     fetched: int = 0
     stored: int = 0
     source_timestamp: str | None = None
@@ -304,9 +304,7 @@ class ProviderRegistry:
         return UpdateStatusReport(generated_at=utc_now(), providers=tuple(self.health()))
 
     # -- search --------------------------------------------------------------
-    def search(
-        self, query: VulnerabilityQuery, *, names: Sequence[str] | None = None
-    ) -> SearchOutcome:
+    def search(self, query: VulnerabilityQuery, *, names: Sequence[str] | None = None) -> SearchOutcome:
         """Search every selected provider, isolating failures."""
         outcome = SearchOutcome()
         collected: list[VulnerabilityRecord] = []
@@ -330,9 +328,7 @@ class ProviderRegistry:
         return outcome
 
     # -- sync ----------------------------------------------------------------
-    def sync(
-        self, name: str, options: SyncOptions | None = None
-    ) -> SyncResult:
+    def sync(self, name: str, options: SyncOptions | None = None) -> SyncResult:
         """Sync one provider, converting failures into an error result."""
         provider = self._providers.get(name)
         if provider is None:

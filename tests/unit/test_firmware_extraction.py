@@ -44,9 +44,7 @@ def _firmware(tmp_path: Path, payload: bytes = b"\x1f\x8b" + b"x" * 98) -> Path:
 @pytest.fixture
 def binwalk(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pretend binwalk is installed, without depending on the host."""
-    monkeypatch.setattr(
-        "kamkatz.firmware.extraction.shutil.which", lambda _name: "/usr/bin/binwalk"
-    )
+    monkeypatch.setattr("kamkatz.firmware.extraction.shutil.which", lambda _name: "/usr/bin/binwalk")
 
 
 def _fake_run(builder):
@@ -152,9 +150,7 @@ def test_extract_counts_files_and_bytes(tmp_path: Path, binwalk: None, monkeypat
     assert "shell" not in kwargs
 
 
-def test_extract_timeout_is_recorded_not_raised(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_extract_timeout_is_recorded_not_raised(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     def run(argv, **kwargs):
         raise subprocess.TimeoutExpired(argv, timeout=1)
 
@@ -164,9 +160,7 @@ def test_extract_timeout_is_recorded_not_raised(
     assert result.truncated is False
 
 
-def test_extract_never_follows_or_keeps_escaping_symlinks(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_extract_never_follows_or_keeps_escaping_symlinks(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     outside = tmp_path / "outside-secret.txt"
     outside.write_text("secret", encoding="utf-8")
 
@@ -185,27 +179,21 @@ def test_extract_never_follows_or_keeps_escaping_symlinks(
     assert any("symlink" in warning for warning in result.warnings)
 
 
-def test_extract_enforces_file_and_byte_caps(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_extract_enforces_file_and_byte_caps(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     def builder(target: Path) -> None:
         for index in range(5):
             (target / f"f{index}.bin").write_bytes(b"x" * 500)
 
     run, _calls = _fake_run(builder)
     monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
-    result = BinwalkRunner(max_files=2, max_total_bytes=10_000).extract(
-        _firmware(tmp_path), tmp_path / "out"
-    )
+    result = BinwalkRunner(max_files=2, max_total_bytes=10_000).extract(_firmware(tmp_path), tmp_path / "out")
     assert result.truncated is True
     assert result.files_extracted == 2
     assert result.bytes_extracted == 1000
     assert len(list((tmp_path / "out").glob("f*.bin"))) == 2  # excess removed
 
 
-def test_extract_enforces_decompression_ratio_cap(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_extract_enforces_decompression_ratio_cap(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     monkeypatch.setattr("kamkatz.firmware.extraction.MIN_RATIO_OUTPUT_BYTES", 0)
 
     def builder(target: Path) -> None:
@@ -214,9 +202,7 @@ def test_extract_enforces_decompression_ratio_cap(
     run, _calls = _fake_run(builder)
     monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
     # input is 100 bytes; ratio 1.0 means anything above 100 bytes is a bomb.
-    result = BinwalkRunner(max_compression_ratio=1.0).extract(
-        _firmware(tmp_path), tmp_path / "out"
-    )
+    result = BinwalkRunner(max_compression_ratio=1.0).extract(_firmware(tmp_path), tmp_path / "out")
     assert result.truncated is True
     assert result.files_extracted == 0
     assert any("decompression bomb" in warning for warning in result.warnings)
@@ -251,9 +237,7 @@ def test_member_names_are_normalized() -> None:
 
 
 # ------------------------------------------------------------------ hardening
-def test_extract_links_every_file_to_the_source_hash(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_extract_links_every_file_to_the_source_hash(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     def builder(target: Path) -> None:
         (target / "a.bin").write_bytes(b"a" * 100)
 
@@ -271,9 +255,7 @@ def test_extract_links_every_file_to_the_source_hash(
     assert firmware.read_bytes() == original
 
 
-def test_extraction_records_tool_version_and_options(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_extraction_records_tool_version_and_options(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     run, _calls = _fake_run(lambda target: (target / "a.bin").write_bytes(b"a"))
     monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
     result = BinwalkRunner().extract(_firmware(tmp_path), tmp_path / "out")
@@ -286,9 +268,7 @@ def test_extraction_records_tool_version_and_options(
 
 
 def test_missing_tool_state_is_explicit(tmp_path: Path) -> None:
-    result = BinwalkRunner(binary="definitely-no-binwalk-xyz").extract(
-        _firmware(tmp_path), tmp_path / "out"
-    )
+    result = BinwalkRunner(binary="definitely-no-binwalk-xyz").extract(_firmware(tmp_path), tmp_path / "out")
     assert result.tools and result.tools[0].available is False
     assert result.tools[0].version == ""
     assert result.tool_invocations[0].status == "unavailable"
@@ -312,26 +292,18 @@ def test_offsets_are_preserved_from_offset_named_directories(
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX rlimits")
-def test_resource_limits_are_applied_to_the_child(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_resource_limits_are_applied_to_the_child(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     run, calls = _fake_run(lambda target: None)
     monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
-    BinwalkRunner(memory_limit_mb=64, cpu_limit_seconds=2).extract(
-        _firmware(tmp_path), tmp_path / "out"
-    )
+    BinwalkRunner(memory_limit_mb=64, cpu_limit_seconds=2).extract(_firmware(tmp_path), tmp_path / "out")
     extraction = next(call for call in calls if "-e" in call[0])
     assert callable(extraction[1]["preexec_fn"])
 
 
-def test_no_resource_limiter_when_limits_are_disabled(
-    tmp_path: Path, binwalk: None, monkeypatch
-) -> None:
+def test_no_resource_limiter_when_limits_are_disabled(tmp_path: Path, binwalk: None, monkeypatch) -> None:
     run, calls = _fake_run(lambda target: None)
     monkeypatch.setattr("kamkatz.firmware.extraction.subprocess.run", run)
-    BinwalkRunner(memory_limit_mb=None, cpu_limit_seconds=None).extract(
-        _firmware(tmp_path), tmp_path / "out"
-    )
+    BinwalkRunner(memory_limit_mb=None, cpu_limit_seconds=None).extract(_firmware(tmp_path), tmp_path / "out")
     extraction = next(call for call in calls if "-e" in call[0])
     assert "preexec_fn" not in extraction[1]
 
@@ -350,9 +322,7 @@ def test_unblob_absent_degrades_gracefully(tmp_path: Path) -> None:
 
 
 def test_unblob_extracts_when_present(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.firmware.extraction.shutil.which", lambda name: f"/usr/bin/{name}"
-    )
+    monkeypatch.setattr("kamkatz.firmware.extraction.shutil.which", lambda name: f"/usr/bin/{name}")
 
     def run(argv, **kwargs):
         if "--version" in argv:
@@ -372,9 +342,7 @@ def test_unblob_extracts_when_present(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_fallback_uses_unblob_only_when_binwalk_finds_nothing(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.firmware.extraction.shutil.which", lambda name: f"/usr/bin/{name}"
-    )
+    monkeypatch.setattr("kamkatz.firmware.extraction.shutil.which", lambda name: f"/usr/bin/{name}")
 
     def run(argv, **kwargs):
         binary = Path(argv[0]).name

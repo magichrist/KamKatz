@@ -136,9 +136,7 @@ def test_unknown_action_class_fails_closed() -> None:
 
 
 def test_action_class_outside_scope_is_denied() -> None:
-    decision = _policy(allowed_action_classes=["passive"]).authorize(
-        "192.168.1.1", "safe-read-only"
-    )
+    decision = _policy(allowed_action_classes=["passive"]).authorize("192.168.1.1", "safe-read-only")
     assert decision.allowed is False
     assert decision.rule == "action_class.not_allowed"
 
@@ -154,9 +152,7 @@ def test_unparseable_target_never_raises() -> None:
 
 
 def test_missing_approval_returns_require_additional_approval() -> None:
-    policy = _policy(
-        approvals=[{"approver": "bob", "approved_action_classes": ["safe-read-only"]}]
-    )
+    policy = _policy(approvals=[{"approver": "bob", "approved_action_classes": ["safe-read-only"]}])
     decision = policy.authorize("192.168.1.1", "state-changing", port=80)
     assert decision.allowed is False
     assert decision.outcome is PolicyOutcome.REQUIRE_ADDITIONAL_APPROVAL
@@ -171,9 +167,7 @@ def test_confirmation_required_class_needs_confirmation() -> None:
     assert decision.outcome is PolicyOutcome.REQUIRE_CONFIRMATION
     assert decision.requires_confirmation is True
 
-    confirmed = _policy().authorize(
-        "192.168.1.1", "state-changing", port=80, confirmed=True
-    )
+    confirmed = _policy().authorize("192.168.1.1", "state-changing", port=80, confirmed=True)
     assert confirmed.allowed is True
     assert confirmed.outcome is PolicyOutcome.ALLOW
 

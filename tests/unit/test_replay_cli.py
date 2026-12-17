@@ -118,8 +118,7 @@ def test_registers_every_replay_command():
     assert parser.parse_args(["replay", "inspect", "cap.pcapng"]).replay_handler == "inspect"
     assert parser.parse_args(["replay", "offline", "cap.pcapng"]).replay_handler == "offline"
     assert (
-        parser.parse_args(["replay", "compare", "cap.pcapng", "--against", "id"]).replay_handler
-        == "compare"
+        parser.parse_args(["replay", "compare", "cap.pcapng", "--against", "id"]).replay_handler == "compare"
     )
     assert (
         parser.parse_args(
@@ -200,8 +199,7 @@ def test_offline_then_compare(tmp_path):
     parser = _parser()
     console, buffer = _console()
     assert (
-        cmd_replay(console, parser.parse_args(["replay", "offline", str(capture), "--root", str(root)]))
-        == 0
+        cmd_replay(console, parser.parse_args(["replay", "offline", str(capture), "--root", str(root)])) == 0
     )
     assert "No interface was opened" in buffer.getvalue()
     ids = OfflineResultStore(root).list_ids()
@@ -210,9 +208,7 @@ def test_offline_then_compare(tmp_path):
     assert (
         cmd_replay(
             console,
-            parser.parse_args(
-                ["replay", "compare", str(capture), "--against", ids[0], "--root", str(root)]
-            ),
+            parser.parse_args(["replay", "compare", str(capture), "--against", ids[0], "--root", str(root)]),
         )
         == 0
     )
@@ -286,8 +282,7 @@ def test_network_profiles_lists_stored_profiles(tmp_path):
     LabProfileStore(root).save(_profile())
     console, buffer = _console()
     assert (
-        cmd_replay(console, _parser().parse_args(["replay", "network", "profiles", "--root", str(root)]))
-        == 0
+        cmd_replay(console, _parser().parse_args(["replay", "network", "profiles", "--root", str(root)])) == 0
     )
     assert "lab-01" in buffer.getvalue()
 

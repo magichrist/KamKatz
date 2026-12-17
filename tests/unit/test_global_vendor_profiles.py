@@ -29,8 +29,18 @@ GLOBAL_PROFILES = {
 }
 
 KNOWN_ROLES = {
-    "camera", "ptz", "encoder", "recorder", "dvr", "nvr", "vms",
-    "intercom", "gateway", "video_appliance", "doorbell", "access-control",
+    "camera",
+    "ptz",
+    "encoder",
+    "recorder",
+    "dvr",
+    "nvr",
+    "vms",
+    "intercom",
+    "gateway",
+    "video_appliance",
+    "doorbell",
+    "access-control",
 }
 
 
@@ -97,9 +107,7 @@ def test_verified_status_requires_fixtures(profile_id: str) -> None:
 def test_oem_relationships_always_carry_a_caveat(profile_id: str) -> None:
     relationships = _load(profile_id).get("relationships") or {}
     if relationships.get("possible_oem_relationships"):
-        assert relationships.get("caveats"), (
-            "an OEM relationship is a hypothesis and must be caveated"
-        )
+        assert relationships.get("caveats"), "an OEM relationship is a hypothesis and must be caveated"
 
 
 @pytest.mark.parametrize("profile_id", sorted(GLOBAL_PROFILES))

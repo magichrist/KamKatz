@@ -161,16 +161,13 @@ def _make_send(replies: dict[str, str]):
             # Some ONVIF services namespace-qualify the action on the Envelope
             # (<t:Action>) while others declare the default namespace on the
             # action element itself (<Action xmlns="...">); match both.
-            if (
-                f"<{action}" in xml
-                or f"<t:{action}" in xml
-                or f"{action} xmlns" in xml
-            ):
+            if f"<{action}" in xml or f"<t:{action}" in xml or f"{action} xmlns" in xml:
                 return 200, reply
         return 200, (
             '<?xml version="1.0"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">'
             "<s:Body/></s:Envelope>"
         )
+
     return send
 
 
@@ -192,9 +189,7 @@ def test_adapter_contract_declares_onvif_protocol() -> None:
 def test_adapter_class_attributes() -> None:
     assert ONVIFAdapter.protocol_id == PROTOCOL_ID == "onvif"
     assert ONVIFAdapter.schema_version == SCHEMA_VERSION == "1.0.0"
-    assert ONVIFAdapter.contract()["device_roles"] == [
-        "camera", "ptz", "encoder", "dvr", "nvr"
-    ]
+    assert ONVIFAdapter.contract()["device_roles"] == ["camera", "ptz", "encoder", "dvr", "nvr"]
     assert set(ONVIFAdapter.contract()["transports"]) >= {"http", "https", "udp-ws-discovery"}
 
 
@@ -320,14 +315,13 @@ def test_inspect_xattr_stream_uri_requires_credentials() -> None:
     }
     adapter = _adapter_with_send(replies)
     # No credentials -> no stream URIs collected.
-    result = asyncio.run(adapter.inspect_xaddr(
-        "http://10.0.0.10:80/onvif/device_service", credentials=None))
+    result = asyncio.run(adapter.inspect_xaddr("http://10.0.0.10:80/onvif/device_service", credentials=None))
     assert result.stream_uris == []
 
     # With approved credentials -> stream URI collected.
-    result = asyncio.run(adapter.inspect_xaddr(
-        "http://10.0.0.10:80/onvif/device_service",
-        credentials=("operator", "secret")))
+    result = asyncio.run(
+        adapter.inspect_xaddr("http://10.0.0.10:80/onvif/device_service", credentials=("operator", "secret"))
+    )
     assert "rtsp://10.0.0.10:554/stream" in result.stream_uris
 
 
@@ -352,8 +346,13 @@ def test_inspect_never_performs_state_changing_actions() -> None:
 
     async def send(xml: str, headers: dict[str, str]):
         for action in (
-            "ContinuousMove", "RelativeMove", "AbsoluteMove", "GotoPreset",
-            "SetImagingSettings", "SetRelayOutputSettings", "CreatePullPoint",
+            "ContinuousMove",
+            "RelativeMove",
+            "AbsoluteMove",
+            "GotoPreset",
+            "SetImagingSettings",
+            "SetRelayOutputSettings",
+            "CreatePullPoint",
         ):
             if f"<{action}" in xml:
                 seen_actions.append(action)
@@ -368,8 +367,10 @@ def test_inspect_never_performs_state_changing_actions() -> None:
 
 def test_discovered_endpoint_dataclass() -> None:
     ep = DiscoveredEndpoint(
-        host="10.0.0.10", port=80,
-        xaddr="http://10.0.0.10:80/onvif/device_service", scheme="http",
+        host="10.0.0.10",
+        port=80,
+        xaddr="http://10.0.0.10:80/onvif/device_service",
+        scheme="http",
         types=["dn:NetworkVideoTransmitter"],
         scopes=["onvif://www.onvif.org/name/Cam"],
     )
@@ -383,8 +384,9 @@ def test_profile_letters_constant() -> None:
 
 
 def test_service_evidence_and_result_are_dataclasses() -> None:
-    ev = ServiceEvidence(name="device", namespace="ns", xaddr="http://x",
-                         auth_result="anonymous-ok", soap_fault_class=None)
+    ev = ServiceEvidence(
+        name="device", namespace="ns", xaddr="http://x", auth_result="anonymous-ok", soap_fault_class=None
+    )
     assert ev.auth_result == "anonymous-ok"
     res = ONVIFDeviceResult(host="h", xaddr="x", scheme="http")
     d = res.to_dict()

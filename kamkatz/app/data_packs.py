@@ -221,9 +221,7 @@ class ValidationReport:
 def _validate_file(item: PackFile, full: Path, report: ValidationReport) -> None:
     suffix = full.suffix.lower()
     if item.kind == "other":
-        report.warnings.append(
-            f"{item.path}: not part of a known data kind ({', '.join(PACK_KINDS)})"
-        )
+        report.warnings.append(f"{item.path}: not part of a known data kind ({', '.join(PACK_KINDS)})")
         return
     if suffix not in _YAML_SUFFIXES:
         report.warnings.append(f"{item.path}: ignored, {item.kind} documents are YAML")
@@ -326,9 +324,7 @@ def _file_hashes(root: Path | None) -> dict[str, str]:
     return {item.path: item.sha256 for item in files}
 
 
-def diff_data_packs(
-    current: str | Path | None, incoming: str | Path
-) -> PackDiff:
+def diff_data_packs(current: str | Path | None, incoming: str | Path) -> PackDiff:
     """Compare an installed pack directory (or ``None``) with an incoming one."""
     before = _file_hashes(Path(current) if current is not None else None)
     after = _file_hashes(Path(incoming))
@@ -404,9 +400,7 @@ def update_from_bundle(
     the supplied key.
     """
     if require_signed and hmac_key is None:
-        raise DataPackError(
-            "require_signed needs an HMAC key: data packs are signed with a shared secret"
-        )
+        raise DataPackError("require_signed needs an HMAC key: data packs are signed with a shared secret")
     store_path = Path(store) if store is not None else DEFAULT_PACK_STORE
     bundle = Path(bundle_path)
     report = validate_data_pack(bundle, hmac_key=hmac_key)
@@ -484,18 +478,12 @@ def update_from_bundle(
     )
 
 
-def rollback_data_pack(
-    pack_id: str, store: str | Path | None = None
-) -> Path:
+def rollback_data_pack(pack_id: str, store: str | Path | None = None) -> Path:
     """Restore the most recent backup of ``pack_id`` and return the pack path."""
     store_path = Path(store) if store is not None else DEFAULT_PACK_STORE
     value = _check_pack_id(pack_id)
     backups_dir = store_path / "backups" / value
-    backups = (
-        sorted(path for path in backups_dir.iterdir() if path.is_dir())
-        if backups_dir.is_dir()
-        else []
-    )
+    backups = sorted(path for path in backups_dir.iterdir() if path.is_dir()) if backups_dir.is_dir() else []
     if not backups:
         raise DataPackError(f"{value}: no backup to roll back to")
     latest = backups[-1]
@@ -541,9 +529,7 @@ def list_data_packs(store: str | Path | None = None) -> list[dict[str, Any]]:
             {
                 "pack_id": directory.name,
                 "version": manifest.version if manifest else str(record.get("version") or "unknown"),
-                "schema_version": (
-                    manifest.schema_version if manifest else record.get("schema_version")
-                ),
+                "schema_version": (manifest.schema_version if manifest else record.get("schema_version")),
                 "installed_at": str(record.get("installed_at") or ""),
                 "source": str(record.get("source") or ""),
                 "path": str(directory),

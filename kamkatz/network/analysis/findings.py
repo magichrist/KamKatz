@@ -229,8 +229,7 @@ def _outbound_not_in_baseline(context: FindingContext) -> list[TrafficFinding]:
                     "or exfiltration."
                 ),
                 remediation=(
-                    "Compare with the expected camera services and restrict egress to the "
-                    "required endpoints."
+                    "Compare with the expected camera services and restrict egress to the required endpoints."
                 ),
                 asset=flows[0].key.endpoint_a.address,
             )
@@ -344,8 +343,7 @@ def _unexpected_service(context: FindingContext) -> list[TrafficFinding]:
                 confidence=Confidence.LOW,
                 evidence=[ref for item in items for ref in item.packet_refs],
                 impact=(
-                    "Non-standard services widen the attack surface and may be vendor back doors "
-                    "or proxies."
+                    "Non-standard services widen the attack surface and may be vendor back doors or proxies."
                 ),
                 remediation="Confirm the service is expected and firewall it from untrusted networks.",
                 asset=_server_endpoint(items[0]).address,
@@ -361,9 +359,7 @@ def _nvr_relationship(context: FindingContext) -> list[TrafficFinding]:
     for flow in context.flows:
         first, second = flow.key.endpoint_a.address, flow.key.endpoint_b.address
         pair = (first, second) if first <= second else (second, first)
-        pair_ports.setdefault(pair, set()).update(
-            {flow.key.endpoint_a.port, flow.key.endpoint_b.port}
-        )
+        pair_ports.setdefault(pair, set()).update({flow.key.endpoint_a.port, flow.key.endpoint_b.port})
         pair_flows.setdefault(pair, []).append(flow)
     findings: list[TrafficFinding] = []
     for pair in sorted(pair_ports):

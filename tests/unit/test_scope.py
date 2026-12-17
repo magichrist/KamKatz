@@ -256,9 +256,7 @@ def test_ipv4_dash_range_expansion() -> None:
 
 
 def test_ipv6_cidr_and_range_expansion() -> None:
-    scope = parse_scope(
-        scope_data(authorized=["2001:db8::/126", "2001:db8::10 - 2001:db8::12"])
-    )
+    scope = parse_scope(scope_data(authorized=["2001:db8::/126", "2001:db8::10 - 2001:db8::12"]))
     assert expand_targets(scope) == (
         "2001:db8::1",
         "2001:db8::2",
@@ -426,12 +424,8 @@ def test_url_target_uses_host_port_and_scheme() -> None:
 def test_expired_scope_blocks_authorization_at_operation_time() -> None:
     scope = parse_scope(scope_data(expires_at="2030-06-01T00:00:00Z"))
     policy = ScopePolicy(scope)
-    allowed = policy.authorize(
-        "192.168.1.1", "safe-read-only", now=datetime(2030, 1, 1, tzinfo=timezone.utc)
-    )
-    denied = policy.authorize(
-        "192.168.1.1", "safe-read-only", now=datetime(2031, 1, 1, tzinfo=timezone.utc)
-    )
+    allowed = policy.authorize("192.168.1.1", "safe-read-only", now=datetime(2030, 1, 1, tzinfo=timezone.utc))
+    denied = policy.authorize("192.168.1.1", "safe-read-only", now=datetime(2031, 1, 1, tzinfo=timezone.utc))
     assert allowed.allowed is True
     assert denied.allowed is False
     assert "expired" in denied.reason
@@ -492,9 +486,7 @@ def test_credential_ref_has_no_secret_field() -> None:
     assert scope.credentials[0].source == "vault"
 
 
-@pytest.mark.parametrize(
-    "key", ["password", "token", "secret", "value", "api_key", "cookie", "private_key"]
-)
+@pytest.mark.parametrize("key", ["password", "token", "secret", "value", "api_key", "cookie", "private_key"])
 def test_raw_secret_in_credential_entry_rejected(key: str) -> None:
     data = scope_data()
     data["credentials"] = [{"name": "cam-01", key: "hunter2"}]
@@ -562,13 +554,9 @@ def test_cmd_scan_expired_scope_is_rejected_before_engine(monkeypatch, tmp_path)
 def test_cmd_scan_out_of_scope_target_is_rejected_before_engine(monkeypatch, tmp_path) -> None:
     _install_fake_engine(monkeypatch)
     path = tmp_path / "scope.yaml"
-    path.write_text(
-        yaml.safe_dump(scope_data(authorized=["192.168.1.0/30"])), encoding="utf-8"
-    )
+    path.write_text(yaml.safe_dump(scope_data(authorized=["192.168.1.0/30"])), encoding="utf-8")
     console = Console()
-    args = _parse_args(
-        "192.168.1.1", "10.0.0.99", "--scope", str(path), "--quiet"
-    )
+    args = _parse_args("192.168.1.1", "10.0.0.99", "--scope", str(path), "--quiet")
     assert cmd_scan(console, args) == 2
 
 
@@ -602,8 +590,6 @@ def test_cmd_scan_in_scope_passes_policy_to_engine(monkeypatch, tmp_path) -> Non
     path = tmp_path / "scope.yaml"
     path.write_text(yaml.safe_dump(scope_data(authorized=["192.168.1.0/30"])), encoding="utf-8")
     console = Console()
-    args = _parse_args(
-        "192.168.1.1", "--scope", str(path), "--out", str(tmp_path / "out"), "--quiet"
-    )
+    args = _parse_args("192.168.1.1", "--scope", str(path), "--out", str(tmp_path / "out"), "--quiet")
     assert cmd_scan(console, args) == 0
     assert captured["scope_policy"] is not None

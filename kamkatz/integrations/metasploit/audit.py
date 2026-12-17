@@ -147,9 +147,7 @@ class MsfAuditLog:
         """
         record = entry if isinstance(entry, MsfAuditRecord) else MsfAuditRecord.from_dict(entry)
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        line = json.dumps(
-            record.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=True
-        ) + "\n"
+        line = json.dumps(record.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
         flags = os.O_APPEND | os.O_CREAT | os.O_WRONLY
         if hasattr(os, "O_NOFOLLOW"):
             flags |= os.O_NOFOLLOW
@@ -175,9 +173,7 @@ class MsfAuditLog:
         if not self.path.exists():
             return []
         records: list[MsfAuditRecord] = []
-        for number, line in enumerate(
-            self.path.read_text(encoding="utf-8").splitlines(), start=1
-        ):
+        for number, line in enumerate(self.path.read_text(encoding="utf-8").splitlines(), start=1):
             if not line.strip():
                 continue
             try:

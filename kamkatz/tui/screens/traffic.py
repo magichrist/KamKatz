@@ -122,9 +122,7 @@ class TrafficScreen(Screen):
         if report is None:
             return []
         name = _PANE_ATTRS[pane]
-        value = (
-            report.get(name, ()) if isinstance(report, Mapping) else getattr(report, name, ())
-        )
+        value = report.get(name, ()) if isinstance(report, Mapping) else getattr(report, name, ())
         return list(value or ())
 
     def _total_packets(self) -> int:
@@ -319,11 +317,7 @@ class TrafficScreen(Screen):
             f"row:  {self.row_text(self.focused, item)}",
             "",
         ]
-        summary = (
-            _field(item, "summary", "")
-            or _field(item, "title", "")
-            or _field(item, "description", "")
-        )
+        summary = _field(item, "summary", "") or _field(item, "title", "") or _field(item, "description", "")
         if summary:
             lines.extend([str(summary), ""])
         refs = self.packet_refs(self.focused, item)
@@ -331,9 +325,7 @@ class TrafficScreen(Screen):
         if not refs:
             lines.append("  (no packet references recorded)")
         for ref in refs[:_MAX_REFS]:
-            lines.append(
-                f"  frame {_field(ref, 'index', '?')}  t={_field(ref, 'timestamp', '')}"
-            )
+            lines.append(f"  frame {_field(ref, 'index', '?')}  t={_field(ref, 'timestamp', '')}")
         if len(refs) > _MAX_REFS:
             lines.append(f"  ... {len(refs) - _MAX_REFS} more")
         return lines

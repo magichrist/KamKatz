@@ -143,9 +143,7 @@ class PoCStore:
         needle_text = text.lower()
         results: list[PoCArtifact] = []
         for artifact in self.all():
-            if needle_cve and not any(
-                needle_cve in item.upper() for item in artifact.applicability.cves
-            ):
+            if needle_cve and not any(needle_cve in item.upper() for item in artifact.applicability.cves):
                 continue
             if needle_vendor and not any(
                 needle_vendor in item.lower()

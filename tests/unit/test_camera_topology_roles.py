@@ -71,9 +71,7 @@ def test_unknown_is_a_valid_zero_confidence_outcome() -> None:
 
 
 def test_thermal_beats_generic_camera_hint() -> None:
-    result = AssetRoleClassifier().classify(
-        [_svc(554, "rtsp")], [], [], text_hints=["thermal camera"]
-    )
+    result = AssetRoleClassifier().classify([_svc(554, "rtsp")], [], [], text_hints=["thermal camera"])
     assert result.role is AssetRole.THERMAL_CAMERA
     assert AssetRole.IP_CAMERA in result.competing
 

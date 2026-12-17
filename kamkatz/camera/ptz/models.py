@@ -154,9 +154,7 @@ class PtzMove:
             raise ValueError("speed must be a number")
         if not 0 < float(self.speed) <= 1.0:
             raise ValueError("speed must be within (0, 1]")
-        if isinstance(self.duration_seconds, bool) or not isinstance(
-            self.duration_seconds, (int, float)
-        ):
+        if isinstance(self.duration_seconds, bool) or not isinstance(self.duration_seconds, (int, float)):
             raise ValueError("duration_seconds must be a number")
         if not 0 < float(self.duration_seconds) <= MAX_PTZ_DURATION:
             raise ValueError(f"duration_seconds must be within (0, {MAX_PTZ_DURATION:g}]")

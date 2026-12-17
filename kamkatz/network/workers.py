@@ -443,8 +443,7 @@ class WorkerPool:
                 future.set_result(result)
             self._release(completed=True)
 
-    def _release(self, *, completed: bool = False, failed: bool = False,
-                 cancelled: bool = False) -> None:
+    def _release(self, *, completed: bool = False, failed: bool = False, cancelled: bool = False) -> None:
         self._pending -= 1
         if completed:
             self._stats.completed += 1
@@ -627,9 +626,7 @@ def _sanitize_argv(argv: Sequence[str], redactor: Any) -> tuple[str, ...]:
     return tuple(sanitized)
 
 
-async def _read_bounded(
-    stream: asyncio.StreamReader, cap: int
-) -> tuple[bytes, bool]:
+async def _read_bounded(stream: asyncio.StreamReader, cap: int) -> tuple[bytes, bool]:
     """Read a stream to EOF but retain at most ``cap`` bytes.
 
     The stream is always fully drained - stopping early would fill the pipe and
@@ -663,11 +660,7 @@ async def _kill_process_group(process: asyncio.subprocess.Process, *, graceful: 
         except (ProcessLookupError, OSError):
             pgid = None
         if pgid is not None:
-            signals = (
-                ((signal.SIGTERM, 0.2), (signal.SIGKILL, 0.0))
-                if graceful
-                else ((signal.SIGKILL, 0.0),)
-            )
+            signals = ((signal.SIGTERM, 0.2), (signal.SIGKILL, 0.0)) if graceful else ((signal.SIGKILL, 0.0),)
             for sig, pause in signals:
                 with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
                     os.killpg(pgid, sig)
@@ -732,9 +725,7 @@ async def run_hardened(
         redaction.add_secret(secret)
 
     try:
-        decision = policy.authorize(
-            target, action_class, protocol=protocol, port=port
-        )
+        decision = policy.authorize(target, action_class, protocol=protocol, port=port)
     except Exception:
         raise SubprocessDenied("authorization error") from None
     if not getattr(decision, "allowed", False):
@@ -761,9 +752,7 @@ async def run_hardened(
             async with policy.guard(target, action_class, protocol=protocol, port=port):
                 spawn_kwargs: dict[str, Any] = {
                     "stdin": (
-                        asyncio.subprocess.PIPE
-                        if stdin_data is not None
-                        else asyncio.subprocess.DEVNULL
+                        asyncio.subprocess.PIPE if stdin_data is not None else asyncio.subprocess.DEVNULL
                     ),
                     "stdout": asyncio.subprocess.PIPE,
                     "stderr": asyncio.subprocess.PIPE,
@@ -774,12 +763,8 @@ async def run_hardened(
                     # Own session/process group so the whole tree can be killed.
                     spawn_kwargs["start_new_session"] = True
                 process = await asyncio.create_subprocess_exec(*command, **spawn_kwargs)
-                out_task = asyncio.create_task(
-                    _read_bounded(process.stdout, max_output_bytes)
-                )
-                err_task = asyncio.create_task(
-                    _read_bounded(process.stderr, max_output_bytes)
-                )
+                out_task = asyncio.create_task(_read_bounded(process.stdout, max_output_bytes))
+                err_task = asyncio.create_task(_read_bounded(process.stderr, max_output_bytes))
                 timed_out = False
                 try:
                     if stdin_data is not None:
@@ -817,12 +802,8 @@ async def run_hardened(
         if created_dir:
             shutil.rmtree(workdir, ignore_errors=True)
 
-    stdout_text = redaction.redact_text(
-        stdout_bytes.decode("utf-8", errors="replace")
-    )
-    stderr_text = redaction.redact_text(
-        stderr_bytes.decode("utf-8", errors="replace")
-    )
+    stdout_text = redaction.redact_text(stdout_bytes.decode("utf-8", errors="replace"))
+    stderr_text = redaction.redact_text(stderr_bytes.decode("utf-8", errors="replace"))
     return SubprocessResult(
         argv=recorded_argv,
         returncode=process.returncode,

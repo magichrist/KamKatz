@@ -77,8 +77,11 @@ def _coerce_entry(value: Any) -> CatalogueEntry:
         return value
     if isinstance(value, Mapping):
         identifier = next(
-            (str(value[key]) for key in ("identifier", "id", "module_path", "artifact_id", "name")
-             if value.get(key)),
+            (
+                str(value[key])
+                for key in ("identifier", "id", "module_path", "artifact_id", "name")
+                if value.get(key)
+            ),
             "(unnamed)",
         )
         return CatalogueEntry(
@@ -277,9 +280,7 @@ class CatalogueScreen(Screen):
         self.status_message = ""
         entries = self._load_tab(self.tab)
         if not self.status_message:
-            self.status_message = (
-                f"catalogue refreshed ({len(entries)} entries, nothing executed)"
-            )
+            self.status_message = f"catalogue refreshed ({len(entries)} entries, nothing executed)"
 
     def switch_tab(self, delta: int) -> None:
         self.tab_index = (self.tab_index + delta) % len(TABS)
@@ -310,9 +311,7 @@ class CatalogueScreen(Screen):
         except Exception as exc:  # an exporter failure is reported, not raised
             self.status_message = f"export failed: {exc}"
             return text
-        self.status_message = f"exported {entry.identifier}" + (
-            f" -> {result}" if result else ""
-        )
+        self.status_message = f"exported {entry.identifier}" + (f" -> {result}" if result else "")
         return text
 
     # ------------------------------------------------------------------ keys
@@ -383,10 +382,7 @@ class CatalogueScreen(Screen):
                 entry = entries[index]
                 marker = "▸ " if index == self.selected else "  "
                 label = entry.trust_label
-                lines.append(
-                    marker
-                    + self.truncate(f"{entry.identifier:<40} [{label}]", max(1, width - 2))
-                )
+                lines.append(marker + self.truncate(f"{entry.identifier:<40} [{label}]", max(1, width - 2)))
         lines.append(self.prompt_line() or self.status_line())
         return self.fit(lines, width, height)
 
@@ -394,8 +390,7 @@ class CatalogueScreen(Screen):
         if width < TAB_BAR_WIDTH:
             return [
                 self.truncate(
-                    f"tab {self.tab_index + 1}/{len(TABS)}: {TAB_LABELS[self.tab]}"
-                    "   (h/l switch)",
+                    f"tab {self.tab_index + 1}/{len(TABS)}: {TAB_LABELS[self.tab]}   (h/l switch)",
                     width,
                 )
             ]
@@ -421,9 +416,7 @@ class CatalogueScreen(Screen):
         max_scroll = max(0, len(body) - visible)
         self.detail_scroll = min(self.detail_scroll, max_scroll)
         lines = header + body[self.detail_scroll : self.detail_scroll + visible]
-        lines.append(
-            self.truncate("j/k scroll   e export   Esc back   ? help", width)
-        )
+        lines.append(self.truncate("j/k scroll   e export   Esc back   ? help", width))
         return self.fit(lines, width, height)
 
     def status_line(self) -> str:

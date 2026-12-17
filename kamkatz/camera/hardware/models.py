@@ -275,9 +275,7 @@ class OperationRequest:
             raise ValueError("timeout must be a number")
         timeout = float(self.timeout)
         if not math.isfinite(timeout) or timeout <= 0 or timeout > MAX_OPERATION_TIMEOUT:
-            raise ValueError(
-                f"timeout must be in (0, {MAX_OPERATION_TIMEOUT}] seconds, got {self.timeout!r}"
-            )
+            raise ValueError(f"timeout must be in (0, {MAX_OPERATION_TIMEOUT}] seconds, got {self.timeout!r}")
         object.__setattr__(self, "timeout", timeout)
         if not isinstance(self.operator, str):
             raise ValueError("operator must be a string")
@@ -350,7 +348,5 @@ class OperationResult:
             "reason": self.reason,
             "preview": self.preview,
             "evidence_refs": list(self.evidence_refs),
-            "restore_offer": (
-                self.restore_offer.to_dict() if self.restore_offer is not None else None
-            ),
+            "restore_offer": (self.restore_offer.to_dict() if self.restore_offer is not None else None),
         }

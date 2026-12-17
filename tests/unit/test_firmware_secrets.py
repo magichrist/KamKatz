@@ -16,9 +16,7 @@ from kamkatz.firmware.secrets import (
 )
 
 FAKE_KEY = (
-    "-----BEGIN RSA PRIVATE KEY-----\n"
-    "MIIBOgIBAAJBAKfakefakefakefakefake\n"
-    "-----END RSA PRIVATE KEY-----"
+    "-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKfakefakefakefakefake\n-----END RSA PRIVATE KEY-----"
 )
 CONFIG_PASSWORD = "S3cretPass!"
 SHADOW_HASH = "$1$deadbeef$abcdefghij"
@@ -36,9 +34,7 @@ def _rootfs(tmp_path):
         "[system]\nadmin_user = admin\nadmin:admin\npassword = " + CONFIG_PASSWORD + "\n",
         encoding="utf-8",
     )
-    (root / "etc/shadow").write_text(
-        f"root:{SHADOW_HASH}:19000:0:99999:7:::\n", encoding="utf-8"
-    )
+    (root / "etc/shadow").write_text(f"root:{SHADOW_HASH}:19000:0:99999:7:::\n", encoding="utf-8")
     (root / "etc/passwd").write_text(
         "root:x:0:0:root:/root:/bin/sh\ntest:x:0:0:test:/:/bin/sh\n", encoding="utf-8"
     )
@@ -97,18 +93,14 @@ def test_empty_shadow_password_is_high_confidence(tmp_path):
     root = tmp_path / "rootfs"
     (root / "etc").mkdir(parents=True)
     (root / "etc/shadow").write_text("root::19000:0:99999:7:::\n", encoding="utf-8")
-    finding = next(
-        f for f in scan_for_secrets(root) if f.kind == "password" and f.path == "etc/shadow"
-    )
+    finding = next(f for f in scan_for_secrets(root) if f.kind == "password" and f.path == "etc/shadow")
     assert finding.confidence == "high"
 
 
 def test_authorization_header_token_is_found(tmp_path):
     root = tmp_path / "rootfs"
     root.mkdir()
-    (root / "app.conf").write_text(
-        "Authorization: Bearer abcdef1234567890\n", encoding="utf-8"
-    )
+    (root / "app.conf").write_text("Authorization: Bearer abcdef1234567890\n", encoding="utf-8")
     finding = next(f for f in scan_for_secrets(root) if f.kind == "token")
     assert finding.redacted_value == "[REDACTED:token]"
     assert finding.sha256_of_value == _sha256("abcdef1234567890")
@@ -154,10 +146,7 @@ def test_dropbear_with_empty_root_password_is_high_confidence(tmp_path):
     (root / "etc/init.d/rcS").write_text("dropbear\n", encoding="utf-8")
     debug = scan_for_debug_surfaces(root)
     assert any(
-        f.kind == "debug_interface"
-        and f.path == "etc/shadow"
-        and f.confidence == "high"
-        for f in debug
+        f.kind == "debug_interface" and f.path == "etc/shadow" and f.confidence == "high" for f in debug
     )
 
 
@@ -213,9 +202,7 @@ def test_placeholder_values_are_not_findings(tmp_path):
 def test_duplicate_matches_on_one_line_are_deduplicated(tmp_path):
     root = tmp_path / "rootfs"
     root.mkdir()
-    (root / "app.conf").write_text(
-        "password = SameValue password = SameValue\n", encoding="utf-8"
-    )
+    (root / "app.conf").write_text("password = SameValue password = SameValue\n", encoding="utf-8")
     findings = [f for f in scan_for_secrets(root) if f.kind == "password"]
     assert len(findings) == 1
 

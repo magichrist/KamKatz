@@ -105,12 +105,9 @@ class HardwareScreen(Screen):
                 if isinstance(states, Mapping):
                     self.states = dict(states)
                 else:
-                    self.states = {
-                        str(_field(state, "capability_id", "")): state for state in states or ()
-                    }
+                    self.states = {str(_field(state, "capability_id", "")): state for state in states or ()}
             self.status_message = (
-                f"discovered {len(self.capabilities)} capability(ies), "
-                f"{len(self.states)} state(s) read"
+                f"discovered {len(self.capabilities)} capability(ies), {len(self.states)} state(s) read"
             )
         except Exception as exc:  # a broken provider must not kill the TUI
             self.status_message = f"hardware discovery failed: {exc}"
@@ -331,14 +328,12 @@ class HardwareScreen(Screen):
             marker = "▸ " if index == self.selected else "  "
             category = _text(_field(capability, "category", ""))
             status = _text(_field(capability, "discovery_status", ""))
-            access = (
-                ("r" if _field(capability, "readable", False) else "-")
-                + ("w" if _field(capability, "writable", False) else "-")
+            access = ("r" if _field(capability, "readable", False) else "-") + (
+                "w" if _field(capability, "writable", False) else "-"
             )
             lines.append(
                 self.truncate(
-                    f"{marker}{_field(capability, 'capability_id', '?')}  [{status}] "
-                    f"{category}  {access}",
+                    f"{marker}{_field(capability, 'capability_id', '?')}  [{status}] {category}  {access}",
                     width,
                 )
             )
@@ -352,9 +347,7 @@ class HardwareScreen(Screen):
         header = [f"DETAIL - {capability_id}"]
         value_range = _field(capability, "value_range", None)
         range_text = (
-            value_range.describe()
-            if hasattr(value_range, "describe")
-            else str(value_range or "(not stated)")
+            value_range.describe() if hasattr(value_range, "describe") else str(value_range or "(not stated)")
         )
         lines = [
             *header,
@@ -408,9 +401,7 @@ class HardwareScreen(Screen):
             for index in range(max(len(left), len(right))):
                 left_cell = left[index] if index < len(left) else ""
                 right_cell = right[index] if index < len(right) else ""
-                lines.append(
-                    self.pad(left_cell, left_width) + "  " + self.truncate(right_cell, right_width)
-                )
+                lines.append(self.pad(left_cell, left_width) + "  " + self.truncate(right_cell, right_width))
         if self.emergency_latched:
             lines.append(self.truncate("EMERGENCY STOP latched - reset it on the manager", width))
         lines.append(self.prompt_line() or self.status_line())

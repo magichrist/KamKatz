@@ -69,9 +69,7 @@ _INIT_PREFIX_RE = re.compile(r"^[SK]\d{2,3}(?=[A-Za-z])")
 _SERVICE_ASSIGN_RE = re.compile(
     r"^\s*(?:export\s+)?(?:DAEMON|PROG|NAME|BINARY|EXEC|STARTUP)=[\"']?([^\s\"';]+)"
 )
-_START_STOP_RE = re.compile(
-    r"start-stop-daemon\b[^\n]*?--(?:exec|name|startas)\s+([^\s;\"']+)"
-)
+_START_STOP_RE = re.compile(r"start-stop-daemon\b[^\n]*?--(?:exec|name|startas)\s+([^\s;\"']+)")
 _INITTAB_RE = re.compile(r"^\s*[^#:\n]*:[^:\n]*:[a-z]+:(?P<process>[^\n]+)")
 _RC_CMD_RE = re.compile(r"^\s*(?:exec\s+)?(?P<path>/[^\s;&|\"'#]+)")
 _SHELL_NOISE = frozenset(
@@ -165,9 +163,7 @@ def analyze_rootfs(
     walk = walk_files(root, max_files=max_files, max_bytes=max_bytes)
     warnings: list[str] = []
     if walk.skipped:
-        warnings.append(
-            f"skipped {len(walk.skipped)} symlink/special entries (never followed)"
-        )
+        warnings.append(f"skipped {len(walk.skipped)} symlink/special entries (never followed)")
     by_extension: dict[str, int] = {}
     init_scripts = _Capped(max_listed)
     web_roots = _Capped(max_listed)
@@ -294,12 +290,17 @@ def _is_init_script(relative: PurePosixPath) -> bool:
     parts = relative.parts
     if "init.d" in parts or "rcS.d" in parts or "rc.d" in parts:
         return True
-    return len(parts) >= 2 and parts[0] == "etc" and relative.name in {
-        "inittab",
-        "rc.local",
-        "rcS",
-        "rc",
-    }
+    return (
+        len(parts) >= 2
+        and parts[0] == "etc"
+        and relative.name
+        in {
+            "inittab",
+            "rc.local",
+            "rcS",
+            "rc",
+        }
+    )
 
 
 def _is_config_under_etc(relative: PurePosixPath) -> bool:

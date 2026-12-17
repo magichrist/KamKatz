@@ -81,9 +81,7 @@ def _rtp_bytes(
 
 
 def test_sequence_wrap_is_unwrapped():
-    ordered = order_rtp_packets(
-        [_packet(0, 65534), _packet(1, 65535), _packet(2, 0), _packet(3, 1)]
-    )
+    ordered = order_rtp_packets([_packet(0, 65534), _packet(1, 65535), _packet(2, 0), _packet(3, 1)])
     assert [packet.sequence for packet in ordered.packets] == [65534, 65535, 0, 1]
     assert ordered.gaps == ()
     assert ordered.expected_packets == 4
@@ -118,18 +116,14 @@ def test_reordering_is_counted_and_restored():
 
 
 def test_sequence_restart_is_not_a_huge_gap():
-    ordered = order_rtp_packets(
-        [_packet(0, 1), _packet(1, 2), _packet(2, 65000), _packet(3, 65001)]
-    )
+    ordered = order_rtp_packets([_packet(0, 1), _packet(1, 2), _packet(2, 65000), _packet(3, 65001)])
     assert ordered.sequence_restarts == 1
     assert ordered.gaps == ()
     assert ordered.expected_packets == 4
 
 
 def test_timestamp_discontinuity_detected():
-    ordered = order_rtp_packets(
-        [_packet(0, 1, 100), _packet(1, 2, 200), _packet(2, 3, 150)]
-    )
+    ordered = order_rtp_packets([_packet(0, 1, 100), _packet(1, 2, 200), _packet(2, 3, 150)])
     assert len(ordered.timestamp_discontinuities) == 1
     discontinuity = ordered.timestamp_discontinuities[0]
     assert discontinuity.delta == -50

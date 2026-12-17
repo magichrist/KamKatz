@@ -182,9 +182,7 @@ def _command_words(name: str) -> list[str]:
     return [*_flags(_options(parser)), *_positional_words(parser)]
 
 
-def _all_choice_pairs(
-    root: list[_Option], commands: list[str]
-) -> list[tuple[str, tuple[str, ...]]]:
+def _all_choice_pairs(root: list[_Option], commands: list[str]) -> list[tuple[str, tuple[str, ...]]]:
     """Option choices across the root parser and every sub-command parser."""
     options = list(root)
     for name in commands:
@@ -253,8 +251,7 @@ def _zsh() -> str:
     commands = _commands()
     root = _options(_root_parser())
     command_entries = [
-        f"        '{name}:{_describe(_COMMAND_HELP.get(name, '') or name)}'"
-        for name in commands
+        f"        '{name}:{_describe(_COMMAND_HELP.get(name, '') or name)}'" for name in commands
     ]
     choice_lines = []
     for flag, choices in _all_choice_pairs(root, commands):
@@ -270,7 +267,7 @@ def _zsh() -> str:
         '    local cmd="" i',
         "    for ((i = 2; i < CURRENT; i++)); do",
         '        case "${words[i]}" in',
-        f"            {'|'.join(commands)}) cmd=\"${{words[i]}}\"; break ;;",
+        f'            {"|".join(commands)}) cmd="${{words[i]}}"; break ;;',
         "        esac",
         "    done",
         '    case "${words[CURRENT-1]}" in',
@@ -295,7 +292,7 @@ def _zsh() -> str:
     lines += [
         "    esac",
         "}",
-        "_kamkatz \"$@\"",
+        '_kamkatz "$@"',
         "",
     ]
     return "\n".join(lines)
@@ -343,9 +340,7 @@ def _fish() -> str:
     ]
     for name in commands:
         description = _describe(_COMMAND_HELP.get(name, "") or name)
-        lines.append(
-            f'complete -c kamkatz -n "__fish_use_subcommand" -a "{name}" -d "{description}"'
-        )
+        lines.append(f'complete -c kamkatz -n "__fish_use_subcommand" -a "{name}" -d "{description}"')
     lines += ["", "# top-level options"]
     for option in _fish_parser_options(_root_parser()):
         lines.append(f'complete -c kamkatz -n "__fish_use_subcommand" {option}')
@@ -370,8 +365,6 @@ def generate_completion(shell: str) -> str:
     """
     normalized = (shell or "").strip().lower()
     if normalized not in SHELLS:
-        raise CompletionError(
-            f"unsupported shell {shell!r}: choose from {', '.join(SHELLS)}"
-        )
+        raise CompletionError(f"unsupported shell {shell!r}: choose from {', '.join(SHELLS)}")
     renderers = {"bash": _bash, "zsh": _zsh, "fish": _fish}
     return renderers[normalized]()

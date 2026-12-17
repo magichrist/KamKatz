@@ -68,9 +68,7 @@ class PTZSimulator:
     def within_bounds(self) -> bool:
         """True when every axis sits inside its configured range."""
         return all(
-            self.bounds.axis_range(axis)["min"]
-            <= self._get(axis)
-            <= self.bounds.axis_range(axis)["max"]
+            self.bounds.axis_range(axis)["min"] <= self._get(axis) <= self.bounds.axis_range(axis)["max"]
             for axis in AXES
         )
 

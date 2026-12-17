@@ -91,9 +91,7 @@ class FakeProcess:
 
 def _request(tmp_path, *, limits: CaptureLimits | None = None, expression="tcp port 554"):
     return CaptureRequest(
-        source=CaptureSource(
-            type=CaptureSourceType.INTERFACE, interface_name="eth0", link_type=1
-        ),
+        source=CaptureSource(type=CaptureSourceType.INTERFACE, interface_name="eth0", link_type=1),
         output_path=tmp_path / "captures" / "camera.pcapng",
         filter=CaptureFilter(expression=expression),
         limits=limits or CaptureLimits(),
@@ -139,9 +137,7 @@ def test_ring_buffer_with_one_file_is_refused(tmp_path):
         DumpcapBackend(executable=EXECUTABLE).build_argv(_request(tmp_path, limits=limits))
 
 
-def test_start_uses_argv_without_shell_and_an_allowlisted_environment(
-    tmp_path, monkeypatch
-):
+def test_start_uses_argv_without_shell_and_an_allowlisted_environment(tmp_path, monkeypatch):
     recorded = {}
 
     def fake_popen(argv, **kwargs):
@@ -167,9 +163,7 @@ def test_start_uses_argv_without_shell_and_an_allowlisted_environment(
 
 
 def test_parse_interface_and_link_type_listings():
-    interfaces = parse_dumpcap_interfaces(
-        "1. en0\n2. \\Device\\NPF_{ABC} (Ethernet)\nCapturing on 'en0'\n"
-    )
+    interfaces = parse_dumpcap_interfaces("1. en0\n2. \\Device\\NPF_{ABC} (Ethernet)\nCapturing on 'en0'\n")
     assert interfaces == (
         DumpcapInterface(index=1, name="en0"),
         DumpcapInterface(index=2, name="\\Device\\NPF_{ABC}", description="Ethernet"),
@@ -215,10 +209,7 @@ def test_stop_surfaces_parsed_dropped_counters(tmp_path):
     backend._request = _request(tmp_path)
     backend._process = FakeProcess()
     handle = tempfile.TemporaryFile()  # noqa: SIM115 - lifetime is owned by the backend
-    handle.write(
-        b"Packets captured: 50\n"
-        b"Packets received/dropped on interface 'eth0': 53/3 (5.7%)\n"
-    )
+    handle.write(b"Packets captured: 50\nPackets received/dropped on interface 'eth0': 53/3 (5.7%)\n")
     backend._stderr = handle
 
     backend.stop()
@@ -242,18 +233,14 @@ def test_status_marks_unavailable_metrics_explicitly(tmp_path):
 
 
 def test_backend_disk_preflight_failure(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        dumpcap_module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1)
-    )
+    monkeypatch.setattr(dumpcap_module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1))
     backend = DumpcapBackend(executable=EXECUTABLE)
     with pytest.raises(CaptureBackendError, match="insufficient free disk space"):
         backend.check_disk_space(_request(tmp_path, limits=CaptureLimits(min_free_bytes=100)))
 
 
 def test_start_refuses_on_low_disk_before_spawning(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        dumpcap_module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1)
-    )
+    monkeypatch.setattr(dumpcap_module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1))
     monkeypatch.setattr(
         dumpcap_module.subprocess,
         "Popen",
@@ -353,9 +340,7 @@ def test_manifest_carries_every_required_field_and_a_verifiable_hash(tmp_path):
             rotation_segments=("cap_00001.pcapng",),
         ),
         integrity=integrity,
-        tool=CaptureManifestTool(
-            kamkatz_version="0.1.0", backend="dumpcap", backend_version="4.2.2"
-        ),
+        tool=CaptureManifestTool(kamkatz_version="0.1.0", backend="dumpcap", backend_version="4.2.2"),
         status=ManifestStatus.COMPLETE,
     )
     path = tmp_path / "manifest.json"
@@ -375,9 +360,7 @@ def test_manifest_carries_every_required_field_and_a_verifiable_hash(tmp_path):
     assert document["capture"]["packet_count"] == 2
     assert document["capture"]["dropped_packets"] == 1
     assert document["capture"]["rotation_segments"] == ["cap_00001.pcapng"]
-    assert document["integrity"]["sha256"] == hashlib.sha256(
-        artifact.read_bytes()
-    ).hexdigest()
+    assert document["integrity"]["sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
     assert document["integrity"]["size_bytes"] == artifact.stat().st_size
     assert document["tool"]["backend"] == "dumpcap"
     assert document["tool"]["backend_version"] == "4.2.2"

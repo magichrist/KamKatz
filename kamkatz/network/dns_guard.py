@@ -87,9 +87,7 @@ def _system_resolver(host: str, port: int | None) -> tuple[str, ...]:
     return tuple(addresses)
 
 
-async def _resolve_addresses(
-    host: str, port: int | None, resolver: Resolver | None
-) -> tuple[str, ...]:
+async def _resolve_addresses(host: str, port: int | None, resolver: Resolver | None) -> tuple[str, ...]:
     if resolver is None:
         result = await asyncio.to_thread(_system_resolver, host, port)
     else:
@@ -157,9 +155,7 @@ async def resolve_in_scope(
             raise PolicyDenied(f"invalid resolved address: {address!r}") from None
         decision = policy.authorize(candidate, klass, protocol=protocol, port=port)
         if not decision.allowed:
-            raise PolicyDenied(
-                f"resolved address out of scope: {candidate}: {decision.reason}", decision
-            )
+            raise PolicyDenied(f"resolved address out of scope: {candidate}: {decision.reason}", decision)
         if candidate not in validated:
             validated.append(candidate)
 
@@ -222,9 +218,7 @@ async def connect_validated(
     else:
         sni = None
 
-    async with policy.guard(
-        address, klass, protocol=target.protocol, port=target.port
-    ):
+    async with policy.guard(address, klass, protocol=target.protocol, port=target.port):
         try:
             awaitable = opener(address, target.port, **kwargs)
             if not inspect.isawaitable(awaitable):

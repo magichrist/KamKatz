@@ -86,9 +86,7 @@ PARTIAL = "partial"
 UNSUPPORTED = "unsupported"
 UNSAFE = "unsafe"
 
-_NATIVE_PLACEHOLDERS = frozenset(
-    {"BaseURL", "RootURL", "Hostname", "Host", "Port", "Scheme", "randstr"}
-)
+_NATIVE_PLACEHOLDERS = frozenset({"BaseURL", "RootURL", "Hostname", "Host", "Port", "Scheme", "randstr"})
 _PLACEHOLDER = re.compile(r"\{\{([^}]*)\}\}")
 #: The expression subset the native DSL matcher understands (mirrors engine._DSL).
 _SAFE_DSL = re.compile(r"^\s*(len\((body|header|all)\)|status_code)\s*(==|!=|>=|<=|>|<)\s*(\d+)\s*$")
@@ -257,9 +255,7 @@ def parse_nuclei_template(raw: bytes | str, source: Path | None = None) -> Nucle
     """Parse one Nuclei template from bytes/text. Never executes anything."""
     data = raw.encode("utf-8") if isinstance(raw, str) else bytes(raw)
     if len(data) > MAX_TEMPLATE_BYTES:
-        raise NucleiTemplateError(
-            f"{source or '<memory>'}: template exceeds {MAX_TEMPLATE_BYTES} bytes"
-        )
+        raise NucleiTemplateError(f"{source or '<memory>'}: template exceeds {MAX_TEMPLATE_BYTES} bytes")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:

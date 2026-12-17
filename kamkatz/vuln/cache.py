@@ -121,9 +121,7 @@ class ProviderCache:
         if not self.root.is_dir():
             return []
         return sorted(
-            item.name
-            for item in self.root.iterdir()
-            if item.is_dir() and (item / "records.json").is_file()
+            item.name for item in self.root.iterdir() if item.is_dir() and (item / "records.json").is_file()
         )
 
     # -- read ----------------------------------------------------------------
@@ -164,9 +162,7 @@ class ProviderCache:
             path=str(path),
         )
 
-    def is_stale(
-        self, provider: str, max_age_seconds: float, now: datetime | None = None
-    ) -> bool:
+    def is_stale(self, provider: str, max_age_seconds: float, now: datetime | None = None) -> bool:
         """True when there is no snapshot or it is older than ``max_age_seconds``."""
         cached = self.read(provider)
         return cached is None or cached.is_stale(max_age_seconds, now)
@@ -195,9 +191,7 @@ class ProviderCache:
         path = self.path_for(provider)
         path.parent.mkdir(parents=True, exist_ok=True)
         serialized = json.dumps(document, indent=2, sort_keys=False) + "\n"
-        fd, tmp_name = tempfile.mkstemp(
-            prefix=".records-", suffix=".tmp", dir=str(path.parent)
-        )
+        fd, tmp_name = tempfile.mkstemp(prefix=".records-", suffix=".tmp", dir=str(path.parent))
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 handle.write(serialized)

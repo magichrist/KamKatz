@@ -39,9 +39,7 @@ def test_supported_and_unsupported_operations_are_disjoint() -> None:
 
 
 def test_ws_discovery_is_compatible_behavior_not_conformance() -> None:
-    record = ONVIFAdapter.discovery_conformance(
-        True, xaddr="http://10.0.0.10:80/onvif/device_service"
-    )
+    record = ONVIFAdapter.discovery_conformance(True, xaddr="http://10.0.0.10:80/onvif/device_service")
     assert record["state"] == ConformanceState.COMPATIBLE_BEHAVIOR.value
     assert record["officially_conformant"] is False
     assert "not conformance" in " ".join(record["evidence"])
@@ -81,9 +79,7 @@ def test_listing_for_another_firmware_does_not_apply() -> None:
     listing = ConformanceListing(
         manufacturer="Acme", model="ACME-1", firmware="9.9.9", source="https://www.onvif.org/"
     )
-    record = ONVIFAdapter.conformance(
-        listing=listing, device_model="ACME-1", device_firmware="1.2.3"
-    )
+    record = ONVIFAdapter.conformance(listing=listing, device_model="ACME-1", device_firmware="1.2.3")
     assert record["officially_conformant"] is False
 
 

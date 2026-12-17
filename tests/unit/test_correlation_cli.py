@@ -153,9 +153,7 @@ def test_diff_handler_json(tmp_path: Path) -> None:
         _record(protocols=("dns",)),
         _record(capture_id="cap-2", sha256=SHA_B, protocols=("rtsp",)),
     )
-    args = _parser().parse_args(
-        ["assets", "traffic-diff", "cam-1", "cap-1", "cap-2", "--json"]
-    )
+    args = _parser().parse_args(["assets", "traffic-diff", "cam-1", "cap-1", "cap-2", "--json"])
     args.traffic_store = store
     console, buffer = _console()
     assert cmd_traffic_history(console, args) == 0

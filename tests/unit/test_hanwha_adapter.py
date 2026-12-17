@@ -98,8 +98,9 @@ async def test_inspect_parses_device_info_and_profiles() -> None:
     assert result.capabilities["media-profiles"] == "2"
     assert result.evidence["identity"]["device_name"] == "cam-1"
     assert result.evidence["fingerprint"]["confidence"] == "high"
-    assert [call["url"] for call in fetcher.calls] == [BASE + path for path in
-                                                      (VERSION_PATH, DEVICE_INFO_PATH, MEDIA_PROFILE_PATH)]
+    assert [call["url"] for call in fetcher.calls] == [
+        BASE + path for path in (VERSION_PATH, DEVICE_INFO_PATH, MEDIA_PROFILE_PATH)
+    ]
 
 
 async def test_digest_challenge_is_preferred_and_retried_once() -> None:
@@ -123,9 +124,7 @@ async def test_digest_challenge_is_preferred_and_retried_once() -> None:
 
 async def test_inspect_without_credentials_never_sends_auth() -> None:
     challenge = {"WWW-Authenticate": 'Basic realm="Wisenet"'}
-    fetcher = FakeFetcher(
-        {BASE + path: _response(401, "", challenge) for path in DOCUMENTED_PATHS}
-    )
+    fetcher = FakeFetcher({BASE + path: _response(401, "", challenge) for path in DOCUMENTED_PATHS})
     result = await HanwhaSUNAPIAdapter(fetch=fetcher).inspect(TARGET)
 
     assert result.auth_state == "required-not-supplied"

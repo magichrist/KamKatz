@@ -78,7 +78,8 @@ async def capture(
     env.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers")
     try:
         proc = await asyncio.create_subprocess_exec(
-            "node", str(HELPER),
+            "node",
+            str(HELPER),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -88,9 +89,7 @@ async def capture(
         return f"screenshots skipped: {exc}"
 
     try:
-        stdout, stderr = await asyncio.wait_for(
-            proc.communicate(job.encode()), timeout=total_timeout
-        )
+        stdout, stderr = await asyncio.wait_for(proc.communicate(job.encode()), timeout=total_timeout)
     except asyncio.TimeoutError:
         proc.kill()
         await proc.communicate()
@@ -117,9 +116,7 @@ async def capture(
             continue
         path = Path(entry.get("out", ""))
         if not entry.get("ok") or not path.is_file():
-            device.errors.append(
-                f"screenshot {entry.get('url')} failed: {entry.get('error', 'unknown')}"
-            )
+            device.errors.append(f"screenshot {entry.get('url')} failed: {entry.get('error', 'unknown')}")
             continue
         captured += 1
         if title := entry.get("title", ""):

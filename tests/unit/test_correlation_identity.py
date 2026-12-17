@@ -51,17 +51,13 @@ def test_serial_match_is_confirmed() -> None:
 
 def test_mac_wins_over_conflicting_ip() -> None:
     other = {"asset_id": "cam-2", "host": "10.0.0.5"}
-    match = _resolver(other, CAMERA).resolve(
-        IdentityEvidence(ip="10.0.0.5", mac="aa:bb:cc:dd:ee:ff")
-    )
+    match = _resolver(other, CAMERA).resolve(IdentityEvidence(ip="10.0.0.5", mac="aa:bb:cc:dd:ee:ff"))
     assert match.asset_id == "cam-1"
     assert match.confidence is MatchConfidence.HIGH
 
 
 def test_port_or_banner_alone_never_invents_identity() -> None:
-    match = _resolver(CAMERA).resolve(
-        IdentityEvidence(ip="10.9.9.9", port=554, protocol="rtsp")
-    )
+    match = _resolver(CAMERA).resolve(IdentityEvidence(ip="10.9.9.9", port=554, protocol="rtsp"))
     assert match.asset_id == "unattributed:10.9.9.9"
     assert match.confidence is MatchConfidence.UNATTRIBUTED
     assert match.attributed is False

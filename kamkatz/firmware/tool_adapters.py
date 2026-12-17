@@ -21,9 +21,7 @@ from dataclasses import dataclass
 #: Wall-clock cap for one version/help probe.
 DEFAULT_PROBE_TIMEOUT = 10.0
 
-_VERSION_RE = re.compile(
-    r"(?<![0-9A-Za-z])v?(\d+\.\d+(?:\.\d+)?(?:[-.][A-Za-z0-9.]+)?)\b"
-)
+_VERSION_RE = re.compile(r"(?<![0-9A-Za-z])v?(\d+\.\d+(?:\.\d+)?(?:[-.][A-Za-z0-9.]+)?)\b")
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,10 +126,7 @@ def probe_tool(
             missing = [token for token in tokens if token not in help_output]
             if missing:
                 unverified.append(capability)
-                notes.append(
-                    f"{spec.binary} help does not advertise {capability} "
-                    f"(missing {missing!r})"
-                )
+                notes.append(f"{spec.binary} help does not advertise {capability} (missing {missing!r})")
             else:
                 capabilities.append(capability)
     return ToolState(

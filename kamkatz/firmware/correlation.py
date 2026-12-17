@@ -313,11 +313,7 @@ def correlate_firmware_to_asset(
 
     for stack in _values(analysis, _FW_STACK_KEYS, _FW_STACK_LISTS):
         folded = _fold(stack)
-        if (
-            len(folded) < _MIN_EQUALITY_CHARS
-            or _vendor_derived(stack, vendors)
-            or folded not in live_text
-        ):
+        if len(folded) < _MIN_EQUALITY_CHARS or _vendor_derived(stack, vendors) or folded not in live_text:
             continue
         return FirmwareCorrelation(
             asset_id=asset_id,
@@ -329,8 +325,7 @@ def correlate_firmware_to_asset(
                 "stack string appears in the live banner/server header",
             ),
             rationale=(
-                "The embedded web stack matches live output; stacks are shared, "
-                "so this is weak evidence."
+                "The embedded web stack matches live output; stacks are shared, so this is weak evidence."
             ),
         )
 

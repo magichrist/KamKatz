@@ -201,9 +201,7 @@ class IntegrationsScreen(Screen):
     def _perform_cancel(self, job_id: str) -> Any:
         canceller = self._cancel_job
         if canceller is None:
-            canceller = getattr(self.job_store, "cancel", None) or getattr(
-                self.job_store, "stop", None
-            )
+            canceller = getattr(self.job_store, "cancel", None) or getattr(self.job_store, "stop", None)
         if not callable(canceller):
             self.status_message = "job store cannot cancel jobs"
             return None
@@ -254,10 +252,7 @@ class IntegrationsScreen(Screen):
 
     # ------------------------------------------------------------------ render
     def _tab_bar(self) -> str:
-        cells = [
-            f"[{section}]" if section == self.focused else f" {section} "
-            for section in SECTIONS
-        ]
+        cells = [f"[{section}]" if section == self.focused else f" {section} " for section in SECTIONS]
         text = "".join(cells)
         if len(text) > self.width:
             return f"section {SECTIONS.index(self.focused) + 1}/{len(SECTIONS)}: {self.focused}"
@@ -333,8 +328,18 @@ class IntegrationsScreen(Screen):
                         lines.append(kv(name, value))
             return lines or ["(no stored detail)"]
         lines = []
-        for name in ("job_id", "capture_id", "state", "status", "mode", "kind", "started_at",
-                     "updated_at", "error", "output_path"):
+        for name in (
+            "job_id",
+            "capture_id",
+            "state",
+            "status",
+            "mode",
+            "kind",
+            "started_at",
+            "updated_at",
+            "error",
+            "output_path",
+        ):
             value = _field(item, name, None)
             if value not in (None, ""):
                 lines.append(kv(name, value))

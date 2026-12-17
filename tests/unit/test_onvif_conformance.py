@@ -80,9 +80,7 @@ def test_listing_for_another_firmware_does_not_apply() -> None:
 
 
 def test_listing_for_another_model_does_not_apply() -> None:
-    conformance = from_listing(
-        _listing(), device_model="OTHER-9", device_firmware="1.2.3"
-    )
+    conformance = from_listing(_listing(), device_model="OTHER-9", device_firmware="1.2.3")
     assert conformance.state is ConformanceState.UNKNOWN
 
 

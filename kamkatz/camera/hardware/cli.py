@@ -60,9 +60,7 @@ def add_hardware_commands(camera_subparsers: argparse._SubParsersAction) -> None
     set_parser.add_argument("asset", help="asset id or host")
     set_parser.add_argument("--control", required=True, help="canonical capability id")
     set_parser.add_argument("--value", required=True, help="requested value")
-    set_parser.add_argument(
-        "--confirm", action="store_true", help="explicitly confirm the device change"
-    )
+    set_parser.add_argument("--confirm", action="store_true", help="explicitly confirm the device change")
     set_parser.add_argument(
         "--timeout", type=float, default=DEFAULT_OPERATION_TIMEOUT, help="bounded timeout in seconds"
     )
@@ -74,14 +72,10 @@ def add_hardware_commands(camera_subparsers: argparse._SubParsersAction) -> None
     snapshot.add_argument("--output", required=True, help="destination snapshot path")
     snapshot.set_defaults(hardware_command="controls-snapshot")
 
-    restore = controls_sub.add_parser(
-        "restore", help="restore a snapshot (requires --confirm)"
-    )
+    restore = controls_sub.add_parser("restore", help="restore a snapshot (requires --confirm)")
     restore.add_argument("asset", help="asset id or host")
     restore.add_argument("--snapshot", required=True, help="snapshot JSON file to restore")
-    restore.add_argument(
-        "--confirm", action="store_true", help="explicitly confirm the device changes"
-    )
+    restore.add_argument("--confirm", action="store_true", help="explicitly confirm the device changes")
     restore.add_argument(
         "--timeout", type=float, default=DEFAULT_OPERATION_TIMEOUT, help="bounded timeout in seconds"
     )
@@ -106,9 +100,7 @@ def add_hardware_commands(camera_subparsers: argparse._SubParsersAction) -> None
     move.add_argument("--direction", required=True, choices=_DIRECTION_CHOICES)
     move.add_argument("--duration", default="1s", help="bounded duration, e.g. 1s or 500ms")
     move.add_argument("--speed", type=float, default=0.5, help="normalized speed (0, 1]")
-    move.add_argument(
-        "--confirm", action="store_true", help="explicitly confirm the camera movement"
-    )
+    move.add_argument("--confirm", action="store_true", help="explicitly confirm the camera movement")
     move.add_argument("--output", help="write the operation result as JSON")
     move.set_defaults(hardware_command="ptz-move")
 
@@ -134,8 +126,7 @@ def add_hardware_commands(camera_subparsers: argparse._SubParsersAction) -> None
             "--scope",
             metavar="FILE",
             help=(
-                "scope YAML authorizing the asset and action class "
-                "(required for state-changing operations)"
+                "scope YAML authorizing the asset and action class (required for state-changing operations)"
             ),
         )
 
@@ -186,9 +177,7 @@ def cmd_camera_hardware(console: Console, args: argparse.Namespace) -> int:
     }
     handler = handlers.get(command)  # type: ignore[arg-type]
     if handler is None:
-        console.print(
-            "[red]camera hardware subcommand required: capabilities | controls | ptz[/red]"
-        )
+        console.print("[red]camera hardware subcommand required: capabilities | controls | ptz[/red]")
         return 2
     try:
         return handler(console, args)
@@ -233,9 +222,7 @@ def _cmd_capabilities(console: Console, args: argparse.Namespace) -> int:
     manager = _manager_from_args(args)
     capabilities = asyncio.run(_discover(manager))
     if not capabilities:
-        console.print(
-            f"no hardware capabilities discovered for {args.asset}", style="yellow", markup=False
-        )
+        console.print(f"no hardware capabilities discovered for {args.asset}", style="yellow", markup=False)
         return 1
     table = Table(title=Text(f"Hardware capabilities: {args.asset}"), title_justify="left")
     for column in ("control", "category", "status", "read", "write", "provider", "range"):
@@ -357,9 +344,7 @@ def _cmd_ptz_move(console: Console, args: argparse.Namespace) -> int:
         speed=args.speed,
         duration_seconds=parse_duration(args.duration),
     )
-    result = asyncio.run(
-        _ptz_controller(manager, args).move(move, confirm=True)
-    )
+    result = asyncio.run(_ptz_controller(manager, args).move(move, confirm=True))
     _print_result(console, result)
     if getattr(args, "output", None):
         _write_json(args.output, result.to_dict())
@@ -382,8 +367,7 @@ def _cmd_ptz_stop(console: Console, args: argparse.Namespace) -> int:
 def _print_result(console: Console, result: OperationResult) -> None:
     style = "green" if result.ok else "red"
     console.print(
-        f"{result.capability_id}: {result.outcome.value} "
-        f"({result.provider or 'unknown provider'})",
+        f"{result.capability_id}: {result.outcome.value} ({result.provider or 'unknown provider'})",
         style=style,
         markup=False,
     )

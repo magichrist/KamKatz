@@ -219,9 +219,7 @@ class StagedMatchResult:
     def positive_matches(self) -> list[StageMatch]:
         """Real matches, excluding discovery-only keyword hints."""
         return [
-            item
-            for item in self.matches
-            if item.outcome is StageOutcome.MATCH and not item.stage.is_hint
+            item for item in self.matches if item.outcome is StageOutcome.MATCH and not item.stage.is_hint
         ]
 
     @property
@@ -259,24 +257,21 @@ class StagedMatchResult:
     @property
     def has_range_unknown(self) -> bool:
         return any(
-            item.stage is MatchStage.VENDOR_ADVISORY_RANGE
-            and item.outcome is StageOutcome.UNKNOWN
+            item.stage is MatchStage.VENDOR_ADVISORY_RANGE and item.outcome is StageOutcome.UNKNOWN
             for item in self.matches
         )
 
     @property
     def has_range_in_range(self) -> bool:
         return any(
-            item.stage is MatchStage.VENDOR_ADVISORY_RANGE
-            and item.outcome is StageOutcome.MATCH
+            item.stage is MatchStage.VENDOR_ADVISORY_RANGE and item.outcome is StageOutcome.MATCH
             for item in self.matches
         )
 
     @property
     def has_range_exclusion(self) -> bool:
         return any(
-            item.stage is MatchStage.VENDOR_ADVISORY_RANGE
-            and item.outcome is StageOutcome.EXCLUDED
+            item.stage is MatchStage.VENDOR_ADVISORY_RANGE and item.outcome is StageOutcome.EXCLUDED
             for item in self.matches
         )
 
@@ -500,9 +495,7 @@ def _stage_firmware_build(asset: AssetSpec, advisory: AdvisorySpec, matches: lis
 def _stage_component(asset: AssetSpec, advisory: AdvisorySpec, matches: list[StageMatch]) -> None:
     for wanted in advisory.components:
         for actual in asset.components:
-            purl_match = bool(
-                wanted.purl and actual.purl and wanted.purl.lower() == actual.purl.lower()
-            )
+            purl_match = bool(wanted.purl and actual.purl and wanted.purl.lower() == actual.purl.lower())
             name_match = bool(
                 wanted.name and actual.name and _norm_name(wanted.name) == _norm_name(actual.name)
             )

@@ -268,9 +268,7 @@ class ReplayLabScreen(Screen):
             return
         self.pending_profile = self._plan_profile_id()
         self.start_prompt("confirm-isolation")
-        self.status_message = (
-            f"raw replay needs two typed confirmations for profile {self.pending_profile}"
-        )
+        self.status_message = f"raw replay needs two typed confirmations for profile {self.pending_profile}"
 
     def _run_raw(self) -> None:
         runner = getattr(self.replay_service, "run", None) if self.replay_service is not None else None
@@ -299,9 +297,7 @@ class ReplayLabScreen(Screen):
         if not job_id:
             self.status_message = "no active replay job to stop"
             return
-        stopper = (
-            getattr(self.replay_service, "stop", None) if self.replay_service is not None else None
-        )
+        stopper = getattr(self.replay_service, "stop", None) if self.replay_service is not None else None
         if not callable(stopper):
             self.status_message = "replay service cannot stop jobs"
             return
@@ -310,9 +306,7 @@ class ReplayLabScreen(Screen):
         except Exception as exc:
             self.status_message = f"could not stop {job_id}: {exc}"
             return
-        self.status_message = (
-            f"replay stopped: {job_id} [{_text(_field(job, 'state', '')) or 'stopped'}]"
-        )
+        self.status_message = f"replay stopped: {job_id} [{_text(_field(job, 'state', '')) or 'stopped'}]"
         self.active_job_id = ""
         self._load_all()
 
@@ -379,9 +373,7 @@ class ReplayLabScreen(Screen):
         if mode == "confirm-isolation":
             expected = self.pending_profile
             if text.strip() != expected:
-                self.status_message = (
-                    f"isolation not confirmed: type the exact lab id {expected!r}"
-                )
+                self.status_message = f"isolation not confirmed: type the exact lab id {expected!r}"
                 return
             self.start_prompt("confirm-transmit")
             self.status_message = "isolation confirmed - type yes to transmit"
@@ -464,9 +456,7 @@ class ReplayLabScreen(Screen):
         start, end = self.window(len(items), max(1, height - 1))
         for index in range(start, end):
             marker = "▸ " if index == self.selected else "  "
-            lines.append(
-                marker + self.truncate(self._item_text(section, items[index]), max(1, width - 2))
-            )
+            lines.append(marker + self.truncate(self._item_text(section, items[index]), max(1, width - 2)))
         return self.fit(lines, width, height)
 
     def _raw_lines(self, width: int) -> list[str]:
@@ -498,9 +488,7 @@ class ReplayLabScreen(Screen):
         else:
             for index, job in enumerate(self._visible("raw")):
                 marker = "▸ " if index == self.selected else "  "
-                lines.append(
-                    marker + self.truncate(self._item_text("raw", job), max(1, width - 2))
-                )
+                lines.append(marker + self.truncate(self._item_text("raw", job), max(1, width - 2)))
         return lines
 
     def render(self, width: int, height: int) -> list[str]:
@@ -522,9 +510,7 @@ class ReplayLabScreen(Screen):
 
     def _tab_bar(self) -> str:
         cells = [
-            f"[{SECTION_LABELS[section]}]"
-            if section == self.focused
-            else f" {SECTION_LABELS[section]} "
+            f"[{SECTION_LABELS[section]}]" if section == self.focused else f" {SECTION_LABELS[section]} "
             for section in SECTIONS
         ]
         text = "".join(cells)

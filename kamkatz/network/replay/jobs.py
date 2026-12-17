@@ -122,9 +122,7 @@ class ReplayJobStore:
         if target is job.state:
             return job
         if not can_transition(job.state, target):
-            raise ReplayJobError(
-                f"illegal replay transition: {job.state.value} -> {target.value}"
-            )
+            raise ReplayJobError(f"illegal replay transition: {job.state.value} -> {target.value}")
         now = utc_now()
         updated = replace(
             job,
@@ -178,11 +176,7 @@ def record_replay_audit(
         "state": job.state.value,
         "metrics": job.metrics.to_dict(),
     }
-    action_class = (
-        ActionClass.EXTERNAL_NETWORK
-        if job.mode is ReplayMode.RAW_NETWORK
-        else ActionClass.PASSIVE
-    )
+    action_class = ActionClass.EXTERNAL_NETWORK if job.mode is ReplayMode.RAW_NETWORK else ActionClass.PASSIVE
     return audit.record(
         run_id=job.job_id,
         operator=job.operator,

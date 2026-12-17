@@ -25,9 +25,7 @@ def _load_yaml(name: str) -> Any:
 
 def _load_lines(name: str) -> list[str]:
     return [
-        line.strip()
-        for line in _read(name).splitlines()
-        if line.strip() and not line.strip().startswith("#")
+        line.strip() for line in _read(name).splitlines() if line.strip() and not line.strip().startswith("#")
     ]
 
 

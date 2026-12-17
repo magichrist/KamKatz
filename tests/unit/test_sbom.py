@@ -109,9 +109,7 @@ def test_generate_sbom_from_manifest_library_and_binary(tmp_path: Path) -> None:
     assert ("libssl", "library") in sources
     assert all(component.identifier.startswith("pkg:generic/") for component in components)
     assert all(component.evidence_path for component in components)
-    assert [component.name for component in components] == sorted(
-        component.name for component in components
-    )
+    assert [component.name for component in components] == sorted(component.name for component in components)
 
 
 def test_generate_sbom_accepts_inventory_and_none(tmp_path: Path) -> None:

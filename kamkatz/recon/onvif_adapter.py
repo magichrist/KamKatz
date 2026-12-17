@@ -213,7 +213,7 @@ class ServiceEvidence:
     namespace: str
     xaddr: str
     version: str | None = None
-    auth_result: str = "not-tested"   # anonymous-ok | auth-required | auth-failed | not-tested
+    auth_result: str = "not-tested"  # anonymous-ok | auth-required | auth-failed | not-tested
     soap_fault_class: str | None = None  # Sender | Receiver | None
     capabilities: dict[str, Any] = field(default_factory=dict)
 
@@ -347,9 +347,7 @@ class ONVIFAdapter:
                 f"{cls.protocol_id}: operation {operation!r} is explicitly unsupported"
             )
         if operation not in SUPPORTED_OPERATIONS:
-            raise AdapterUnsupportedOperation(
-                f"{cls.protocol_id}: operation {operation!r} is not declared"
-            )
+            raise AdapterUnsupportedOperation(f"{cls.protocol_id}: operation {operation!r} is not declared")
 
     @classmethod
     def discovery_conformance(cls, responded: bool, *, xaddr: str = "") -> dict[str, Any]:
@@ -547,8 +545,10 @@ class ONVIFAdapter:
             result.soap_fault_classes.append(info.fault.code)
             result.services.append(
                 ServiceEvidence(
-                    name="device", namespace="http://www.onvif.org/ver10/device/wsdl",
-                    xaddr=xaddr, auth_result="auth-failed",
+                    name="device",
+                    namespace="http://www.onvif.org/ver10/device/wsdl",
+                    xaddr=xaddr,
+                    auth_result="auth-failed",
                     soap_fault_class=info.fault.code,
                     capabilities={"fault": info.fault.reason},
                 )
@@ -556,8 +556,10 @@ class ONVIFAdapter:
         else:
             result.services.append(
                 ServiceEvidence(
-                    name="device", namespace="http://www.onvif.org/ver10/device/wsdl",
-                    xaddr=xaddr, auth_result="anonymous-ok",
+                    name="device",
+                    namespace="http://www.onvif.org/ver10/device/wsdl",
+                    xaddr=xaddr,
+                    auth_result="anonymous-ok",
                     capabilities={
                         "manufacturer": info.manufacturer,
                         "model": info.model,
@@ -570,9 +572,7 @@ class ONVIFAdapter:
         model = (info.model or "").lower()
         # SOAP answers prove ONVIF-compatible behaviour, never official
         # conformance: only an exact model/firmware listing can do that.
-        result.conformance = type(self).conformance(
-            device_model=info.model, device_firmware=info.firmware
-        )
+        result.conformance = type(self).conformance(device_model=info.model, device_firmware=info.firmware)
 
         # --- GetServices: namespaces, XAddrs, versions ---
         svc_result = await mgmt.get_services()
@@ -584,7 +584,10 @@ class ONVIFAdapter:
             ver = _parse_version(f"{svc.version_major or ''}.{svc.version_minor or ''}")
             result.services.append(
                 ServiceEvidence(
-                    name=name, namespace=ns, xaddr=xaddr_s, version=ver,
+                    name=name,
+                    namespace=ns,
+                    xaddr=xaddr_s,
+                    version=ver,
                     auth_result="not-tested",
                     capabilities={"version": f"{svc.version_major or ''}.{svc.version_minor or ''}"},
                 )
@@ -709,9 +712,7 @@ class ONVIFAdapter:
 
         return send
 
-    async def _locate_device_service(
-        self, host: str, port: int, scheme: str
-    ) -> str | None:
+    async def _locate_device_service(self, host: str, port: int, scheme: str) -> str | None:
         """Try the standard ONVIF device-service paths anonymously."""
         if self.probe is None:
             return None
@@ -790,8 +791,8 @@ def _soap_device_info_envelope() -> str:
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">'
-        '<s:Body>'
+        "<s:Body>"
         '<GetDeviceInformation xmlns="http://www.onvif.org/ver10/device/wsdl"/>'
-        '</s:Body>'
-        '</s:Envelope>'
+        "</s:Body>"
+        "</s:Envelope>"
     )

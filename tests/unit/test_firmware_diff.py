@@ -53,9 +53,7 @@ def test_same_model_and_hardware_is_a_real_revision_diff() -> None:
 
 
 def test_cross_model_comparison_is_informational() -> None:
-    comparison, informational, verified, note = compare_identities(
-        _identity(), _identity(model="NVR-200")
-    )
+    comparison, informational, verified, note = compare_identities(_identity(), _identity(model="NVR-200"))
     assert comparison == COMPARISON_CROSS_MODEL
     assert informational is True
     assert verified is False
@@ -208,9 +206,7 @@ def test_diff_is_deterministic_and_sorted() -> None:
 
 def test_rootfs_and_kernel_changes_are_reported() -> None:
     old = FirmwareSnapshot(identity=_identity(), rootfs_type="squashfs", kernel_version="4.9.37")
-    new = FirmwareSnapshot(
-        identity=_identity(sha256=SHA_NEW), rootfs_type="ubifs", kernel_version="5.10.1"
-    )
+    new = FirmwareSnapshot(identity=_identity(sha256=SHA_NEW), rootfs_type="ubifs", kernel_version="5.10.1")
     diff = diff_firmware(old, new)
     assert diff.rootfs_change == "rootfs: squashfs -> ubifs"
     assert diff.kernel_change == "kernel: 4.9.37 -> 5.10.1"

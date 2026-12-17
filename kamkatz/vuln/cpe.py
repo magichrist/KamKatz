@@ -139,15 +139,12 @@ class CPE:
         raw = str(text or "").strip()
         if not raw.lower().startswith(_CPE23_PREFIX):
             raise CPEError(f"not a CPE 2.3 formatted string: {text!r}")
-        body = raw[len(_CPE23_PREFIX):]
+        body = raw[len(_CPE23_PREFIX) :]
         parts = _split_components(body)
         if len(parts) != _COMPONENT_COUNT:
-            raise CPEError(
-                f"CPE 2.3 needs {_COMPONENT_COUNT} components, got {len(parts)}: {text!r}"
-            )
+            raise CPEError(f"CPE 2.3 needs {_COMPONENT_COUNT} components, got {len(parts)}: {text!r}")
         values = {
-            name: normalize_component(value)
-            for name, value in zip(_COMPONENT_NAMES, parts, strict=True)
+            name: normalize_component(value) for name, value in zip(_COMPONENT_NAMES, parts, strict=True)
         }
         return cls(**values, raw=raw)
 
@@ -254,9 +251,7 @@ def match_cpe(
     if not _component_matches(pat.part, cand.part):
         return CPEMatch(False, False, CPEVersionState.UNKNOWN, "part differs")
 
-    product_match = _name_matches(pat.vendor, cand.vendor) and _name_matches(
-        pat.product, cand.product
-    )
+    product_match = _name_matches(pat.vendor, cand.vendor) and _name_matches(pat.product, cand.product)
     if not product_match:
         return CPEMatch(False, False, CPEVersionState.UNKNOWN, "vendor/product differs")
 

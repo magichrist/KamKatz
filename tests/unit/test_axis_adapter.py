@@ -139,8 +139,10 @@ async def test_digest_challenge_uses_digest_on_retry() -> None:
 async def test_401_without_credentials_is_recorded() -> None:
     challenge = {"WWW-Authenticate": 'Basic realm="AXIS"'}
     fetcher = FakeFetcher(
-        {BASE + path: _response(401, "", challenge)
-         for path in (BASIC_DEVICE_INFO_PATH, SYSTEM_PARAMS_PATH, STREAM_STATUS_PATH)}
+        {
+            BASE + path: _response(401, "", challenge)
+            for path in (BASIC_DEVICE_INFO_PATH, SYSTEM_PARAMS_PATH, STREAM_STATUS_PATH)
+        }
     )
     result = await AxisVAPIXAdapter(fetch=fetcher).inspect(TARGET)
 

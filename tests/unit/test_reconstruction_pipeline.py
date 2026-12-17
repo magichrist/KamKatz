@@ -144,9 +144,7 @@ def _rtsp_session(
         "a=control:track1",
     ]
     if crypto:
-        sdp_lines.append(
-            "a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo="
-        )
+        sdp_lines.append("a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=")
     sdp = "\r\n".join(sdp_lines) + "\r\n"
     response = (
         f"RTSP/1.0 200 OK\r\nCSeq: 1\r\nSession: TOPSECRET\r\n"
@@ -214,9 +212,7 @@ def complete_capture(tmp_path: Path) -> Path:
 
 def test_complete_reconstruction_links_derivatives(complete_capture: Path, tmp_path: Path):
     store = EvidenceStore(tmp_path / "evidence", allow_media=True)
-    pipeline = ReconstructionPipeline(
-        PipelineOptions(output_dir=tmp_path / "derived", evidence=store)
-    )
+    pipeline = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived", evidence=store))
     reports = pipeline.reconstruct(complete_capture)
     assert len(reports) == 1
     report = reports[0]
@@ -253,9 +249,7 @@ def test_report_is_deterministic(complete_capture: Path, tmp_path: Path):
 
 def test_evidence_registration_failure_keeps_the_artifact(complete_capture: Path, tmp_path: Path):
     store = EvidenceStore(tmp_path / "evidence", max_artifact_bytes=16)
-    pipeline = ReconstructionPipeline(
-        PipelineOptions(output_dir=tmp_path / "derived", evidence=store)
-    )
+    pipeline = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived", evidence=store))
     report = pipeline.reconstruct(complete_capture)[0]
     assert report.artifacts
     assert all(artifact.evidence_id == "" for artifact in report.artifacts)
@@ -333,13 +327,9 @@ def test_dynamic_payload_without_negotiation_is_insufficient(tmp_path: Path):
     capture = tmp_path / "no-sdp.pcapng"
     builder = _Builder()
     for sequence in (1, 2, 3):
-        builder.udp(
-            CAMERA, CLIENT, 50000, 40000, _rtp(sequence, 3000 * sequence, 0xBBBB, 98, IDR, True)
-        )
+        builder.udp(CAMERA, CLIENT, 50000, 40000, _rtp(sequence, 3000 * sequence, 0xBBBB, 98, IDR, True))
     builder.write(capture)
-    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(
-        capture
-    )[0]
+    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(capture)[0]
     assert report.state is ReconstructionState.INSUFFICIENT_CAPTURE
     assert any("not negotiated" in reason for reason in report.reasons)
     assert report.artifacts == ()
@@ -348,9 +338,7 @@ def test_dynamic_payload_without_negotiation_is_insufficient(tmp_path: Path):
 def test_too_many_missing_packets_is_insufficient(tmp_path: Path):
     capture = tmp_path / "sparse.pcapng"
     _write_h264_capture(capture, sequences=(100, 110))
-    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(
-        capture
-    )[0]
+    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(capture)[0]
     assert report.state is ReconstructionState.INSUFFICIENT_CAPTURE
     assert report.coverage < 0.5
 
@@ -367,9 +355,7 @@ def test_mjpeg_is_unsupported_codec(tmp_path: Path):
             CAMERA, CLIENT, 50000, 40000, _rtp(sequence, 3000 * sequence, 0xCCCC, 26, b"\xff\xd8\xff", True)
         )
     builder.write(capture)
-    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(
-        capture
-    )[0]
+    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(capture)[0]
     assert report.state is ReconstructionState.UNSUPPORTED_CODEC
     assert report.codec is Codec.MJPEG
     assert report.artifacts == ()
@@ -378,9 +364,7 @@ def test_mjpeg_is_unsupported_codec(tmp_path: Path):
 def test_srtp_is_encrypted(tmp_path: Path):
     capture = tmp_path / "srtp.pcapng"
     _write_h264_capture(capture, crypto=True)
-    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(
-        capture
-    )[0]
+    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(capture)[0]
     assert report.state is ReconstructionState.ENCRYPTED
     assert any("key material" in reason for reason in report.reasons)
     assert report.artifacts == ()
@@ -422,8 +406,6 @@ def test_interleaved_rtp_over_rtsp_tcp(tmp_path: Path):
     )
     builder.tcp(CAMERA, CLIENT, 554, 40000, server_seq, response, ack=setup_seq)
     builder.write(capture)
-    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(
-        capture
-    )[0]
+    report = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived")).reconstruct(capture)[0]
     assert report.state is ReconstructionState.RECONSTRUCTED_COMPLETE
     assert report.packets_used == 2

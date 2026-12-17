@@ -440,9 +440,7 @@ class ReconPipeline:
             capabilities = self._capabilities_for_services(asset.asset_id, list(asset.services))
             asset.capabilities.extend(capabilities)
             self._capabilities.extend(capabilities)
-            classification = classifier.classify(
-                list(asset.services), list(asset.capabilities), []
-            )
+            classification = classifier.classify(list(asset.services), list(asset.capabilities), [])
             asset.role = classification.role
             asset.confidence = classification.confidence
             self._confidence_explanations[asset.asset_id] = classification.evidence

@@ -120,8 +120,10 @@ def _is_high_confidence(fingerprint: Mapping[str, Any]) -> bool:
     if fingerprint.get("confidence") == "high":
         return True
     weight = fingerprint.get("weight")
-    return isinstance(weight, (int, float)) and not isinstance(weight, bool) and (
-        float(weight) >= HIGH_CONFIDENCE_WEIGHT
+    return (
+        isinstance(weight, (int, float))
+        and not isinstance(weight, bool)
+        and (float(weight) >= HIGH_CONFIDENCE_WEIGHT)
     )
 
 
@@ -182,9 +184,7 @@ def profile_quality(data: Any) -> ProfileQuality:
     for entry in fingerprints:
         label = f"{entry.get('observation_type')}:{entry.get('pattern')}"
         if not str(entry.get("source", "")).strip():
-            report.issues.append(
-                QualityIssue("error", "missing-source", f"{label} has no source reference")
-            )
+            report.issues.append(QualityIssue("error", "missing-source", f"{label} has no source reference"))
         if _is_high_confidence(entry) and not entry.get("last_verified"):
             report.issues.append(
                 QualityIssue(
@@ -226,9 +226,7 @@ def profile_quality(data: Any) -> ProfileQuality:
         fingerprint = _as_fingerprint(entry)
         positive = fixture.get("positive")
         negative = fixture.get("negative")
-        if not positive or not fingerprint_matches(
-            fingerprint, VendorObservation(key[0], str(positive))
-        ):
+        if not positive or not fingerprint_matches(fingerprint, VendorObservation(key[0], str(positive))):
             report.issues.append(
                 QualityIssue(
                     "error",
@@ -236,9 +234,7 @@ def profile_quality(data: Any) -> ProfileQuality:
                     f"{label} positive fixture does not match the rule",
                 )
             )
-        if not negative or fingerprint_matches(
-            fingerprint, VendorObservation(key[0], str(negative))
-        ):
+        if not negative or fingerprint_matches(fingerprint, VendorObservation(key[0], str(negative))):
             report.issues.append(
                 QualityIssue(
                     "error",
@@ -256,16 +252,12 @@ def profile_quality(data: Any) -> ProfileQuality:
             QualityIssue("error", "bad-review-status", "review.status is missing or invalid")
         )
     if not data.get("version_history"):
-        report.issues.append(
-            QualityIssue("warning", "missing-version-history", "no version_history entries")
-        )
+        report.issues.append(QualityIssue("warning", "missing-version-history", "no version_history entries"))
 
     # A verified profile must cite fixtures.
     if data.get("status") == "verified" and not data.get("fixtures"):
         report.issues.append(
-            QualityIssue(
-                "error", "verified-without-fixtures", "status verified but fixtures is empty"
-            )
+            QualityIssue("error", "verified-without-fixtures", "status verified but fixtures is empty")
         )
     return report
 

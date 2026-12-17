@@ -72,9 +72,7 @@ def test_aggregation_packet():
 
 def test_fu_reassembly_rebuilds_nal_header():
     fragments = _fu(IDR, split=6)
-    result = depacketize(
-        [_packet(0, 10, fragments[0]), _packet(1, 11, fragments[1], marker=True)]
-    )
+    result = depacketize([_packet(0, 10, fragments[0]), _packet(1, 11, fragments[1], marker=True)])
     assert result.issues == ()
     nal = result.access_units[0].nal_units[0]
     assert nal.complete is True
@@ -99,9 +97,7 @@ def test_access_units_group_by_marker_and_timestamp():
 
 def test_missing_fragment_yields_incomplete_unit():
     fragments = _fu(IDR, split=6)
-    result = depacketize(
-        [_packet(0, 10, fragments[0]), _packet(1, 12, fragments[1], marker=True)]
-    )
+    result = depacketize([_packet(0, 10, fragments[0]), _packet(1, 12, fragments[1], marker=True)])
     assert any("sequence gap" in issue.reason for issue in result.issues)
     assert any("without a start fragment" in issue.reason for issue in result.issues)
     assert any(not nal.complete for nal in result.nal_units)
@@ -143,7 +139,7 @@ def test_paci_and_reserved_types_are_rejected():
     result = depacketize(
         [
             _packet(0, 10, b"\x64\x01" + b"x" * 4),
-            _packet(1, 11, b"\x7E\x01" + b"x" * 4),
+            _packet(1, 11, b"\x7e\x01" + b"x" * 4),
         ]
     )
     reasons = " ".join(issue.reason for issue in result.issues)
@@ -153,7 +149,7 @@ def test_paci_and_reserved_types_are_rejected():
 
 
 def test_forbidden_bit_is_rejected():
-    result = depacketize([_packet(0, 10, b"\xA6\x01" + b"x" * 4)])
+    result = depacketize([_packet(0, 10, b"\xa6\x01" + b"x" * 4)])
     assert any("forbidden_zero_bit" in issue.reason for issue in result.issues)
 
 

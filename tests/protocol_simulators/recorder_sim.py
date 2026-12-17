@@ -110,9 +110,7 @@ class RecorderSimulator:
             "</InputProxyChannel>"
             for channel in self.channels
         )
-        return (
-            f'<InputProxyChannelList xmlns="{ISAPI_NS}">{entries}</InputProxyChannelList>'
-        )
+        return f'<InputProxyChannelList xmlns="{ISAPI_NS}">{entries}</InputProxyChannelList>'
 
     def streaming_channels_xml(self) -> str:
         entries = "".join(

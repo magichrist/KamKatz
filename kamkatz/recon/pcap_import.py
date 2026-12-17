@@ -36,8 +36,16 @@ ONVIF_PORTS = {3702, 3703}
 #: RTSP methods and status-line prefixes
 _RTSP_METHODS = frozenset(
     {
-        b"OPTIONS", b"DESCRIBE", b"SETUP", b"PLAY", b"PAUSE", b"TEARDOWN",
-        b"RECORD", b"GET_PARAMETER", b"SET_PARAMETER", b"ANNOUNCE",
+        b"OPTIONS",
+        b"DESCRIBE",
+        b"SETUP",
+        b"PLAY",
+        b"PAUSE",
+        b"TEARDOWN",
+        b"RECORD",
+        b"GET_PARAMETER",
+        b"SET_PARAMETER",
+        b"ANNOUNCE",
         b"REDIRECT",
     }
 )
@@ -55,8 +63,8 @@ class PCAPPacket:
     dst_ip: str | None = None
     src_port: int | None = None
     dst_port: int | None = None
-    protocol: int | None = None      # IP protocol (6=TCP, 17=UDP)
-    transport: str = ""               # "tcp" / "udp" / ""
+    protocol: int | None = None  # IP protocol (6=TCP, 17=UDP)
+    transport: str = ""  # "tcp" / "udp" / ""
     payload: bytes = field(default_factory=bytes)
 
 
@@ -69,14 +77,14 @@ class PCAPFlow:
     src_port: int
     dst_ip: str
     dst_port: int
-    protocol: str           # "tcp" or "udp"
-    application: str = "unknown"   # rtsp / http / onvif / ssdp / mdns / snmp / unknown
+    protocol: str  # "tcp" or "udp"
+    application: str = "unknown"  # rtsp / http / onvif / ssdp / mdns / snmp / unknown
     packets: int = 0
     byte_count: int = 0
     first_timestamp: float = 0.0
     last_timestamp: float = 0.0
     payload: bytes = field(default_factory=bytes)
-    samples: list[str] = field(default_factory=list)   # redacted line samples
+    samples: list[str] = field(default_factory=list)  # redacted line samples
 
 
 @dataclass(slots=True)
@@ -97,11 +105,11 @@ class PCAPImport:
 
 
 def _read_u16_be(data: bytes, offset: int) -> int:
-    return int.from_bytes(data[offset:offset + 2], "big")
+    return int.from_bytes(data[offset : offset + 2], "big")
 
 
 def _read_u32_be(data: bytes, offset: int) -> int:
-    return int.from_bytes(data[offset:offset + 4], "big")
+    return int.from_bytes(data[offset : offset + 4], "big")
 
 
 def _parse_ipv4(data: bytes, offset: int) -> dict[str, Any] | None:
@@ -115,8 +123,8 @@ def _parse_ipv4(data: bytes, offset: int) -> dict[str, Any] | None:
         return None
     total_length = _read_u16_be(data, offset + 2)
     protocol = data[offset + 9]
-    src_ip = socket.inet_ntoa(data[offset + 12:offset + 16])
-    dst_ip = socket.inet_ntoa(data[offset + 16:offset + 20])
+    src_ip = socket.inet_ntoa(data[offset + 12 : offset + 16])
+    dst_ip = socket.inet_ntoa(data[offset + 16 : offset + 20])
     return {
         "version": version,
         "ihl": ihl,
@@ -204,7 +212,7 @@ def _dns_name_decode(data: bytes, offset: int) -> str | None:
         offset += 1
         if offset + length > len(data):
             return None
-        parts.append(data[offset:offset + length].decode("utf-8", errors="replace"))
+        parts.append(data[offset : offset + length].decode("utf-8", errors="replace"))
         offset += length
 
 
@@ -282,13 +290,11 @@ def _iter_records(data: bytes):
     offset = 24
     index = 0
     while offset + 16 <= len(data):
-        ts_sec, ts_usec, incl_len, _orig_len = struct.unpack(
-            endian + "IIII", data[offset:offset + 16]
-        )
+        ts_sec, ts_usec, incl_len, _orig_len = struct.unpack(endian + "IIII", data[offset : offset + 16])
         offset += 16
         if offset + incl_len > len(data):
             break
-        packet_data = data[offset:offset + incl_len]
+        packet_data = data[offset : offset + incl_len]
         offset += incl_len
         timestamp = ts_sec + ts_usec / 1_000_000.0
         yield index, timestamp, link_type, packet_data
@@ -326,17 +332,17 @@ def _parse_packet(index: int, timestamp: float, link_type: int, raw: bytes) -> P
             if tcp:
                 pkt.src_port = tcp["src_port"]
                 pkt.dst_port = tcp["dst_port"]
-                pkt.payload = raw[tcp["data_start"]:pkt_end]
+                pkt.payload = raw[tcp["data_start"] : pkt_end]
         elif ip["protocol"] == 17:
             pkt.transport = "udp"
             udp = _parse_udp(raw, body_offset)
             if udp:
                 pkt.src_port = udp["src_port"]
                 pkt.dst_port = udp["dst_port"]
-                pkt.payload = raw[udp["data_start"]:pkt_end]
+                pkt.payload = raw[udp["data_start"] : pkt_end]
     elif pkt.ethertype == 0x86DD:
         # IPv6: not parsed beyond the header; payload left raw.
-        pkt.payload = raw[offset + 40:] if len(raw) > offset + 40 else b""
+        pkt.payload = raw[offset + 40 :] if len(raw) > offset + 40 else b""
     return pkt
 
 
@@ -411,8 +417,11 @@ def import_pcap(source: str | Path) -> PCAPImport:
         flow = flows_map[key]
         # Use a representative packet (first with payload) for classification.
         rep = next(
-            (p for p in packets
-             if _flow_key(p) == key and p.payload and p.src_ip == key[0] and p.src_port == key[1]),
+            (
+                p
+                for p in packets
+                if _flow_key(p) == key and p.payload and p.src_ip == key[0] and p.src_port == key[1]
+            ),
             None,
         )
         flow.application = _classify(rep) if rep else "unknown"

@@ -99,14 +99,19 @@ async def test_ssdp_discover_safe_default_sends_no_multicast() -> None:
 async def test_ssdp_fetch_description_in_scope_returns_body() -> None:
     scope = _scope()
     policy = ScopePolicy(scope)
-    probe = _FakeProbe({
-        "http://192.168.1.1:80/desc.xml": _FakeResponse(
-            200, {"content-type": "application/xml"},
-            "<root><device><name>Cam</name></device></root>",
-        )
-    })
+    probe = _FakeProbe(
+        {
+            "http://192.168.1.1:80/desc.xml": _FakeResponse(
+                200,
+                {"content-type": "application/xml"},
+                "<root><device><name>Cam</name></device></root>",
+            )
+        }
+    )
     doc = await fetch_description(
-        "http://192.168.1.1:80/desc.xml", probe, policy=policy,
+        "http://192.168.1.1:80/desc.xml",
+        probe,
+        policy=policy,
     )
     assert doc is not None
     assert "<name>Cam</name>" in doc
@@ -119,7 +124,9 @@ async def test_ssdp_fetch_description_out_of_scope_returns_none() -> None:
     policy = ScopePolicy(scope)
     probe = _FakeProbe({})
     doc = await fetch_description(
-        "http://10.0.0.1:49152/desc.xml", probe, policy=policy,
+        "http://10.0.0.1:49152/desc.xml",
+        probe,
+        policy=policy,
     )
     assert doc is None
     assert probe.requested == []  # never contacted
@@ -129,14 +136,20 @@ async def test_ssdp_fetch_description_out_of_scope_returns_none() -> None:
 async def test_ssdp_fetch_description_non_xml_or_bad_scheme_returns_none() -> None:
     scope = _scope()
     policy = ScopePolicy(scope)
-    probe = _FakeProbe({
-        "http://10.0.0.1:49152/page.html": _FakeResponse(
-            200, {"content-type": "text/html"}, "<html></html>",
-        ),
-        "https://10.0.0.1:49152/desc.xml": _FakeResponse(
-            200, {"content-type": "application/xml"}, "<root/>",
-        ),
-    })
+    probe = _FakeProbe(
+        {
+            "http://10.0.0.1:49152/page.html": _FakeResponse(
+                200,
+                {"content-type": "text/html"},
+                "<html></html>",
+            ),
+            "https://10.0.0.1:49152/desc.xml": _FakeResponse(
+                200,
+                {"content-type": "application/xml"},
+                "<root/>",
+            ),
+        }
+    )
     assert await fetch_description("http://10.0.0.1:49152/page.html", probe, policy=policy) is None
     assert await fetch_description("ftp://10.0.0.1/desc.xml", probe, policy=policy) is None
     assert await fetch_description("not a url", probe, policy=policy) is None
@@ -161,10 +174,16 @@ def test_parse_mdns_txt_records() -> None:
 
 
 def test_looks_like_camera_is_only_a_hint() -> None:
-    cam = mDNSService(name="IPC-1._http._tcp.local", service_type="_http._tcp.local",
-                      host="10.0.0.10", port=80, txt={"model": "ipcam"})
-    not_cam = mDNSService(name="printer._tcp.local", service_type="_printer._tcp.local",
-                          host="10.0.0.20", port=631, txt={})
+    cam = mDNSService(
+        name="IPC-1._http._tcp.local",
+        service_type="_http._tcp.local",
+        host="10.0.0.10",
+        port=80,
+        txt={"model": "ipcam"},
+    )
+    not_cam = mDNSService(
+        name="printer._tcp.local", service_type="_printer._tcp.local", host="10.0.0.20", port=631, txt={}
+    )
     assert mdns.looks_like_camera(cam) is True
     assert mdns.looks_like_camera(not_cam) is False
 

@@ -276,9 +276,7 @@ def _normalize_common(fields: dict[str, str]) -> dict[str, Any]:
     source = _first(fields.get("ip.src", "")) or _first(fields.get("ipv6.src", ""))
     destination = _first(fields.get("ip.dst", "")) or _first(fields.get("ipv6.dst", ""))
     source_port = _int(fields.get("tcp.srcport", "")) or _int(fields.get("udp.srcport", "")) or 0
-    destination_port = (
-        _int(fields.get("tcp.dstport", "")) or _int(fields.get("udp.dstport", "")) or 0
-    )
+    destination_port = _int(fields.get("tcp.dstport", "")) or _int(fields.get("udp.dstport", "")) or 0
     if _int(fields.get("tcp.srcport", "")) is not None or _int(fields.get("tcp.dstport", "")) is not None:
         transport = 6
     elif _int(fields.get("udp.srcport", "")) is not None or _int(fields.get("udp.dstport", "")) is not None:
@@ -365,9 +363,8 @@ def _normalize_ndp(fields: dict[str, str]) -> dict[str, Any]:
     return {
         "icmpv6_type": message_type,
         "target": target,
-        "summary": "NDP " + {135: "neighbor solicitation", 136: "neighbor advertisement"}.get(
-            message_type or 0, "message"
-        ),
+        "summary": "NDP "
+        + {135: "neighbor solicitation", 136: "neighbor advertisement"}.get(message_type or 0, "message"),
     }
 
 
@@ -411,8 +408,7 @@ def _normalize_onvif_discovery(fields: dict[str, str]) -> dict[str, Any]:
         if tag.startswith("<") and not tag.startswith("</")
     }
     kinds = sorted(
-        local_names
-        & {"ProbeMatches", "ProbeMatch", "Probe", "Hello", "Bye", "Resolve", "ResolveMatches"}
+        local_names & {"ProbeMatches", "ProbeMatch", "Probe", "Hello", "Bye", "Resolve", "ResolveMatches"}
     )
     return {
         "xml_tags": tags[:64],
@@ -670,7 +666,7 @@ PROFILES: dict[str, TsharkProfile] = {
         TsharkProfile(
             "onvif-soap",
             "onvif-soap",
-            "http.content_type contains \"xml\"",
+            'http.content_type contains "xml"',
             ("http.request.method", "http.response.code", "http.content_type", "http.host"),
             "ONVIF/SOAP over HTTP where TShark can decode it (metadata only)",
         ),
@@ -719,9 +715,7 @@ class TsharkAdapter:
             return self._capability
         executable = self.executable()
         if executable is None:
-            self._capability = TsharkCapability(
-                available=False, reason="tshark executable not found on PATH"
-            )
+            self._capability = TsharkCapability(available=False, reason="tshark executable not found on PATH")
             return self._capability
         try:
             completed = subprocess.run(
@@ -841,13 +835,13 @@ class TsharkAdapter:
                 capability=capability,
                 error=f"cannot execute tshark: {type(exc).__name__}",
             )
-        stdout, stdout_truncated = _bounded_bytes_with_flag(
-            completed.stdout or b"", self._max_output_bytes
-        )
+        stdout, stdout_truncated = _bounded_bytes_with_flag(completed.stdout or b"", self._max_output_bytes)
         stderr = (completed.stderr or b"")[:4096].decode("utf-8", "replace").strip()
         raw_output = stdout.decode("utf-8", "replace")
-        events = self._parse_rows(selected, raw_output) if not stdout_truncated else self._parse_rows(
-            selected, _complete_lines(raw_output)
+        events = (
+            self._parse_rows(selected, raw_output)
+            if not stdout_truncated
+            else self._parse_rows(selected, _complete_lines(raw_output))
         )
         error = ""
         if completed.returncode != 0:

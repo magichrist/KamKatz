@@ -134,9 +134,7 @@ def test_service_import_records_manifest_evidence_and_audit(tmp_path):
 
 def test_import_does_not_require_scope(tmp_path):
     capture = _capture(tmp_path)
-    service = CaptureService(
-        tmp_path / "root", scope_policy=_scope_policy(tmp_path, ["192.0.2.0/29"])
-    )
+    service = CaptureService(tmp_path / "root", scope_policy=_scope_policy(tmp_path, ["192.0.2.0/29"]))
     job = service.import_file(capture)
     assert job.status is CaptureStatus.COMPLETE
 

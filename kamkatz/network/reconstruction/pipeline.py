@@ -243,9 +243,7 @@ class ReconstructionPipeline:
             )
         reports: list[ReconstructionReport] = []
         for stream in selected:
-            reports.append(
-                self.reconstruct_stream(capture_path, traffic, stream, output=output_path)
-            )
+            reports.append(self.reconstruct_stream(capture_path, traffic, stream, output=output_path))
         return reports
 
     def reconstruct_stream(
@@ -300,19 +298,14 @@ class ReconstructionPipeline:
             )
 
         if stream.reconstruction is ReconstructionState.ENCRYPTED:
-            reasons = [
-                "SRTP/TLS-protected media is never decoded without legitimate key material"
-            ]
+            reasons = ["SRTP/TLS-protected media is never decoded without legitimate key material"]
             if stream.reconstruction_reason:
                 reasons.append(stream.reconstruction_reason)
             return report(ReconstructionState.ENCRYPTED, reasons)
         if codec is not Codec.UNKNOWN and codec not in SUPPORTED_CODECS:
             return report(
                 ReconstructionState.UNSUPPORTED_CODEC,
-                [
-                    f"{codec.value.upper()} payloads are recognized but no depacketizer "
-                    "is implemented"
-                ],
+                [f"{codec.value.upper()} payloads are recognized but no depacketizer is implemented"],
             )
         if codec is Codec.UNKNOWN:
             if (
@@ -323,9 +316,7 @@ class ReconstructionPipeline:
             ):
                 return report(
                     ReconstructionState.INSUFFICIENT_CAPTURE,
-                    [
-                        f"dynamic payload type {stream.payload_type} was not negotiated in this capture"
-                    ],
+                    [f"dynamic payload type {stream.payload_type} was not negotiated in this capture"],
                 )
             return report(
                 ReconstructionState.UNSUPPORTED_CODEC,
@@ -363,9 +354,7 @@ class ReconstructionPipeline:
                 ordered=ordered,
             )
         depacketized = (
-            depacketize_h264(ordered.packets)
-            if codec is Codec.H264
-            else depacketize_h265(ordered.packets)
+            depacketize_h264(ordered.packets) if codec is Codec.H264 else depacketize_h265(ordered.packets)
         )
         annexb = to_annex_b(depacketized.access_units, codec=codec)
         clock_rate = stream.clock_rate or 90000
@@ -391,13 +380,10 @@ class ReconstructionPipeline:
                 )
             elif external.reason:
                 limitations.append(
-                    f"ffmpeg packaging unavailable: {external.reason}; "
-                    "kept the built-in MPEG-TS muxer"
+                    f"ffmpeg packaging unavailable: {external.reason}; kept the built-in MPEG-TS muxer"
                 )
         if mux.reason:
-            limitations.append(
-                f"container muxing skipped: {mux.reason}; the Annex B output was kept"
-            )
+            limitations.append(f"container muxing skipped: {mux.reason}; the Annex B output was kept")
 
         artifacts: list[MediaArtifact] = []
         if annexb.data and state in (
@@ -502,13 +488,9 @@ class ReconstructionPipeline:
         if ordered.sequence_restarts:
             reasons.append(f"RTP sequence restarted {ordered.sequence_restarts} time(s)")
         if ordered.timestamp_discontinuities:
-            reasons.append(
-                f"{len(ordered.timestamp_discontinuities)} RTP timestamp discontinuity(ies)"
-            )
+            reasons.append(f"{len(ordered.timestamp_discontinuities)} RTP timestamp discontinuity(ies)")
         if ordered.expected_packets and ordered.coverage < MINIMUM_COVERAGE:
-            reasons.append(
-                f"only {ordered.coverage:.0%} of the observed sequence range was captured"
-            )
+            reasons.append(f"only {ordered.coverage:.0%} of the observed sequence range was captured")
             return ReconstructionState.INSUFFICIENT_CAPTURE, reasons
         if not depacketized.access_units or not annexb.nal_units:
             reasons.append("no complete media payload could be depacketized")
@@ -517,9 +499,7 @@ class ReconstructionPipeline:
             reasons.append("only fragments of access units could be assembled")
             return ReconstructionState.PARTIAL, reasons
         if ordered.gaps:
-            reasons.append(
-                f"{depacketized.complete_access_units} complete access unit(s) recovered"
-            )
+            reasons.append(f"{depacketized.complete_access_units} complete access unit(s) recovered")
             return ReconstructionState.RECONSTRUCTED_WITH_GAPS, reasons
         if depacketized.incomplete_access_units or depacketized.issues:
             reasons.append(

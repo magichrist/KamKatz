@@ -147,9 +147,7 @@ def _check_special(kind: str, value: Any, allow_special_use: bool, entry: str) -
     raise ScopeError(f"special-use range requires allow_special_use: {entry!r}")
 
 
-def validate_entry(
-    entry: str, *, allow_special_use: bool = False, check_special: bool = True
-) -> str:
+def validate_entry(entry: str, *, allow_special_use: bool = False, check_special: bool = True) -> str:
     """Validate an authorized/exclusion entry and return its canonical form.
 
     ``check_special=False`` is used for exclusions: forbidding a multicast
@@ -191,16 +189,12 @@ def _expand_ip_entry(entry: str, max_hosts: int, allow_special_use: bool) -> lis
     if kind == "network":
         count = _network_host_count(value)
         if count > max_hosts:
-            raise ScopeError(
-                f"CIDR {entry!r} expands to {count} hosts, exceeding max_hosts={max_hosts}"
-            )
+            raise ScopeError(f"CIDR {entry!r} expands to {count} hosts, exceeding max_hosts={max_hosts}")
         return [str(address) for address in _iter_network_hosts(value)]
     start, end = value
     count = int(end) - int(start) + 1
     if count > max_hosts:
-        raise ScopeError(
-            f"range {entry!r} expands to {count} hosts, exceeding max_hosts={max_hosts}"
-        )
+        raise ScopeError(f"range {entry!r} expands to {count} hosts, exceeding max_hosts={max_hosts}")
     return [str(ipaddress.ip_address(index)) for index in range(int(start), int(end) + 1)]
 
 
@@ -208,9 +202,7 @@ def is_excluded(host: str, scope: Scope) -> bool:
     """Return whether a canonical host matches any exclusion entry."""
     canonical = canonical_host(host)
     try:
-        address: ipaddress.IPv4Address | ipaddress.IPv6Address | None = ipaddress.ip_address(
-            canonical
-        )
+        address: ipaddress.IPv4Address | ipaddress.IPv6Address | None = ipaddress.ip_address(canonical)
     except ValueError:
         address = None
     for entry in scope.exclusions:
@@ -225,9 +217,7 @@ def is_excluded(host: str, scope: Scope) -> bool:
             start, end = value
             if address.version == start.version and start <= address <= end:
                 return True
-        elif kind == "domain" and (
-            canonical == value or canonical.endswith("." + value)
-        ):
+        elif kind == "domain" and (canonical == value or canonical.endswith("." + value)):
             return True
     return False
 
@@ -258,9 +248,7 @@ def expand_targets(scope: Scope) -> tuple[str, ...]:
     if not found:
         raise ScopeValidationError("scope authorizes no hosts after exclusions")
     if len(found) > scope.max_hosts:
-        raise ScopeError(
-            f"expanded host count {len(found)} exceeds max_hosts={scope.max_hosts}"
-        )
+        raise ScopeError(f"expanded host count {len(found)} exceeds max_hosts={scope.max_hosts}")
     return tuple(sorted(found, key=_host_sort_key))
 
 

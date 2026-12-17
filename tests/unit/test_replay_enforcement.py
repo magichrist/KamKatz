@@ -69,9 +69,7 @@ def _packet(index: int = 0, dst: str = "10.55.0.50") -> bytes:
 
 def _capture(tmp_path, packets: list[bytes] | None = None, name: str = "lab.pcapng") -> Path:
     items = packets if packets is not None else [_packet(index) for index in range(5)]
-    return write_pcapng(
-        tmp_path / name, items, timestamps=[10.0 + index for index in range(len(items))]
-    )
+    return write_pcapng(tmp_path / name, items, timestamps=[10.0 + index for index in range(len(items))])
 
 
 def _hash(path: Path) -> str:
@@ -203,9 +201,7 @@ def _preflight(
     if save_profile:
         store.save(profile or _profile())
     environment_provider = (
-        provider
-        if provider is not None
-        else _StaticProvider(environment or _environment())
+        provider if provider is not None else _StaticProvider(environment or _environment())
     )
     return ReplayPreflight(store, environment_provider).run(
         capture, "lab-01", expected_capture_hash=_hash(capture)
@@ -317,9 +313,7 @@ def test_interface_outside_allowlist_fails_closed(tmp_path):
     assert "interface-allowlist" in _failed(report)
 
     backend = _RecordingBackend()
-    service = _service(
-        tmp_path, profile=profile, provider=_StaticProvider(environment), backend=backend
-    )
+    service = _service(tmp_path, profile=profile, provider=_StaticProvider(environment), backend=backend)
     job = _run(service, capture)
     assert job.state is ReplayState.PREFLIGHT_REJECTED
     assert backend.sent == []
@@ -347,9 +341,7 @@ def test_production_interface_is_rejected_even_when_allowlisted(tmp_path):
     assert "interface-allowlist" not in failed
 
     backend = _RecordingBackend()
-    service = _service(
-        tmp_path, profile=profile, provider=_StaticProvider(environment), backend=backend
-    )
+    service = _service(tmp_path, profile=profile, provider=_StaticProvider(environment), backend=backend)
     job = _run(service, capture)
     assert job.state is ReplayState.PREFLIGHT_REJECTED
     assert backend.sent == []
@@ -471,9 +463,7 @@ def test_transmit_guard_rejects_interface_that_became_default_route(tmp_path):
 def test_transmit_guard_rejects_capture_changed_after_preflight(tmp_path, monkeypatch):
     capture = _capture(tmp_path)
     backend = _RecordingBackend()
-    monkeypatch.setattr(
-        network_module, "hash_capture_file", lambda path: ("0" * 64, 0)
-    )
+    monkeypatch.setattr(network_module, "hash_capture_file", lambda path: ("0" * 64, 0))
     service = _service(tmp_path, backend=backend)
     job = _run(service, capture)
     assert job.state is ReplayState.FAILED
@@ -512,9 +502,7 @@ def test_tcpreplay_argv_is_a_strict_allowlist_without_evasion_flags():
         calls.append((list(argv), timeout))
         return _Completed()
 
-    backend = TcpreplayBackend(
-        executable="/usr/bin/tcpreplay", runner=runner, pps=3, duration_seconds=7
-    )
+    backend = TcpreplayBackend(executable="/usr/bin/tcpreplay", runner=runner, pps=3, duration_seconds=7)
     backend.open("en7", link_type=1)
     buffered = backend.send(_packet())
     assert buffered == len(_packet())
@@ -558,9 +546,7 @@ def test_tcpreplay_absent_degrades_gracefully():
 
 
 def test_tcpreplay_from_profile_uses_profile_bounds_and_degrades():
-    profile = _profile(
-        budgets=ReplayBudgets(max_duration_seconds=9, max_packets=5, max_rate_pps=2)
-    )
+    profile = _profile(budgets=ReplayBudgets(max_duration_seconds=9, max_packets=5, max_rate_pps=2))
     absent = TcpreplayBackend.from_profile(profile, which=lambda _name: None)
     assert absent.available().available is False
 
@@ -570,9 +556,7 @@ def test_tcpreplay_from_profile_uses_profile_bounds_and_degrades():
         calls.append((list(argv), timeout))
         return _Completed()
 
-    backend = TcpreplayBackend.from_profile(
-        profile, executable="/usr/bin/tcpreplay", runner=runner
-    )
+    backend = TcpreplayBackend.from_profile(profile, executable="/usr/bin/tcpreplay", runner=runner)
     backend.open("en7")
     backend.send(_packet())
     backend.close()
@@ -610,9 +594,7 @@ def test_captured_frames_are_sent_unchanged_not_rewritten(tmp_path):
     capture = _capture(tmp_path, packets)
     profile = _profile(
         approved_targets=("10.55.0.0/24",),
-        topology=TopologyExpectation(
-            description="isolated switch", permitted_directions=("egress",)
-        ),
+        topology=TopologyExpectation(description="isolated switch", permitted_directions=("egress",)),
     )
     backend = _RecordingBackend()
     service = _service(tmp_path, profile=profile, backend=backend)

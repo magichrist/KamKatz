@@ -72,9 +72,7 @@ def test_finalize_freezes_the_record(tmp_path) -> None:
 def test_finalize_merges_evidence_ids(tmp_path) -> None:
     store = _store(tmp_path)
     store.create(_record(evidence_ids=("ev-1",)))
-    finalized = store.finalize(
-        "run-1", {"status": "partial", "evidence_ids": ["ev-2", "ev-1"]}
-    )
+    finalized = store.finalize("run-1", {"status": "partial", "evidence_ids": ["ev-2", "ev-1"]})
     assert finalized.evidence_ids == ("ev-1", "ev-2")
 
 
@@ -153,9 +151,7 @@ def test_permissions_are_private(tmp_path) -> None:
 
 def test_diff_is_deterministic(tmp_path) -> None:
     store = _store(tmp_path)
-    store.create(
-        _record("run-1", probe_ids=("p-1",), evidence_ids=("ev-1",), label="first")
-    )
+    store.create(_record("run-1", probe_ids=("p-1",), evidence_ids=("ev-1",), label="first"))
     store.finalize(
         "run-1",
         {
@@ -165,9 +161,7 @@ def test_diff_is_deterministic(tmp_path) -> None:
         },
     )
     store.create(_record("run-2", probe_ids=("p-2",), evidence_ids=("ev-1",)))
-    store.finalize(
-        "run-2", {"status": "partial", "findings_summary": {"stats": {"hosts": 2}}}
-    )
+    store.finalize("run-2", {"status": "partial", "findings_summary": {"stats": {"hosts": 2}}})
     diff = store.diff("run-1", "run-2")
     assert diff.status == ("completed", "partial")
     assert diff.probe_added == ("p-2",)

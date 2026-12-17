@@ -17,8 +17,9 @@ from kamkatz.recon.rtp_rtcp import (
 )
 
 
-def _rtp_packet(*, payload_type=96, sequence=1000, timestamp=5000, ssrc=0xAABBCCDD,
-                marker=True, version=2) -> bytes:
+def _rtp_packet(
+    *, payload_type=96, sequence=1000, timestamp=5000, ssrc=0xAABBCCDD, marker=True, version=2
+) -> bytes:
     """Build a minimal RTP packet (version 2, no CSRC, no extensions)."""
     first = (version << 6) | (0x80 if marker else 0x00)
     second = (0x80 if False else 0x00) | payload_type  # marker handled below
@@ -34,8 +35,9 @@ def _rtp_packet(*, payload_type=96, sequence=1000, timestamp=5000, ssrc=0xAABBCC
 
 
 def test_parse_rtp_packet_fields() -> None:
-    pkt = parse_rtp_packet(_rtp_packet(payload_type=96, sequence=1234, timestamp=5678,
-                                       ssrc=0x11223344, marker=True))
+    pkt = parse_rtp_packet(
+        _rtp_packet(payload_type=96, sequence=1234, timestamp=5678, ssrc=0x11223344, marker=True)
+    )
     assert pkt.valid
     assert pkt.version == 2
     assert pkt.padding is False
@@ -168,12 +170,9 @@ def test_classify_stream_ssrc_unstable() -> None:
 def test_classify_stream_rtcp_flags() -> None:
     rtp = RTPPacket(version=2, payload_type=96, sequence=1, timestamp=10, ssrc=7)
     sr = parse_rtcp_packet(
-        bytes([0x80, 200]) + (6).to_bytes(2, "big")
-        + (7).to_bytes(4, "big") + (1).to_bytes(4, "big") * 5
+        bytes([0x80, 200]) + (6).to_bytes(2, "big") + (7).to_bytes(4, "big") + (1).to_bytes(4, "big") * 5
     )
-    bye = parse_rtcp_packet(
-        bytes([0x80, 203]) + (1).to_bytes(2, "big") + (7).to_bytes(4, "big")
-    )
+    bye = parse_rtcp_packet(bytes([0x80, 203]) + (1).to_bytes(2, "big") + (7).to_bytes(4, "big"))
     behavior = classify_stream([rtp, sr, bye], dynamic_types={96: ("H264", 90000)})
     assert behavior.rtcp_packets == 2
     assert behavior.has_sender_report is True

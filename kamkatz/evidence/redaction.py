@@ -32,9 +32,7 @@ MAX_DEPTH = 8
 MAX_ITEMS = 1_000
 
 # All patterns are linear-time: bounded character classes, no nested quantifiers.
-_USERINFO_RE = re.compile(
-    r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.\-]*://)(?P<userinfo>[^/@\s]+)@"
-)
+_USERINFO_RE = re.compile(r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.\-]*://)(?P<userinfo>[^/@\s]+)@")
 _HEADER_RE = re.compile(
     r"(?im)^(?P<name>(?:proxy-|www-)?authorization|www-authenticate|ws-security|wsse|"
     r"api[-_]?key|x-api-key|cookie|set-cookie|token)\s*:\s*(?P<value>[^\r\n]*)"
@@ -130,9 +128,7 @@ class Redactor:
         if not isinstance(text, str):
             raise TypeError("text to redact must be a string")
         if len(text) > MAX_INPUT_CHARS:
-            raise RedactionError(
-                f"input exceeds {MAX_INPUT_CHARS} characters; refusing to redact it"
-            )
+            raise RedactionError(f"input exceeds {MAX_INPUT_CHARS} characters; refusing to redact it")
         if not text:
             return text
         # PEM blocks are redacted before chunking so a key split across a
@@ -253,19 +249,13 @@ class Redactor:
             lambda match: f"{match.group('name')} {match.group('scheme')} {REDACTED}", text
         )
         text = _QUOTED_SECRET_RE.sub(
-            lambda match: f"{match.group('prefix')}{match.group('quote')}{REDACTED}"
-            f"{match.group('quote')}",
+            lambda match: f"{match.group('prefix')}{match.group('quote')}{REDACTED}{match.group('quote')}",
             text,
         )
-        text = _BARE_BEARER_RE.sub(
-            lambda match: f"{match.group('scheme')} {REDACTED}", text
-        )
+        text = _BARE_BEARER_RE.sub(lambda match: f"{match.group('scheme')} {REDACTED}", text)
         text = _QUERY_RE.sub(lambda match: f"{match.group('prefix')}{REDACTED}", text)
         text = _WSSE_RE.sub(
-            lambda match: (
-                f"<{match.group('tag')}{match.group('attrs')}>{REDACTED}"
-                f"</{match.group('tag')}>"
-            ),
+            lambda match: f"<{match.group('tag')}{match.group('attrs')}>{REDACTED}</{match.group('tag')}>",
             text,
         )
         for secret in self.secrets:

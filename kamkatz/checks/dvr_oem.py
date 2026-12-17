@@ -132,8 +132,11 @@ async def uc_httpd_detect(ctx: CheckContext) -> list[Finding]:
                 confidence=Confidence.LIKELY if vulnerable else Confidence.POSSIBLE,
                 evidence=(
                     f"Server header reports {server}. "
-                    + ("1.0.0 is the build affected by the stack overflow." if vulnerable
-                       else "Version not confirmed vulnerable; treat as unmaintained firmware.")
+                    + (
+                        "1.0.0 is the build affected by the stack overflow."
+                        if vulnerable
+                        else "Version not confirmed vulnerable; treat as unmaintained firmware."
+                    )
                 ),
                 matched_at=f"http://{ctx.device.host}:{svc.port}/",
                 port=svc.port,
@@ -159,14 +162,17 @@ async def xiongmai_dvrip_probe(ctx: CheckContext) -> list[Finding]:
             ("admin", "tlJwpbo6", "empty password"),
             ("default", "tluafed", "documented default account"),
         ):
-            payload = json.dumps(
-                {
-                    "EncryptType": "MD5",
-                    "LoginType": "DVRIP-Web",
-                    "PassWord": pw_hash,
-                    "UserName": user,
-                }
-            ).encode() + b"\x0a\x00"
+            payload = (
+                json.dumps(
+                    {
+                        "EncryptType": "MD5",
+                        "LoginType": "DVRIP-Web",
+                        "PassWord": pw_hash,
+                        "UserName": user,
+                    }
+                ).encode()
+                + b"\x0a\x00"
+            )
             packet = _dvrip_packet(1000, payload)
             reply = await raw_exchange(ctx.device.host, port, packet, ctx.cfg.timeout)
             if not reply or len(reply) < 20:
@@ -238,8 +244,13 @@ async def wificam_cred_leak(ctx: CheckContext) -> list[Finding]:
                 continue
             for user, password in creds:
                 ctx.device.credentials.append(
-                    Credential(username=user, password=password, service="http",
-                               port=port_of(base), note="cleartext in system.ini (CVE-2017-5674)")
+                    Credential(
+                        username=user,
+                        password=password,
+                        service="http",
+                        port=port_of(base),
+                        note="cleartext in system.ini (CVE-2017-5674)",
+                    )
                 )
             out.append(
                 ctx.finding(
@@ -277,9 +288,7 @@ async def netwave_info_leak(ctx: CheckContext) -> list[Finding]:
             if resp is None or resp.status_code != 200 or len(resp.text) < 20:
                 continue
             text = resp.text
-            interesting = any(
-                k in text for k in ("WPAPSK", "SSID", "root:", "sys_ver", "alias")
-            )
+            interesting = any(k in text for k in ("WPAPSK", "SSID", "root:", "sys_ver", "alias"))
             if not interesting:
                 continue
             out.append(

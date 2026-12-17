@@ -45,6 +45,7 @@ def _serialize(value: Any) -> Any:
 
 # --------------------------------------------------------------------------- asset status
 
+
 class AssetStatus(str, Enum):
     """Lifecycle status of a discovered asset."""
 
@@ -57,6 +58,7 @@ class AssetStatus(str, Enum):
 
 
 # --------------------------------------------------------------------------- service
+
 
 class ServiceState(str, Enum):
     """Probe state of a single service endpoint."""
@@ -97,6 +99,7 @@ class Service:
 
 # --------------------------------------------------------------------------- observation
 
+
 @dataclass(slots=True)
 class Observation:
     """One bounded observation produced by a pipeline stage.
@@ -131,6 +134,7 @@ class Observation:
 
 
 # --------------------------------------------------------------------------- capability
+
 
 class CapabilityType(str, Enum):
     """Functional capability a device may expose."""
@@ -176,6 +180,7 @@ class Capability:
 
 # --------------------------------------------------------------------------- relationship
 
+
 class RelationshipType(str, Enum):
     """How two assets relate to each other."""
 
@@ -204,6 +209,7 @@ class Relationship:
 
 # --------------------------------------------------------------------------- evidence
 
+
 @dataclass(slots=True)
 class Evidence:
     """One immutable evidence record for a check against a target.
@@ -230,6 +236,7 @@ class Evidence:
 
 # --------------------------------------------------------------------------- scope decision
 
+
 @dataclass(slots=True)
 class ScopeDecision:
     """One authorization decision; observations link back via scope_decision_ref."""
@@ -249,6 +256,7 @@ class ScopeDecision:
 
 
 # --------------------------------------------------------------------------- asset
+
 
 class DeviceRole(str, Enum):
     """Device role assigned by the classifier; unknown is a valid outcome."""

@@ -164,9 +164,7 @@ _INSECURE_UPDATE_RE = re.compile(
     r"\bupgrade[^\n]*--force\b|\bverify[_-]?(?:signature|ssl)\s*[=:]\s*(?:0|false|off|no)\b"
 )
 _SSL_VERSION_RE = re.compile(r"(?i)\b(?:ssl_?version|sslv2|sslv3|tls1\.0)\b")
-_WEAK_CRYPTO_LINE_RE = re.compile(
-    r"(?i)\b(?:md5|des|rc4|sha1)\b\s*(?:\(|=|:)|hashlib\.(?:md5|sha1)\b"
-)
+_WEAK_CRYPTO_LINE_RE = re.compile(r"(?i)\b(?:md5|des|rc4|sha1)\b\s*(?:\(|=|:)|hashlib\.(?:md5|sha1)\b")
 
 #: Byte tokens searched inside ELF files, with the category they map to.
 _ELF_TOKEN_RULES: tuple[tuple[bytes, str, str, str], ...] = (
@@ -206,9 +204,7 @@ class SecretVault:
     def reveal(self, sha256: str, *, acknowledge_sensitive: bool = False) -> str:
         """Return the raw value for ``sha256``; requires explicit acknowledgement."""
         if not acknowledge_sensitive:
-            raise PermissionError(
-                "revealing secret material requires acknowledge_sensitive=True"
-            )
+            raise PermissionError("revealing secret material requires acknowledge_sensitive=True")
         try:
             return self._values[sha256]
         except KeyError:
@@ -346,9 +342,7 @@ class SecurityReport:
         by_classification: dict[str, int] = {}
         for finding in self.findings:
             by_category[finding.category] = by_category.get(finding.category, 0) + 1
-            by_classification[finding.classification] = (
-                by_classification.get(finding.classification, 0) + 1
-            )
+            by_classification[finding.classification] = by_classification.get(finding.classification, 0) + 1
         return {
             "total": len(self.findings),
             "by_category": dict(sorted(by_category.items())),
@@ -434,8 +428,10 @@ def scan_configuration(
         if len(findings) >= max_findings:
             return
         redacted = f"[REDACTED:{kind}]" if kind else ""
-        secret_sha = vault.store(raw) if (vault is not None and raw) else (
-            hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest() if raw else ""
+        secret_sha = (
+            vault.store(raw)
+            if (vault is not None and raw)
+            else (hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest() if raw else "")
         )
         findings.append(
             SecurityFinding(
@@ -502,9 +498,7 @@ def _check_permissions(add: Callable[..., None], rel: str, path: Path) -> None:
         )
 
 
-def _check_account_files(
-    add: Callable[..., None], rel: str, basename: str, text: str
-) -> None:
+def _check_account_files(add: Callable[..., None], rel: str, basename: str, text: str) -> None:
     if basename not in {"passwd", "shadow", "master.passwd", "gshadow"}:
         return
     for lineno, line in enumerate(text.splitlines(), start=1):
@@ -567,9 +561,7 @@ def _check_account_files(
             )
 
 
-def _check_config_lines(
-    add: Callable[..., None], rel: str, basename: str, text: str
-) -> None:
+def _check_config_lines(add: Callable[..., None], rel: str, basename: str, text: str) -> None:
     for lineno, line in enumerate(text.splitlines(), start=1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#") or stripped.startswith("//"):
@@ -729,9 +721,7 @@ def _check_trust_store(add: Callable[..., None], rel: str, lineno: int) -> None:
         )
 
 
-def _check_service_lines(
-    add: Callable[..., None], rel: str, basename: str, line: str, lineno: int
-) -> None:
+def _check_service_lines(add: Callable[..., None], rel: str, basename: str, line: str, lineno: int) -> None:
     is_script = basename in {"inittab", "rcS", "rc.local", "rc"} or "init.d" in rel
     if _TELNET_LINE_RE.search(line):
         add(
@@ -1058,15 +1048,12 @@ def correlate_security(
         findings.append(
             SecurityFinding(
                 category="cve_correlation",
-                classification=(
-                    CLASSIFICATION_EXPLOITABLE if exploitable else CLASSIFICATION_SUSPICIOUS
-                ),
+                classification=(CLASSIFICATION_EXPLOITABLE if exploitable else CLASSIFICATION_SUSPICIOUS),
                 confidence="high" if exploitable else "medium",
                 firmware_sha256=firmware_sha256,
                 path=item.evidence_path,
                 title=(
-                    f"{item.cve or item.advisory_id} affects "
-                    f"{item.component_name} {item.component_version}"
+                    f"{item.cve or item.advisory_id} affects {item.component_name} {item.component_version}"
                 ),
                 evidence=f"advisory {item.advisory_id}: {item.fixed_version_state} ({item.exposure})",
                 provenance=f"cve:{item.advisory_id}",
@@ -1106,14 +1093,10 @@ def build_security_report(
         scan_configuration(root, firmware_sha256=firmware_sha256, vault=vault, max_findings=max_findings)
     )
     findings.extend(
-        scan_binaries(
-            elf_inventory, firmware_sha256=firmware_sha256, root=root, max_findings=max_findings
-        )
+        scan_binaries(elf_inventory, firmware_sha256=firmware_sha256, root=root, max_findings=max_findings)
     )
     limitations: list[str] = []
-    yara = run_yara(
-        root, yara_rules, firmware_sha256=firmware_sha256, which=which, run=run
-    )
+    yara = run_yara(root, yara_rules, firmware_sha256=firmware_sha256, which=which, run=run)
     if yara.note:
         limitations.append(yara.note)
     findings.extend(yara.matches)

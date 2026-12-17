@@ -229,9 +229,7 @@ def test_parse_json_without_result_keys_reports_incompatibility() -> None:
 # -------------------------------------------------------------------- provider
 def test_provider_search_records_keep_source_timestamp_and_hash(tmp_path: Path) -> None:
     cache = ProviderCache(tmp_path / "cache")
-    provider = SearchSploitProvider(
-        install=_install(tmp_path), runner=Runner(TEXT_PATH_OUTPUT), cache=cache
-    )
+    provider = SearchSploitProvider(install=_install(tmp_path), runner=Runner(TEXT_PATH_OUTPUT), cache=cache)
     records = provider.search(VulnerabilityQuery(text="Hikvision"))
     assert len(records) == 4
     first = records[0]
@@ -274,9 +272,7 @@ def test_provider_falls_back_to_text_when_json_unsupported(tmp_path: Path) -> No
 def test_offline_search_works_without_the_binary_or_network(tmp_path: Path) -> None:
     cache = ProviderCache(tmp_path / "cache")
     # Prime the cache as a previous online run would have.
-    provider = SearchSploitProvider(
-        install=_install(tmp_path), runner=Runner(TEXT_PATH_OUTPUT), cache=cache
-    )
+    provider = SearchSploitProvider(install=_install(tmp_path), runner=Runner(TEXT_PATH_OUTPUT), cache=cache)
     provider.search(VulnerabilityQuery(text="Hikvision"))
 
     offline_runner = Runner("", returncode=127, stderr="should not run")
@@ -292,9 +288,7 @@ def test_offline_search_works_without_the_binary_or_network(tmp_path: Path) -> N
 
 
 def test_provider_without_binary_or_cache_reports_clearly(tmp_path: Path) -> None:
-    provider = SearchSploitProvider(
-        install=_install(tmp_path, executable=None), runner=Runner("")
-    )
+    provider = SearchSploitProvider(install=_install(tmp_path, executable=None), runner=Runner(""))
     health = provider.health()
     assert health.available is False
     assert any("not found" in problem for problem in health.problems)

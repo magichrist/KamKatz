@@ -277,8 +277,7 @@ def test_interleaved_rtp_over_rtsp_tcp(tmp_path):
     )
     response = (
         b"RTSP/1.0 200 OK\r\nCSeq: 2\r\nSession: ABC\r\n"
-        b"Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n\r\n"
-        + interleaved
+        b"Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n\r\n" + interleaved
     )
     builder.tcp(CAMERA, CLIENT, 554, 40000, 2000, response, ack=client_seq)
     path = tmp_path / "interleaved.pcapng"

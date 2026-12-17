@@ -56,9 +56,7 @@ DEDICATED_ADAPTERS = frozenset({"hikvision_isapi", "dahua_http_api", "xiongmai_d
 # --------------------------------------------------------------------------- ONVIF
 async def _onvif_discovery() -> bool:
     sim = ONVIFSimulator()
-    matches = await WSDiscovery(
-        timeout=0.01, sock_factory=sim.socket_factory()
-    ).probe(targets=["127.0.0.1"])
+    matches = await WSDiscovery(timeout=0.01, sock_factory=sim.socket_factory()).probe(targets=["127.0.0.1"])
     return len(matches) == 1 and matches[0].xaddrs == [sim.services["device"]]
 
 
@@ -135,9 +133,7 @@ def _nvr_channel_relationships() -> bool:
 
 # --------------------------------------------------------------------------- PTZ safety
 def _ptz_stop_bounds() -> bool:
-    bounds = PtzBounds(
-        pan_min=-0.5, pan_max=0.5, tilt_min=-0.25, tilt_max=0.25, max_speed=0.8
-    )
+    bounds = PtzBounds(pan_min=-0.5, pan_max=0.5, tilt_min=-0.25, tilt_max=0.25, max_speed=0.8)
     sim = PTZSimulator(bounds=bounds, inertia_ticks=50)
     moved = sim.move(PtzMove(PtzDirection.RIGHT, speed=1.0, duration_seconds=30.0))
     at_bound = sim.pan == bounds.pan_max
@@ -183,9 +179,7 @@ def _dvrip_frames() -> bool:
     return len(frames) == 1 and frames[0].msg_id == 1001
 
 
-def _vendor_adapter_case(
-    protocol_id: str, adapter_cls: type[HttpVendorAdapter]
-) -> ConformanceCase:
+def _vendor_adapter_case(protocol_id: str, adapter_cls: type[HttpVendorAdapter]) -> ConformanceCase:
     family = ADAPTER_PROTOCOL_FAMILIES[protocol_id]
 
     async def check() -> bool:
@@ -232,9 +226,7 @@ def conformance_cases() -> list[ConformanceCase]:
             "media profiles and stream URIs are discovered",
             _onvif_media,
         ),
-        ConformanceCase(
-            "rtsp.options", ProtocolFamily.RTSP, "OPTIONS returns server banner", _rtsp_options
-        ),
+        ConformanceCase("rtsp.options", ProtocolFamily.RTSP, "OPTIONS returns server banner", _rtsp_options),
         ConformanceCase(
             "rtsp.describe-digest",
             ProtocolFamily.RTSP,

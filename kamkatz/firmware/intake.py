@@ -145,9 +145,7 @@ def assess_intake(path: str | Path, limits: IntakeLimits | None = None) -> Intak
     try:
         metadata = path.lstat() if path.is_symlink() else path.stat()
     except OSError as exc:
-        return IntakeAssessment(
-            path=str(path), status=REJECTED, reasons=(f"cannot stat file: {exc}",)
-        )
+        return IntakeAssessment(path=str(path), status=REJECTED, reasons=(f"cannot stat file: {exc}",))
     size = metadata.st_size
     regular = stat.S_ISREG(metadata.st_mode)
     if size == 0 and not limits.allow_empty:
@@ -197,11 +195,7 @@ def quarantine_artifact(
     )
     record_dir = secure_dir(Path(store_dir) / QUARANTINE_SUBDIR / identifier)
     stored_path = ""
-    if (
-        assessment.regular_file
-        and not path.is_symlink()
-        and assessment.size <= limits.max_size_bytes
-    ):
+    if assessment.regular_file and not path.is_symlink() and assessment.size <= limits.max_size_bytes:
         destination = record_dir / _safe_filename(path.name)
         copy_private(path, destination)
         if os.name == "posix":

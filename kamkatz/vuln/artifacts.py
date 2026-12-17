@@ -89,16 +89,13 @@ def classify_text(text: str, filename: str = "") -> ArtifactKind:
         return ArtifactKind.NSE
     lowered = text.lower()
     scores = {
-        kind: sum(1 for marker in markers if marker in lowered)
-        for kind, markers in _INDICATORS.items()
+        kind: sum(1 for marker in markers if marker in lowered) for kind, markers in _INDICATORS.items()
     }
     best = max(scores, key=lambda kind: scores[kind])
     return best if scores[best] > 0 else ArtifactKind.UNKNOWN
 
 
-def import_artifact(
-    path: str | Path, kind: ArtifactKind | str | None = None
-) -> ImportedArtifact:
+def import_artifact(path: str | Path, kind: ArtifactKind | str | None = None) -> ImportedArtifact:
     """Read one artifact as inert text; never executes it.
 
     The original bytes are hashed, at most :data:`MAX_ARTIFACT_BYTES` are
@@ -111,12 +108,8 @@ def import_artifact(
     truncated = len(raw) > MAX_ARTIFACT_BYTES
     preview = raw[:MAX_ARTIFACT_BYTES]
     text = preview.decode("utf-8", errors="replace")
-    resolved_kind = (
-        ArtifactKind(kind) if kind is not None else classify_text(text, file.name)
-    )
-    indicators = tuple(
-        marker for marker in _INDICATORS.get(resolved_kind, ()) if marker in text.lower()
-    )
+    resolved_kind = ArtifactKind(kind) if kind is not None else classify_text(text, file.name)
+    indicators = tuple(marker for marker in _INDICATORS.get(resolved_kind, ()) if marker in text.lower())
     executable = False
     try:
         executable = bool(file.stat().st_mode & 0o111)

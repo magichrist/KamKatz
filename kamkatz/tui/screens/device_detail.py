@@ -145,9 +145,7 @@ class DeviceDetailScreen(Screen):
                 name = getattr(service, "service_name", "") or getattr(service, "name", "")
                 version = getattr(service, "version", "") or getattr(service, "product", "")
                 confidence = getattr(service, "confidence", 0.0)
-            detail = " ".join(
-                part for part in (self.text_value(name), self.text_value(version)) if part
-            )
+            detail = " ".join(part for part in (self.text_value(name), self.text_value(version)) if part)
             line = (
                 f"{port}/{self.text_value(protocol) or 'tcp':<5} "
                 f"{self.text_value(state) or 'unknown':<13} "
@@ -230,9 +228,7 @@ class DeviceDetailScreen(Screen):
         column_width = max(12, (width - gap) // 2)
         lines = [self.title_line(f"Device {self.asset_id}", width), self.separator(width)]
         for start in range(0, len(PANES), 2):
-            blocks = [
-                self._pane_block(pane, column_width) for pane in PANES[start : start + 2]
-            ]
+            blocks = [self._pane_block(pane, column_width) for pane in PANES[start : start + 2]]
             depth = max((len(block) for block in blocks), default=0)
             for index in range(depth):
                 cells = [block[index] if index < len(block) else "" for block in blocks]

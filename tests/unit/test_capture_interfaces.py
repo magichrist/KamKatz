@@ -79,11 +79,7 @@ def test_resolve_by_stable_id_and_name(monkeypatch):
 
 
 def test_resolve_unknown_and_empty_selector(monkeypatch):
-    infos = (
-        InterfaceInfo(
-            stable_id="mac-aabbccddeeff", name="eth0", index=1, platform="linux"
-        ),
-    )
+    infos = (InterfaceInfo(stable_id="mac-aabbccddeeff", name="eth0", index=1, platform="linux"),)
     with pytest.raises(CaptureInterfaceError) as excinfo:
         resolve_interface("wlan9", infos)
     assert "eth0" in str(excinfo.value)
@@ -103,9 +99,7 @@ def test_parse_ifconfig_extracts_facts():
 
 def test_stable_id_ignores_all_zero_mac():
     assert interfaces_module._stable_id("lo", "00:00:00:00:00:00", "linux") == "if-linux-lo"
-    assert interfaces_module._stable_id("en0", "aa-bb-cc-dd-ee-ff", "darwin") == (
-        "mac-aabbccddeeff"
-    )
+    assert interfaces_module._stable_id("en0", "aa-bb-cc-dd-ee-ff", "darwin") == ("mac-aabbccddeeff")
 
 
 @pytest.mark.parametrize(

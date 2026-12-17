@@ -428,9 +428,7 @@ def export_sbom(
     elif format == "simple-json":
         document = [component.to_dict() for component in components]
     else:
-        raise ValueError(
-            f"unsupported SBOM format: {format!r} (choose from {', '.join(SBOM_FORMATS)})"
-        )
+        raise ValueError(f"unsupported SBOM format: {format!r} (choose from {', '.join(SBOM_FORMATS)})")
     return json.dumps(document, indent=2) + "\n"
 
 
@@ -461,9 +459,7 @@ def import_sbom(path: str | Path) -> list[SBOMComponent]:
             except (TypeError, ValueError):
                 continue
         return components
-    raise ValueError(
-        "unrecognized SBOM document: expected CycloneDX JSON, SPDX JSON or a component list"
-    )
+    raise ValueError("unrecognized SBOM document: expected CycloneDX JSON, SPDX JSON or a component list")
 
 
 def _cyclonedx(components: list[SBOMComponent], *, source_sha256: str = "") -> dict[str, Any]:

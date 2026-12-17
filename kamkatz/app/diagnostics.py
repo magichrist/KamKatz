@@ -128,35 +128,56 @@ class _ToolSpec:
 _SPECS: tuple[_ToolSpec, ...] = (
     # runtime libraries - KAMKATZ cannot start without these
     _ToolSpec(
-        "httpx", MODULE, required=True, hint="pip install -e .",
-        capability="HTTP client", min_tested_version="0.27",
+        "httpx",
+        MODULE,
+        required=True,
+        hint="pip install -e .",
+        capability="HTTP client",
+        min_tested_version="0.27",
         license_note="BSD-3-Clause",
     ),
     _ToolSpec(
-        "yaml", MODULE, required=True, distribution="PyYAML", hint="pip install -e .",
-        capability="YAML parsing", min_tested_version="6.0",
+        "yaml",
+        MODULE,
+        required=True,
+        distribution="PyYAML",
+        hint="pip install -e .",
+        capability="YAML parsing",
+        min_tested_version="6.0",
         license_note="MIT",
     ),
     _ToolSpec(
-        "rich", MODULE, required=True, hint="pip install -e .",
-        capability="terminal rendering", min_tested_version="13.7",
+        "rich",
+        MODULE,
+        required=True,
+        hint="pip install -e .",
+        capability="terminal rendering",
+        min_tested_version="13.7",
         license_note="MIT",
     ),
     # optional external tools - each enables one capability
     _ToolSpec(
-        "node", BINARY, version_args=("--version",),
+        "node",
+        BINARY,
+        version_args=("--version",),
         hint="install Node.js to enable screenshot capture",
         capability="headless screenshot capture (with playwright)",
-        access=ACCESS_STATEFUL, license_note="MIT (Node.js)",
+        access=ACCESS_STATEFUL,
+        license_note="MIT (Node.js)",
     ),
     _ToolSpec(
-        "playwright", BINARY, version_args=("--version",),
+        "playwright",
+        BINARY,
+        version_args=("--version",),
         hint="npm install -g playwright && playwright install chromium",
         capability="browser automation for screenshots",
-        access=ACCESS_NETWORK, license_note="Apache-2.0",
+        access=ACCESS_NETWORK,
+        license_note="Apache-2.0",
     ),
     _ToolSpec(
-        "nmap", BINARY, version_args=("--version",),
+        "nmap",
+        BINARY,
+        version_args=("--version",),
         hint="install nmap to enable NSE metadata workflows",
         capability="NSE metadata and service discovery",
         access=ACCESS_NETWORK,
@@ -164,37 +185,53 @@ _SPECS: tuple[_ToolSpec, ...] = (
         license_note="Nmap Public Source License (not OSI-approved)",
     ),
     _ToolSpec(
-        "binwalk", BINARY, version_args=("--version",),
+        "binwalk",
+        BINARY,
+        version_args=("--version",),
         hint="install binwalk for firmware extraction",
-        capability="firmware extraction", license_note="MIT",
+        capability="firmware extraction",
+        license_note="MIT",
     ),
     _ToolSpec(
-        "emba", BINARY, hint="install EMBA for deeper firmware analysis",
+        "emba",
+        BINARY,
+        hint="install EMBA for deeper firmware analysis",
         capability="deep firmware analysis",
         platforms=("linux",),
         permissions="may need root to mount firmware images",
         license_note="GPL-3.0",
     ),
     _ToolSpec(
-        "firmae", BINARY, hint="install FirmAE for firmware emulation",
+        "firmae",
+        BINARY,
+        hint="install FirmAE for firmware emulation",
         capability="firmware emulation",
         platforms=("linux",),
-        permissions="root and Docker for emulation", access=ACCESS_STATEFUL,
+        permissions="root and Docker for emulation",
+        access=ACCESS_STATEFUL,
         license_note="GPL-3.0",
     ),
     _ToolSpec(
-        "ghidra", BINARY, hint="install Ghidra for decompilation handoff",
-        capability="decompilation handoff", license_note="Apache-2.0",
+        "ghidra",
+        BINARY,
+        hint="install Ghidra for decompilation handoff",
+        capability="decompilation handoff",
+        license_note="Apache-2.0",
     ),
     _ToolSpec(
-        "msfconsole", BINARY, version_args=("--version",),
+        "msfconsole",
+        BINARY,
+        version_args=("--version",),
         hint="install Metasploit Framework for module discovery",
         capability="Metasploit module discovery",
-        access=ACCESS_NETWORK, min_tested_version="6.0",
+        access=ACCESS_NETWORK,
+        min_tested_version="6.0",
         license_note="BSD-3-Clause",
     ),
     _ToolSpec(
-        "tcpdump", BINARY, version_args=("--version",),
+        "tcpdump",
+        BINARY,
+        version_args=("--version",),
         hint="install tcpdump (needs privileges) for packet capture",
         capability="packet capture",
         platforms=("darwin", "linux"),
@@ -203,7 +240,9 @@ _SPECS: tuple[_ToolSpec, ...] = (
         license_note="BSD-3-Clause",
     ),
     _ToolSpec(
-        "ffprobe", BINARY, version_args=("-version",),
+        "ffprobe",
+        BINARY,
+        version_args=("-version",),
         hint="install ffmpeg to inspect media streams",
         capability="media stream inspection",
         license_note="LGPL-2.1+ (FFmpeg)",
@@ -235,9 +274,7 @@ def _binary_version(path: str, version_args: tuple[str, ...]) -> str:
     return output[0].strip() if output else ""
 
 
-def _version_detection(
-    *, found: bool, probe_versions: bool, has_version_args: bool, version: str
-) -> str:
+def _version_detection(*, found: bool, probe_versions: bool, has_version_args: bool, version: str) -> str:
     """Honest label for how the version field was (or was not) obtained."""
     if not found:
         return "unavailable"

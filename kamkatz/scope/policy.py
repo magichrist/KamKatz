@@ -206,9 +206,7 @@ class ScopePolicy:
                 else ActionClass(str(action_class).strip().lower())
             )
         except ValueError:
-            return self._deny(
-                "action_class.unknown", f"unknown action class: {action_class!r}"
-            )
+            return self._deny("action_class.unknown", f"unknown action class: {action_class!r}")
         if requested not in self.scope.allowed_action_classes:
             return self._deny(
                 "action_class.not_allowed",
@@ -219,10 +217,7 @@ class ScopePolicy:
         if requested in APPROVAL_REQUIRED_CLASSES:
             explicitly_approved = any(
                 approval.decision in {"approved", "conditional"}
-                and (
-                    not approval.approved_action_classes
-                    or requested in approval.approved_action_classes
-                )
+                and (not approval.approved_action_classes or requested in approval.approved_action_classes)
                 for approval in self.scope.approvals
             )
             if not explicitly_approved:
@@ -249,9 +244,7 @@ class ScopePolicy:
         try:
             excluded = is_excluded(host, self.scope)
         except ScopeError as exc:
-            return self._deny(
-                "target.invalid", f"invalid target: {exc}", target=host, klass=requested
-            )
+            return self._deny("target.invalid", f"invalid target: {exc}", target=host, klass=requested)
         if excluded:
             return self._deny(
                 "target.excluded",
@@ -307,9 +300,5 @@ class ScopePolicy:
                 )
 
         if self._remaining_requests <= 0:
-            return self._deny(
-                "budget.exhausted", "request budget exhausted", target=host, klass=requested
-            )
-        return self._decision(
-            Decision.allow, "allow", "allowed", target=host, klass=requested
-        )
+            return self._deny("budget.exhausted", "request budget exhausted", target=host, klass=requested)
+        return self._decision(Decision.allow, "allow", "allowed", target=host, klass=requested)

@@ -158,9 +158,7 @@ def parse_netstat_routes(text: str) -> tuple[RouteEntry, ...]:
             if not _FLAGS_RE.fullmatch(token):
                 interface = token
                 break
-        entries.append(
-            RouteEntry(destination=destination, gateway=gateway, interface=interface, flags=flags)
-        )
+        entries.append(RouteEntry(destination=destination, gateway=gateway, interface=interface, flags=flags))
     return tuple(entries)
 
 
@@ -308,11 +306,7 @@ class SystemEnvironmentProvider:
                 [entry.interface for entry in entries if entry.is_default and entry.interface] + list(vpn)
             )
         )
-        wifi = (
-            None
-            if resolved.is_wireless is None
-            else bool(resolved.is_wireless and default_route)
-        )
+        wifi = None if resolved.is_wireless is None else bool(resolved.is_wireless and default_route)
         return LabEnvironment(
             interface_name=resolved.name,
             interface_stable_id=resolved.stable_id,
@@ -321,8 +315,7 @@ class SystemEnvironmentProvider:
             default_route=default_route,
             default_gateway=default_gateway,
             routes=tuple(
-                f"{entry.destination} via {entry.gateway} dev {entry.interface}".strip()
-                for entry in entries
+                f"{entry.destination} via {entry.gateway} dev {entry.interface}".strip() for entry in entries
             ),
             vpn_interfaces=vpn,
             wifi_uplink=wifi,

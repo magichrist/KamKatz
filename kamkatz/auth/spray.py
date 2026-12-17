@@ -44,8 +44,14 @@ VERIFY_PATHS: dict[str, tuple[str, ...]] = {
 GENERIC_VERIFY_PATHS = ("/", "/index.html", "/cgi-bin/", "/admin/", "/system.html")
 
 _LOCKOUT_MARKERS = (
-    "locked", "lock out", "lockout", "too many", "exceeded", "temporarily disabled",
-    "<statusstring>lock", "illegal login",
+    "locked",
+    "lock out",
+    "lockout",
+    "too many",
+    "exceeded",
+    "temporarily disabled",
+    "<statusstring>lock",
+    "illegal login",
 )
 
 
@@ -79,16 +85,20 @@ async def spray_device(ctx: CheckContext) -> list[Finding]:
             continue
         user, password = hit
         device.credentials.append(
-            Credential(username=user, password=password, service="http", port=svc.port,
-                       note=f"accepted at {path} ({scheme})")
+            Credential(
+                username=user,
+                password=password,
+                service="http",
+                port=svc.port,
+                note=f"accepted at {path} ({scheme})",
+            )
         )
         findings.append(
             ctx.finding(
                 severity=Severity.CRITICAL,
                 confidence=Confidence.CONFIRMED,
                 evidence=(
-                    f"{scheme} authentication at {path} accepted "
-                    f"{user}:{password or '<empty password>'}"
+                    f"{scheme} authentication at {path} accepted {user}:{password or '<empty password>'}"
                 ),
                 matched_at=base + path,
                 port=svc.port,
@@ -99,9 +109,7 @@ async def spray_device(ctx: CheckContext) -> list[Finding]:
     return findings
 
 
-async def _pick_verify_path(
-    probe: HttpProbe, base: str, vendor: str
-) -> tuple[str, str] | None:
+async def _pick_verify_path(probe: HttpProbe, base: str, vendor: str) -> tuple[str, str] | None:
     """Find a path that challenges for credentials, and learn which scheme it wants."""
     candidates = list(VERIFY_PATHS.get(vendor, ())) + list(GENERIC_VERIFY_PATHS)
     for path in candidates:
@@ -182,6 +190,7 @@ async def _telnet_login(host: str, port: int, user: str, password: str, timeout:
     except (OSError, asyncio.TimeoutError):
         return False
     try:
+
         async def expect(needles: tuple[str, ...]) -> str:
             buf = ""
             for _ in range(6):

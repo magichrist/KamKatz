@@ -65,12 +65,7 @@ def _build_get_response(values: dict[str, str], request_id: int = 1) -> bytes:
         inner = _encode_oid(oid) + _encode_octet_string(value.encode("utf-8"))
         varbinds += bytes([0x30]) + _encode_length(len(inner)) + inner
     varbind_seq = bytes([0x30]) + _encode_length(len(varbinds)) + varbinds
-    pdu_body = (
-        _encode_integer(request_id)
-        + _encode_integer(0)
-        + _encode_integer(0)
-        + varbind_seq
-    )
+    pdu_body = _encode_integer(request_id) + _encode_integer(0) + _encode_integer(0) + varbind_seq
     pdu = bytes([0xA2]) + _encode_length(len(pdu_body)) + pdu_body  # GetResponse-PDU
     community = _encode_octet_string(b"public")
     version = _encode_integer(1)  # SNMPv2c
@@ -105,12 +100,14 @@ async def test_system_inventory_no_credentials_is_not_attempted_meaningfully() -
 
 @pytest.mark.asyncio
 async def test_system_inventory_reads_system_objects(monkeypatch) -> None:
-    canned = _build_get_response({
-        OID_SYS_DESCR: "IPCamera/1.2 (Linux)",
-        OID_SYS_NAME: "cam-lobby",
-        OID_SYS_OBJECT_ID: "1.3.6.1.4.1.9999.1",
-        "1.3.6.1.2.1.2.1.0": "2",
-    })
+    canned = _build_get_response(
+        {
+            OID_SYS_DESCR: "IPCamera/1.2 (Linux)",
+            OID_SYS_NAME: "cam-lobby",
+            OID_SYS_OBJECT_ID: "1.3.6.1.4.1.9999.1",
+            "1.3.6.1.2.1.2.1.0": "2",
+        }
+    )
 
     def fake_blocking(self, request: bytes) -> bytes:
         assert request[0] == 0x30  # a GET request
@@ -128,14 +125,16 @@ async def test_system_inventory_reads_system_objects(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_system_inventory_sample_interfaces(monkeypatch) -> None:
-    canned = _build_get_response({
-        OID_SYS_DESCR: "NVR",
-        OID_SYS_NAME: "nvr-1",
-        OID_SYS_OBJECT_ID: "1.3.6.1.4.1.9999.1",
-        "1.3.6.1.2.1.2.1.0": "3",
-        "1.3.6.1.2.1.2.2.1.2.1": "eth0",
-        "1.3.6.1.2.1.2.2.1.2.2": "eth1",
-    })
+    canned = _build_get_response(
+        {
+            OID_SYS_DESCR: "NVR",
+            OID_SYS_NAME: "nvr-1",
+            OID_SYS_OBJECT_ID: "1.3.6.1.4.1.9999.1",
+            "1.3.6.1.2.1.2.1.0": "3",
+            "1.3.6.1.2.1.2.2.1.2.1": "eth0",
+            "1.3.6.1.2.1.2.2.1.2.2": "eth1",
+        }
+    )
 
     def fake_blocking(self, request: bytes) -> bytes:
         return canned

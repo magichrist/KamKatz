@@ -204,9 +204,7 @@ class EvidenceArtifact:
         for label in ("source_artifact_sha256", "tool_config_hash", "original_sha256"):
             value = _require_text(getattr(self, label), label).strip().lower()
             if value and not _SHA256_RE.fullmatch(value):
-                raise EvidenceValidationError(
-                    f"{label} must be empty or 64 lowercase hexadecimal characters"
-                )
+                raise EvidenceValidationError(f"{label} must be empty or 64 lowercase hexadecimal characters")
             object.__setattr__(self, label, value)
         if isinstance(self.size, bool) or not isinstance(self.size, int) or self.size < 0:
             raise EvidenceValidationError("size must be a non-negative integer")

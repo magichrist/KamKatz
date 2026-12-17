@@ -163,9 +163,7 @@ async def test_guarded_client_denied_sends_no_request() -> None:
         seen.append(request)
         return httpx.Response(200, content=b"ok")
 
-    async with GuardedClient(
-        NetworkPolicy(), transport=httpx.MockTransport(handler)
-    ) as client:
+    async with GuardedClient(NetworkPolicy(), transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(PolicyDenied):
             await client.get("http://192.168.1.1/")
     assert seen == []
@@ -189,16 +187,12 @@ def test_authorize_request_returns_structured_allow() -> None:
 
 
 def test_authorize_request_denies_unknown_policy_class() -> None:
-    decision = authorize_request(
-        "not-a-class", "192.168.1.1", 80, action_class=ActionClass.SAFE_READ_ONLY
-    )
+    decision = authorize_request("not-a-class", "192.168.1.1", 80, action_class=ActionClass.SAFE_READ_ONLY)
     assert decision.allowed is False
     assert decision.rule == "policy_class.unknown"
 
 
 def test_authorize_request_denies_unknown_action_class() -> None:
-    decision = authorize_request(
-        "SAFE_READ_ONLY", "192.168.1.1", 80, action_class="no-such-action"
-    )
+    decision = authorize_request("SAFE_READ_ONLY", "192.168.1.1", 80, action_class="no-such-action")
     assert decision.allowed is False
     assert decision.rule == "action_class.unknown"

@@ -19,9 +19,19 @@ from kamkatz.app.diagnostics import (
 )
 
 _EXPECTED = {
-    "httpx", "yaml", "rich",
-    "node", "playwright", "nmap", "binwalk", "emba", "firmae", "ghidra",
-    "msfconsole", "tcpdump", "ffprobe",
+    "httpx",
+    "yaml",
+    "rich",
+    "node",
+    "playwright",
+    "nmap",
+    "binwalk",
+    "emba",
+    "firmae",
+    "ghidra",
+    "msfconsole",
+    "tcpdump",
+    "ffprobe",
 }
 
 
@@ -58,23 +68,19 @@ def test_missing_binary_reports_hint(monkeypatch) -> None:
         assert diag.found is False
         assert diag.path == ""
         assert diag.required is False
-        assert diag.note                       # a next-step hint, never empty
+        assert diag.note  # a next-step hint, never empty
 
 
 def test_found_binary_reports_path(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}"
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}")
     diags = {d.name: d for d in diagnose_tools(probe_versions=False)}
     assert diags["nmap"].found is True
     assert diags["nmap"].path == "/usr/bin/nmap"
-    assert diags["nmap"].version == ""        # versions were not probed
+    assert diags["nmap"].version == ""  # versions were not probed
 
 
 def test_version_probe_is_bounded(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}"
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}")
 
     class _Done:
         returncode = 0
@@ -98,9 +104,7 @@ def test_version_probe_is_bounded(monkeypatch) -> None:
 
 
 def test_probe_failure_degrades_to_empty_version(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}"
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(
         "kamkatz.app.diagnostics.subprocess.run",
         lambda *a, **k: (_ for _ in ()).throw(OSError("boom")),
@@ -111,9 +115,22 @@ def test_probe_failure_degrades_to_empty_version(monkeypatch) -> None:
 
 
 _REGISTRY_FIELDS = {
-    "name", "kind", "found", "version", "path", "required", "note",
-    "capability", "platforms", "min_tested_version", "max_tested_version",
-    "permissions", "license_note", "health", "access", "version_detection",
+    "name",
+    "kind",
+    "found",
+    "version",
+    "path",
+    "required",
+    "note",
+    "capability",
+    "platforms",
+    "min_tested_version",
+    "max_tested_version",
+    "permissions",
+    "license_note",
+    "health",
+    "access",
+    "version_detection",
 }
 
 
@@ -126,7 +143,7 @@ def test_registry_reports_the_full_field_set_for_a_missing_optional_tool(monkeyp
     assert nmap.capability == "unavailable"
     assert nmap.health == "absent"
     assert nmap.version_detection == "unavailable"
-    assert nmap.note                      # an honest install hint, never empty
+    assert nmap.note  # an honest install hint, never empty
     assert nmap.platforms
     assert nmap.permissions
     assert nmap.license_note
@@ -156,18 +173,14 @@ def test_registry_marks_network_active_tools(monkeypatch) -> None:
 
 
 def test_registry_detects_a_version_when_probing(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}"
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.shutil.which", lambda name: f"/usr/bin/{name}")
 
     class _Done:
         returncode = 0
         stdout = "nmap version 7.95\n"
         stderr = ""
 
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.subprocess.run", lambda *a, **k: _Done()
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.subprocess.run", lambda *a, **k: _Done())
     diags = {d.name: d for d in diagnose_tools(probe_versions=True)}
     assert diags["nmap"].version_detection == "reported"
     assert diags["nmap"].health == "ok"
@@ -208,9 +221,7 @@ def test_report_all_present_has_no_next_step() -> None:
 
 
 def test_diagnostic_to_dict_is_json_serializable() -> None:
-    diag = ToolDiagnostic(
-        name="nmap", kind=BINARY, found=True, version="7.95", path="/usr/bin/nmap"
-    )
+    diag = ToolDiagnostic(name="nmap", kind=BINARY, found=True, version="7.95", path="/usr/bin/nmap")
     payload = diag.to_dict()
     assert payload["name"] == "nmap"
     assert json.loads(json.dumps(payload)) == payload
@@ -229,7 +240,10 @@ def test_diagnostics_payload_has_summary(monkeypatch) -> None:
 def _fake_diags(required_found: bool = True) -> list[ToolDiagnostic]:
     return [
         ToolDiagnostic(
-            "httpx", MODULE, required_found, required=True,
+            "httpx",
+            MODULE,
+            required_found,
+            required=True,
             note="" if required_found else "pip install -e .",
         ),
         ToolDiagnostic("nmap", BINARY, False, note="install nmap"),
@@ -239,9 +253,7 @@ def _fake_diags(required_found: bool = True) -> list[ToolDiagnostic]:
 def test_doctor_command_prints_platform_and_tools(monkeypatch, capsys) -> None:
     from kamkatz import cli
 
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.diagnose_tools", lambda **kwargs: _fake_diags()
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.diagnose_tools", lambda **kwargs: _fake_diags())
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out
     assert "platform" in out
@@ -253,9 +265,7 @@ def test_doctor_command_prints_platform_and_tools(monkeypatch, capsys) -> None:
 def test_doctor_command_exits_nonzero_when_required_missing(monkeypatch, capsys) -> None:
     from kamkatz import cli
 
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.diagnose_tools", lambda **kwargs: _fake_diags(False)
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.diagnose_tools", lambda **kwargs: _fake_diags(False))
     assert cli.main(["doctor"]) == 1
     assert "[MISSING]" in capsys.readouterr().out
 
@@ -263,9 +273,7 @@ def test_doctor_command_exits_nonzero_when_required_missing(monkeypatch, capsys)
 def test_doctor_json_output(monkeypatch, capsys) -> None:
     from kamkatz import cli
 
-    monkeypatch.setattr(
-        "kamkatz.app.diagnostics.diagnose_tools", lambda **kwargs: _fake_diags()
-    )
+    monkeypatch.setattr("kamkatz.app.diagnostics.diagnose_tools", lambda **kwargs: _fake_diags())
     assert cli.main(["doctor", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert set(payload) >= {"platform", "support", "warnings", "tools", "summary"}

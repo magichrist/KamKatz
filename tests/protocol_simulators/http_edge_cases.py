@@ -108,16 +108,12 @@ def tls_failure(kind: str = "self-signed") -> Handler:
 
 # --------------------------------------------------------------------------- payload variants
 def truncated_html() -> httpx.Response:
-    return _response(
-        200, body=b"<html><body><h1>Camera", headers={"Content-Type": "text/html"}
-    )
+    return _response(200, body=b"<html><body><h1>Camera", headers={"Content-Type": "text/html"})
 
 
 def oversized_html(limit: int = MAX_BODY_BYTES) -> httpx.Response:
     body = (b"<p>padding</p>" * ((limit // 14) + 1))[:limit]
-    return _response(
-        200, body=b"<html><body>" + body, headers={"Content-Type": "text/html"}
-    )
+    return _response(200, body=b"<html><body>" + body, headers={"Content-Type": "text/html"})
 
 
 def malformed_xml() -> httpx.Response:

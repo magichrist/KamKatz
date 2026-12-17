@@ -200,9 +200,7 @@ class CaptureSource:
         _require_text(self.interface_id, "interface_id")
         _require_text(self.interface_name, "interface_name")
         _require_text(self.visibility_note, "visibility_note")
-        object.__setattr__(
-            self, "link_type", _require_int(self.link_type, "link_type", minimum=0)
-        )
+        object.__setattr__(self, "link_type", _require_int(self.link_type, "link_type", minimum=0))
         addresses = tuple(self.addresses or ())
         for address in addresses:
             _require_text(address, "address")
@@ -259,9 +257,7 @@ class CaptureLimits:
                 _require_positive_number(self.duration_seconds, "duration_seconds"),
             )
         for label in ("max_bytes", "max_packets", "buffer_bytes"):
-            object.__setattr__(
-                self, label, _require_optional_int(getattr(self, label), label, minimum=1)
-            )
+            object.__setattr__(self, label, _require_optional_int(getattr(self, label), label, minimum=1))
         snaplen = _require_int(self.snaplen, "snaplen", minimum=0)
         if snaplen > MAX_SNAPLEN:
             raise CaptureValidationError(f"snaplen must be <= {MAX_SNAPLEN}")
@@ -269,9 +265,7 @@ class CaptureLimits:
         ring_max = _require_optional_int(self.ring_max_bytes, "ring_max_bytes", minimum=1)
         ring_files = _require_optional_int(self.ring_files, "ring_files", minimum=1)
         if (ring_max is None) != (ring_files is None):
-            raise CaptureValidationError(
-                "ring buffering needs both ring_max_bytes and ring_files"
-            )
+            raise CaptureValidationError("ring buffering needs both ring_max_bytes and ring_files")
         object.__setattr__(self, "ring_max_bytes", ring_max)
         object.__setattr__(self, "ring_files", ring_files)
         object.__setattr__(

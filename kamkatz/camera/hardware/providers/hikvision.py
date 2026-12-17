@@ -268,9 +268,7 @@ class HikvisionProvider(HttpVendorProvider):
         if pan == 0.0 and tilt == 0.0 and zoom == 0.0:
             return ValidationResult.reject("zero-speed movement is a no-op; use ptz-stop")
         if not 0 < duration <= MAX_MOVE_DURATION:
-            return ValidationResult.reject(
-                f"duration must be in (0, {MAX_MOVE_DURATION:g}] seconds"
-            )
+            return ValidationResult.reject(f"duration must be in (0, {MAX_MOVE_DURATION:g}] seconds")
         return ValidationResult(
             allowed=True,
             reason="validated",
@@ -317,9 +315,7 @@ class HikvisionProvider(HttpVendorProvider):
             await self._sleep(float(value["duration"]))
         finally:
             if moved:
-                await self._request(
-                    "PUT", PTZ_CONTINUOUS_PATH, body=_ptz_stop_body(), operation="stop:ptz"
-                )
+                await self._request("PUT", PTZ_CONTINUOUS_PATH, body=_ptz_stop_body(), operation="stop:ptz")
         after = await self.read_state(CAPABILITY_PTZ)
         return OperationResult(
             outcome=OperationOutcome.ACCEPTED,
@@ -366,6 +362,4 @@ class HikvisionProvider(HttpVendorProvider):
     async def stop_operation(self, capability_id: str | None = None) -> None:
         if capability_id not in (None, CAPABILITY_PTZ, CAPABILITY_PTZ_STOP):
             return
-        await self._request(
-            "PUT", PTZ_CONTINUOUS_PATH, body=_ptz_stop_body(), operation="stop:ptz"
-        )
+        await self._request("PUT", PTZ_CONTINUOUS_PATH, body=_ptz_stop_body(), operation="stop:ptz")

@@ -110,7 +110,7 @@ def test_detect_app_style_paths_considered() -> None:
         ({"www-authenticate": 'Basic realm="cam"'}, "", True),
         ({}, "<html>please login</html>", True),
         ({}, "<html>sign in here</html>", True),
-        ({}, '<form><input type=password></form>', True),
+        ({}, "<form><input type=password></form>", True),
         ({}, "<html>welcome to the camera</html>", False),
     ],
 )
@@ -163,9 +163,7 @@ async def test_fetch_redirects_follows_only_in_scope_chain() -> None:
     in_scope = _scope()
     policy = ScopePolicy(in_scope)
     replies = {
-        "http://192.168.1.1:80/": _FakeResponse(
-            302, {"location": "http://192.168.1.1:80/login"}
-        ),
+        "http://192.168.1.1:80/": _FakeResponse(302, {"location": "http://192.168.1.1:80/login"}),
         "http://192.168.1.1:80/login": _FakeResponse(200, {}, b"login"),
     }
     probe = _FakeProbe(replies)
@@ -183,9 +181,7 @@ async def test_fetch_redirects_stops_at_out_of_scope_hop() -> None:
     in_scope = _scope(authorized=["192.168.1.0/29"])  # 10.0.0.1 out of scope
     policy = ScopePolicy(in_scope)
     replies = {
-        "http://192.168.1.1:80/": _FakeResponse(
-            302, {"location": "http://10.0.0.1:80/exfil"}
-        ),
+        "http://192.168.1.1:80/": _FakeResponse(302, {"location": "http://10.0.0.1:80/exfil"}),
     }
     probe = _FakeProbe(replies)
     resp, chain = await _fetch_with_redirects(probe, "http://192.168.1.1:80/", policy=policy)

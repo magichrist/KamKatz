@@ -29,9 +29,20 @@ FAMILIES = (
 
 #: Families that existed before the integration and must keep working.
 EXISTING_FAMILIES = (
-    "scan", "assess", "discover", "inspect", "profile", "checks",
-    "protocols", "vendors", "firmware", "msf", "integrations",
-    "doctor", "version", "config",
+    "scan",
+    "assess",
+    "discover",
+    "inspect",
+    "profile",
+    "checks",
+    "protocols",
+    "vendors",
+    "firmware",
+    "msf",
+    "integrations",
+    "doctor",
+    "version",
+    "config",
 )
 
 
@@ -54,9 +65,7 @@ def test_family_help_shows_its_own_usage(family: str, capsys: pytest.CaptureFixt
 
 
 @pytest.mark.parametrize("family", [name for name in FAMILIES])
-def test_family_name_is_never_treated_as_a_target(
-    family: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_family_name_is_never_treated_as_a_target(family: str, monkeypatch: pytest.MonkeyPatch) -> None:
     from kamkatz import cli as cli_module
 
     def _scanned_as_target(*_args, **_kwargs):

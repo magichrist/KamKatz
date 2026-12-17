@@ -26,9 +26,7 @@ EXECUTABLE = "/usr/bin/dumpcap"
 
 def _request(tmp_path, *, limits: CaptureLimits | None = None, expression="tcp port 554"):
     return CaptureRequest(
-        source=CaptureSource(
-            type=CaptureSourceType.INTERFACE, interface_name="eth0", link_type=1
-        ),
+        source=CaptureSource(type=CaptureSourceType.INTERFACE, interface_name="eth0", link_type=1),
         output_path=tmp_path / "captures" / "camera.pcapng",
         filter=CaptureFilter(expression=expression),
         limits=limits or CaptureLimits(),
@@ -195,9 +193,7 @@ def test_start_raises_when_process_exits_immediately(monkeypatch, tmp_path):
 
 
 def test_stop_escalates_sigterm_to_sigkill(monkeypatch, tmp_path):
-    process = FakeProcess(
-        wait_effects=[subprocess.TimeoutExpired("dumpcap", 1), 0]
-    )
+    process = FakeProcess(wait_effects=[subprocess.TimeoutExpired("dumpcap", 1), 0])
     backend = DumpcapBackend(executable=EXECUTABLE, stop_grace_seconds=0.01)
     backend._process = process
     result = backend.stop()

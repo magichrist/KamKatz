@@ -105,9 +105,7 @@ async def test_standard_media_profile_shape_is_not_overclaimed() -> None:
 async def test_inspect_device_with_credentials_reads_stream_uris() -> None:
     sim = ONVIFSimulator(require_auth=False, media_profiles_flat=True)
     adapter = ONVIFAdapter(probe=sim.http_probe())
-    result = await adapter.inspect_device(
-        "127.0.0.1", 80, credentials=(sim.username, sim.password)
-    )
+    result = await adapter.inspect_device("127.0.0.1", 80, credentials=(sim.username, sim.password))
     assert result.stream_uris
     assert all(uri.startswith("rtsp://") for uri in result.stream_uris)
     assert result.snapshot_uris
@@ -124,9 +122,7 @@ async def test_auth_required_device_is_not_located_anonymously() -> None:
 async def test_inspect_xaddr_authenticates_with_password_digest() -> None:
     sim = ONVIFSimulator(require_auth=True, media_profiles_flat=True)
     adapter = ONVIFAdapter(probe=sim.http_probe())
-    result = await adapter.inspect_xaddr(
-        sim.services["device"], credentials=(sim.username, sim.password)
-    )
+    result = await adapter.inspect_xaddr(sim.services["device"], credentials=(sim.username, sim.password))
     # Device information is queried anonymously first, so it stays empty on an
     # auth-required device; the credentialed media call proves digest auth works.
     assert result.device_info.model == ""
@@ -136,9 +132,7 @@ async def test_inspect_xaddr_authenticates_with_password_digest() -> None:
 async def test_wrong_credentials_never_confirm() -> None:
     sim = ONVIFSimulator(require_auth=True, media_profiles_flat=True)
     adapter = ONVIFAdapter(probe=sim.http_probe())
-    result = await adapter.inspect_xaddr(
-        sim.services["device"], credentials=(sim.username, "wrong-password")
-    )
+    result = await adapter.inspect_xaddr(sim.services["device"], credentials=(sim.username, "wrong-password"))
     assert result.device_info.model == ""
     assert result.profiles == []
     assert result.ptz.capabilities == {}
@@ -200,10 +194,7 @@ async def test_slow_send_and_raising_probe_never_crash() -> None:
 def test_ws_username_token_password_digest_roundtrip() -> None:
     sim = ONVIFSimulator()
     header = sim.wssec_header()
-    envelope = (
-        '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">'
-        f"{header}<s:Body/></s:Envelope>"
-    )
+    envelope = f'<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">{header}<s:Body/></s:Envelope>'
     assert sim.verify_wssec(envelope)
     assert not sim.verify_wssec(envelope, "wrong-password")
 

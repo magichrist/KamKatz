@@ -61,9 +61,7 @@ def test_limits_are_bounded() -> None:
 def test_egress_requires_an_allowlist() -> None:
     errors = validate_policy(SandboxPolicy(no_internet_egress=False))
     assert any("egress" in error for error in errors)
-    assert validate_policy(
-        SandboxPolicy(no_internet_egress=False, allowed_destinations=["10.0.0.1"])
-    ) == []
+    assert validate_policy(SandboxPolicy(no_internet_egress=False, allowed_destinations=["10.0.0.1"])) == []
 
 
 def test_wildcard_destinations_are_rejected() -> None:
@@ -105,23 +103,18 @@ def test_build_command_is_a_list_of_sandbox_flags() -> None:
     assert isinstance(command, list)
     assert command[0] == "podman"
     assert command[1] == "run"
-    for flag in ("--rm", "--read-only", "--cap-drop", "--security-opt", "--pids-limit",
-                 "--memory", "--cpus"):
+    for flag in ("--rm", "--read-only", "--cap-drop", "--security-opt", "--pids-limit", "--memory", "--cpus"):
         assert flag in command
     assert "ALL" in command
     assert "no-new-privileges" in command
-    assert command[
-        command.index("--network") : command.index("--network") + 2
-    ] == ["--network", "none"]
+    assert command[command.index("--network") : command.index("--network") + 2] == ["--network", "none"]
     assert SANDBOX_IMAGE in command
     assert any(entry.startswith("KAMKATZ_TIME_LIMIT=") for entry in command)
     assert any(entry.startswith("KAMKATZ_ARTIFACT_ID=demo-poc") for entry in command)
 
 
 def test_build_command_uses_the_restricted_network_with_allowlist() -> None:
-    command = build_command(
-        _artifact(["10.0.0.1"]), SandboxPolicy(allowed_destinations=["10.0.0.1"])
-    )
+    command = build_command(_artifact(["10.0.0.1"]), SandboxPolicy(allowed_destinations=["10.0.0.1"]))
     index = command.index("--network")
     assert command[index + 1] == "kamkatz-sandbox"
     assert any(entry == "KAMKATZ_ALLOWED_DESTINATIONS=10.0.0.1" for entry in command)

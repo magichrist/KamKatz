@@ -102,9 +102,7 @@ def module_info(
     """
     if isinstance(module, str):
         if catalogue is None:
-            raise ModuleNotFound(
-                f"cannot resolve module {module!r} without a catalogue"
-            )
+            raise ModuleNotFound(f"cannot resolve module {module!r} without a catalogue")
         found = catalogue.find(module)
         if found is None:
             raise ModuleNotFound(f"no module matching {module!r} in the catalogue")

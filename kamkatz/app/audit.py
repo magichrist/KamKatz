@@ -208,9 +208,7 @@ class AuditLog:
         if not isinstance(event, AuditEvent):
             raise AuditValidationError("only AuditEvent values can be appended")
         if event.sequence != self.next_sequence:
-            raise AuditChainError(
-                f"expected sequence {self.next_sequence}, got {event.sequence}"
-            )
+            raise AuditChainError(f"expected sequence {self.next_sequence}, got {event.sequence}")
         stored = AuditEvent(
             run_id=event.run_id,
             sequence=event.sequence,

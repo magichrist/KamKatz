@@ -58,7 +58,7 @@ def pseudonymize(kind: str, value: str) -> str:
         return ""
     prefix = f"{kind}:"
     if text.startswith(prefix) and len(text) == len(prefix) + 16:
-        suffix = text[len(prefix):]
+        suffix = text[len(prefix) :]
         if all(char in "0123456789abcdef" for char in suffix):
             return text
     digest = hashlib.sha256(f"{kind}:{text}".encode()).hexdigest()[:16]
@@ -316,18 +316,11 @@ def identity_verdict(left: AssetSnapshot, right: AssetSnapshot) -> IdentityVerdi
         before, after = left_id.get(name), right_id.get(name)
         if before and after and before != after:
             return IdentityVerdict.DISTINCT
-    if any(
-        left_id.get(name) and left_id.get(name) == right_id.get(name)
-        for name in STRONG_IDENTIFIERS
-    ):
+    if any(left_id.get(name) and left_id.get(name) == right_id.get(name) for name in STRONG_IDENTIFIERS):
         return IdentityVerdict.SAME
-    if any(
-        left_id.get(name) and left_id.get(name) == right_id.get(name)
-        for name in WEAK_IDENTIFIERS
-    ):
+    if any(left_id.get(name) and left_id.get(name) == right_id.get(name) for name in WEAK_IDENTIFIERS):
         return IdentityVerdict.AMBIGUOUS
     return IdentityVerdict.DISTINCT
-
 
 
 def _snapshot_content(snapshot: AssetSnapshot) -> dict[str, Any]:
@@ -483,9 +476,7 @@ class AssetHistory:
             )
             if newest_alias is not None and newest_alias > last.timestamp:
                 return "moved"
-        previous = next(
-            (snapshot for snapshot in reversed(snapshots[:-1]) if not snapshot.is_retired), None
-        )
+        previous = next((snapshot for snapshot in reversed(snapshots[:-1]) if not snapshot.is_retired), None)
         if previous is None:
             return "new"
         if self._field_changes(previous, last):
@@ -549,7 +540,6 @@ class AssetHistory:
                     component.add(other)
                     frontier.append(other)
         return min(component)
-
 
     # ------------------------------------------------------------------ persistence
     def to_document(self) -> dict[str, Any]:

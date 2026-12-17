@@ -31,8 +31,19 @@ _BROWSE_TYPES = (
 
 #: mDNS hints that a service instance may be a camera (needs corroboration).
 _CAMERA_HINTS = (
-    "cam", "ipc", "camera", "axis", "hikvision", "dahua", "hanwha",
-    "bosch", "sony", "panasonic", "reolink", "foscam", "uniview",
+    "cam",
+    "ipc",
+    "camera",
+    "axis",
+    "hikvision",
+    "dahua",
+    "hanwha",
+    "bosch",
+    "sony",
+    "panasonic",
+    "reolink",
+    "foscam",
+    "uniview",
 )
 
 
@@ -93,15 +104,15 @@ def _parse_mdns(data: bytes, host: str, port: int) -> list[mDNSService]:
         return []
     answers = _parse_answers(data, offset, ancount)
     # Build service instances from PTR/SRV/TXT answer triples.
-    srv: dict[str, tuple[str, int]] = {}   # instance -> (target, port)
-    txt: dict[str, dict[str, str]] = {}    # instance -> txt
+    srv: dict[str, tuple[str, int]] = {}  # instance -> (target, port)
+    txt: dict[str, dict[str, str]] = {}  # instance -> txt
     ptr_targets: list[str] = []
     for answer in answers:
-        if answer["type"] == 12:   # PTR
+        if answer["type"] == 12:  # PTR
             ptr_targets.append(answer["rdata"])
-        elif answer["type"] == 33: # SRV
+        elif answer["type"] == 33:  # SRV
             srv[answer["name"]] = (answer["target"], answer["port"])
-        elif answer["type"] == 16: # TXT
+        elif answer["type"] == 16:  # TXT
             txt[answer["name"]] = answer["txt"]
     for target in ptr_targets:
         target_host, target_port = srv.get(target, ("", 0))
@@ -139,7 +150,7 @@ def _dns_name(data: bytes, offset: int) -> tuple[str, int] | None:
                 return None
             if not jumped:
                 next_offset = offset + 2
-            pointer = int.from_bytes(data[offset:offset + 2], "big") & 0x3FFF
+            pointer = int.from_bytes(data[offset : offset + 2], "big") & 0x3FFF
             if pointer in seen:
                 return None
             seen.add(pointer)
@@ -153,7 +164,7 @@ def _dns_name(data: bytes, offset: int) -> tuple[str, int] | None:
         offset += 1
         if offset + length > len(data):
             return None
-        parts.append(data[offset:offset + length].decode("utf-8", errors="replace"))
+        parts.append(data[offset : offset + length].decode("utf-8", errors="replace"))
         offset += length
 
 
@@ -179,24 +190,27 @@ def _parse_answers(data: bytes, offset: int, count: int) -> list[dict[str, Any]]
         offset = name[1]
         if offset + 10 > len(data):
             break
-        atype = int.from_bytes(data[offset:offset + 2], "big")
-        aclass = int.from_bytes(data[offset + 2:offset + 4], "big")
-        ttl = int.from_bytes(data[offset + 4:offset + 8], "big")
-        rdlength = int.from_bytes(data[offset + 8:offset + 10], "big")
+        atype = int.from_bytes(data[offset : offset + 2], "big")
+        aclass = int.from_bytes(data[offset + 2 : offset + 4], "big")
+        ttl = int.from_bytes(data[offset + 4 : offset + 8], "big")
+        rdlength = int.from_bytes(data[offset + 8 : offset + 10], "big")
         offset += 10
         rdata_start = offset
         offset += rdlength
         answer: dict[str, Any] = {
-            "name": name[0], "type": atype, "class": aclass, "ttl": ttl,
+            "name": name[0],
+            "type": atype,
+            "class": aclass,
+            "ttl": ttl,
         }
         if atype == 12 and rdata_start + rdlength <= len(data):
             ptr = _dns_name(data, rdata_start)
             answer["rdata"] = ptr[0] if ptr else ""
         elif atype == 33 and rdata_start + rdlength <= len(data):
             base = rdata_start
-            answer["priority"] = int.from_bytes(data[base:base + 2], "big")
-            answer["weight"] = int.from_bytes(data[base + 2:base + 4], "big")
-            answer["port"] = int.from_bytes(data[base + 4:base + 6], "big")
+            answer["priority"] = int.from_bytes(data[base : base + 2], "big")
+            answer["weight"] = int.from_bytes(data[base + 2 : base + 4], "big")
+            answer["port"] = int.from_bytes(data[base + 4 : base + 6], "big")
             target = _dns_name(data, base + 6)
             answer["target"] = target[0] if target else ""
         elif atype == 16 and rdata_start + rdlength <= len(data):
@@ -215,7 +229,7 @@ def _parse_txt(data: bytes, offset: int, length: int) -> dict[str, str]:
         offset += 1
         if offset + n > end:
             break
-        text = data[offset:offset + n].decode("utf-8", errors="replace")
+        text = data[offset : offset + n].decode("utf-8", errors="replace")
         offset += n
         if "=" in text:
             key, _, value = text.partition("=")
@@ -233,9 +247,9 @@ def _browse_query(service_type: str) -> bytes:
         parts += bytes([len(label)]) + label.encode()
     parts += b"\x00"
     header = (
-        b"\x00\x00"        # id
-        b"\x00\x00"        # flags: standard query
-        b"\x00\x01"        # qdcount
+        b"\x00\x00"  # id
+        b"\x00\x00"  # flags: standard query
+        b"\x00\x01"  # qdcount
         b"\x00\x00\x00\x00\x00\x00"
     )
     return header + parts + b"\x00\x0c" + b"\x00\x01"  # QTYPE=PTR, QCLASS=IN

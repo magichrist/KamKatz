@@ -53,7 +53,7 @@ def device_line(console: Console, result_device: object) -> None:
     worst = Text(sev.value.upper(), style=SEVERITY_STYLE.get(sev, ""))
     console.print(
         f"[bold]{d.host}[/bold]  {vendor}"
-        + (f" {d.model}" if getattr(d, 'model', '') else "")
+        + (f" {d.model}" if getattr(d, "model", "") else "")
         + f"  [dim]ports {ports}[/dim]  ",
         worst,
         f"[dim]{len(getattr(d, 'findings', []))} finding(s)[/dim]",
@@ -124,8 +124,11 @@ def credentials_table(console: Console, result: ScanResult) -> None:
     table.add_column("how")
     for host, c in rows:
         table.add_row(
-            host, f"{c.service}{':' + str(c.port) if c.port else ''}",
-            c.username, c.password or "<empty>", c.note,
+            host,
+            f"{c.service}{':' + str(c.port) if c.port else ''}",
+            c.username,
+            c.password or "<empty>",
+            c.note,
         )
     console.print()
     console.print(table)

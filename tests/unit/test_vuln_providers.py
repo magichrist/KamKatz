@@ -37,9 +37,7 @@ NVD_PAYLOAD = {
                         }
                     ]
                 },
-                "references": [
-                    {"url": "https://nvd.nist.gov/vuln/detail/CVE-2021-12345", "tags": []}
-                ],
+                "references": [{"url": "https://nvd.nist.gov/vuln/detail/CVE-2021-12345", "tags": []}],
             }
         }
     ]
@@ -74,9 +72,7 @@ class LocalProvider:
         self.searched = 0
 
     def health(self) -> ProviderHealth:
-        return ProviderHealth(
-            name=self.name, available=True, data_mode="local", capabilities=("search",)
-        )
+        return ProviderHealth(name=self.name, available=True, data_mode="local", capabilities=("search",))
 
     def search(self, query: VulnerabilityQuery) -> list[VulnerabilityRecord]:
         self.searched += 1

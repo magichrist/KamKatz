@@ -27,9 +27,7 @@ def _make_framework(root: Path, version: str | None = "6.4.19-dev") -> Path:
     if version is not None:
         version_file = root / "lib" / "msf" / "core" / "version.rb"
         version_file.parent.mkdir(parents=True)
-        version_file.write_text(
-            f"module Msf\n  VERSION = '{version}'\nend\n", encoding="utf-8"
-        )
+        version_file.write_text(f"module Msf\n  VERSION = '{version}'\nend\n", encoding="utf-8")
     return root
 
 
@@ -107,9 +105,7 @@ def test_discover_reads_gem_install_from_home(tmp_path: Path) -> None:
 
 def _tree_snapshot(root: Path) -> list[tuple[str, int]]:
     return sorted(
-        (path.relative_to(root).as_posix(), path.stat().st_size)
-        for path in root.rglob("*")
-        if path.is_file()
+        (path.relative_to(root).as_posix(), path.stat().st_size) for path in root.rglob("*") if path.is_file()
     )
 
 
@@ -136,9 +132,7 @@ def test_version_from_VERSION_file(tmp_path: Path) -> None:
 def test_version_from_major_minor_patch_constants(tmp_path: Path) -> None:
     version_file = tmp_path / "lib" / "msf" / "core" / "version.rb"
     version_file.parent.mkdir(parents=True)
-    version_file.write_text(
-        "module Msf\n  MAJOR = 4\n  MINOR = 11\n  PATCH = 6\nend\n", encoding="utf-8"
-    )
+    version_file.write_text("module Msf\n  MAJOR = 4\n  MINOR = 11\n  PATCH = 6\nend\n", encoding="utf-8")
     assert read_framework_version(tmp_path) == "4.11.6"
 
 
@@ -148,9 +142,7 @@ def test_version_unknown_is_none(tmp_path: Path) -> None:
 
 # ------------------------------------------------------------------ RPC endpoint
 def test_rpc_endpoint_from_environment(tmp_path: Path) -> None:
-    endpoint = detect_rpc_endpoint(
-        home=tmp_path, env={"MSF_RPC_HOST": "127.0.0.1", "MSF_RPC_PORT": "55553"}
-    )
+    endpoint = detect_rpc_endpoint(home=tmp_path, env={"MSF_RPC_HOST": "127.0.0.1", "MSF_RPC_PORT": "55553"})
     assert endpoint == "https://127.0.0.1:55553"
 
 
@@ -166,8 +158,7 @@ def test_rpc_endpoint_from_rc_file_never_reads_password(tmp_path: Path) -> None:
     rc_file = tmp_path / "msf4" / "msfconsole.rc"
     rc_file.parent.mkdir(parents=True)
     rc_file.write_text(
-        "load msgrpc ServerHost=10.0.0.5 ServerPort=55553 User=msf "
-        "Pass=supersecret SSL=true\n",
+        "load msgrpc ServerHost=10.0.0.5 ServerPort=55553 User=msf Pass=supersecret SSL=true\n",
         encoding="utf-8",
     )
     endpoint = detect_rpc_endpoint(home=tmp_path, env={})

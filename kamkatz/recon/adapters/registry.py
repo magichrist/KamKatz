@@ -409,9 +409,7 @@ class HttpVendorAdapter(VendorAdapter):
             "auth_challenge": "WWW-Authenticate header",
             "fingerprint": "weighted vendor markers",
             "endpoints": {
-                endpoint.purpose: endpoint.path
-                for endpoint in cls.endpoints
-                if endpoint.documented
+                endpoint.purpose: endpoint.path for endpoint in cls.endpoints if endpoint.documented
             },
             "stream_uri": "unknown",
             "snapshot_uri": "unknown",

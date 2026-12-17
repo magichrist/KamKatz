@@ -26,9 +26,7 @@ _CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 _CWE_RE = re.compile(r"^CWE-\d+$")
 _ENTRY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_CVSS2_VECTOR_RE = re.compile(
-    r"^AV:[LAN]/AC:[LMH]/Au:[MSN]/C:[NPI]/I:[NPI]/A:[NPI]"
-)
+_CVSS2_VECTOR_RE = re.compile(r"^AV:[LAN]/AC:[LMH]/Au:[MSN]/C:[NPI]/I:[NPI]/A:[NPI]")
 
 
 def validate_entry(entry: VulnerabilityEntry) -> list[str]:
@@ -40,9 +38,7 @@ def validate_entry(entry: VulnerabilityEntry) -> list[str]:
         errors.append(f"entry_id {entry.entry_id!r} is not a lowercase slug")
     if entry.schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         supported = ", ".join(sorted(SUPPORTED_SCHEMA_VERSIONS))
-        errors.append(
-            f"unsupported schema_version {entry.schema_version!r} (supported: {supported})"
-        )
+        errors.append(f"unsupported schema_version {entry.schema_version!r} (supported: {supported})")
     if not entry.title.strip():
         errors.append("title is empty")
     if not isinstance(entry.severity, Severity):
@@ -91,7 +87,7 @@ def _validate_cvss(score: CVSSScore, index: int) -> list[str]:
         expected = f"CVSS:{score.version}/"
         if not vector.startswith(expected):
             errors.append(f"{prefix}: vector does not start with {expected!r}")
-        elif "/" not in vector[len(expected):]:
+        elif "/" not in vector[len(expected) :]:
             errors.append(f"{prefix}: vector has no metrics")
     return errors
 
@@ -106,17 +102,11 @@ def _validate_product(product: AffectedProduct, index: int) -> list[str]:
         return errors
     low, high, fixed = rng.affected_from, rng.affected_to, rng.fixed_from
     if low is not None and high is not None and low.sort_key() > high.sort_key():
-        errors.append(
-            f"{prefix}: affected_from {low.display} is after affected_to {high.display}"
-        )
+        errors.append(f"{prefix}: affected_from {low.display} is after affected_to {high.display}")
     if fixed is not None and high is not None and fixed.sort_key() <= high.sort_key():
-        errors.append(
-            f"{prefix}: fixed_from {fixed.display} must be after affected_to {high.display}"
-        )
+        errors.append(f"{prefix}: fixed_from {fixed.display} must be after affected_to {high.display}")
     if fixed is not None and low is not None and fixed.sort_key() <= low.sort_key():
-        errors.append(
-            f"{prefix}: fixed_from {fixed.display} must be after affected_from {low.display}"
-        )
+        errors.append(f"{prefix}: fixed_from {fixed.display} must be after affected_from {low.display}")
     return errors
 
 

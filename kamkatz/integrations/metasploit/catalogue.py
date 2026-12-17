@@ -128,9 +128,7 @@ class ModuleCatalogue:
                 continue
             if port is not None and port not in module.ports:
                 continue
-            if platform and platform.strip().lower() not in {
-                item.lower() for item in module.platforms
-            }:
+            if platform and platform.strip().lower() not in {item.lower() for item in module.platforms}:
                 continue
             if rank and (module.rank or "").lower() != rank.strip().lower():
                 continue
@@ -141,9 +139,7 @@ class ModuleCatalogue:
             if text and text.strip().lower() not in haystack:
                 continue
             results.append(module)
-        return sorted(
-            results, key=lambda module: (-module.relevance_score, module.module_path)
-        )
+        return sorted(results, key=lambda module: (-module.relevance_score, module.module_path))
 
     @staticmethod
     def _matches_cve(module: ModuleMetadata, cve: str) -> bool:
@@ -215,9 +211,7 @@ class ModuleCatalogue:
         if file.suffix == "":
             file = file.with_suffix(_CATALOGUE_SUFFIX)
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(
-            json.dumps(self.to_dict(), indent=2) + "\n", encoding="utf-8"
-        )
+        file.write_text(json.dumps(self.to_dict(), indent=2) + "\n", encoding="utf-8")
         return file
 
     @classmethod

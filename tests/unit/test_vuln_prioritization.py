@@ -25,12 +25,8 @@ NOW = datetime(2024, 1, 10, tzinfo=timezone.utc)
 
 # --------------------------------------------------------------- freshness
 def test_freshness_fresh_stale_and_missing() -> None:
-    fresh = assess_freshness(
-        "2024-01-09T00:00:00Z", now=NOW, max_age_seconds=7 * 86400, label="EPSS"
-    )
-    stale = assess_freshness(
-        "2024-01-01T00:00:00Z", now=NOW, max_age_seconds=7 * 86400, label="EPSS"
-    )
+    fresh = assess_freshness("2024-01-09T00:00:00Z", now=NOW, max_age_seconds=7 * 86400, label="EPSS")
+    stale = assess_freshness("2024-01-01T00:00:00Z", now=NOW, max_age_seconds=7 * 86400, label="EPSS")
     missing = assess_freshness("", now=NOW, label="KEV")
     assert fresh.status.value == "fresh"
     assert stale.status.value == "stale"
@@ -213,9 +209,7 @@ def test_prioritization_input_from_finding() -> None:
     from kamkatz.vuln.matching import AdvisorySpec, AssetSpec, run_staged_match
 
     asset = AssetSpec(asset_id="10.0.0.5", vendor="ACME", model="ACME-100")
-    advisory = AdvisorySpec(
-        advisory_id="adv-1", cve="CVE-2021-12345", vendor="ACME", models=("ACME-100",)
-    )
+    advisory = AdvisorySpec(advisory_id="adv-1", cve="CVE-2021-12345", vendor="ACME", models=("ACME-100",))
     finding = build_finding(
         run_staged_match(asset, advisory),
         advisory,

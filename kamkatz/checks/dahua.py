@@ -93,8 +93,11 @@ async def dahua_auth_bypass(ctx: CheckContext) -> list[Finding]:
                 "id": 1,
                 "session": 0,
             }
-            resp = await ctx.probe.post(base + "/RPC2_Login", content=json.dumps(payload).encode(),
-                                        headers={"Content-Type": "application/json"})
+            resp = await ctx.probe.post(
+                base + "/RPC2_Login",
+                content=json.dumps(payload).encode(),
+                headers={"Content-Type": "application/json"},
+            )
             if resp is None or resp.status_code != 200:
                 continue
             try:

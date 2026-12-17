@@ -140,9 +140,7 @@ def test_out_of_scope_target_is_refused():
 
 def test_each_run_uses_a_fresh_session():
     connector = _Connector()
-    service = SemanticReplayService(
-        scope=_scope_policy(), connector=connector, id_factory=_counter_factory()
-    )
+    service = SemanticReplayService(scope=_scope_policy(), connector=connector, id_factory=_counter_factory())
     first = service.run(_transaction(), target="127.0.0.1", port=80)
     second = service.run(_transaction(), target="127.0.0.1", port=80)
     assert len(connector.sessions) == 2
@@ -155,9 +153,7 @@ def test_each_run_uses_a_fresh_session():
 
 def test_reused_session_id_is_rejected():
     connector = _Connector(session_ids=("same", "same"))
-    service = SemanticReplayService(
-        scope=_scope_policy(), connector=connector, id_factory=_counter_factory()
-    )
+    service = SemanticReplayService(scope=_scope_policy(), connector=connector, id_factory=_counter_factory())
     service.run(_transaction(), target="127.0.0.1", port=80)
     with pytest.raises(SemanticReplayError, match="fresh session"):
         service.run(_transaction(), target="127.0.0.1", port=80)
@@ -193,9 +189,7 @@ def test_regenerated_fields_replace_stale_values_and_are_recorded():
 
 def test_approved_field_allowlist_is_enforced():
     with pytest.raises(ReplayValidationError):
-        _transaction(
-            fields=(SemanticField("FirmwareVersion", FieldDisposition.RETAINED, "1.2.3"),)
-        )
+        _transaction(fields=(SemanticField("FirmwareVersion", FieldDisposition.RETAINED, "1.2.3"),))
 
 
 def test_credential_reference_is_resolved_in_memory_only():
@@ -214,18 +208,14 @@ def test_credential_reference_is_resolved_in_memory_only():
     assert outcome.credential_reference == "cam-01"
     assert "s3cret-value" not in json.dumps(outcome.to_dict())
     with pytest.raises(SemanticReplayError, match="credential reference"):
-        SemanticReplayService(
-            scope=_scope_policy(), vault=_Vault({}), connector=_Connector()
-        ).run(
+        SemanticReplayService(scope=_scope_policy(), vault=_Vault({}), connector=_Connector()).run(
             _transaction(), target="127.0.0.1", port=80, credential_reference="missing"
         )
 
 
 def test_simulator_connector_runs_without_a_network():
     simulator = SimulatorConnector(id_factory=_counter_factory())
-    service = SemanticReplayService(
-        scope=_scope_policy(), connector=simulator, id_factory=_counter_factory()
-    )
+    service = SemanticReplayService(scope=_scope_policy(), connector=simulator, id_factory=_counter_factory())
     outcome = service.run(_transaction(), target="127.0.0.1", port=80)
     assert outcome.accepted is True
     assert len(simulator.sessions) == 1
@@ -253,9 +243,7 @@ def test_connector_is_required():
 
 def _pinned_run():
     simulator = SimulatorConnector(id_factory=_counter_factory())
-    service = SemanticReplayService(
-        scope=_scope_policy(), connector=simulator, id_factory=_counter_factory()
-    )
+    service = SemanticReplayService(scope=_scope_policy(), connector=simulator, id_factory=_counter_factory())
     return service.run(_transaction(), target="127.0.0.1", port=80)
 
 

@@ -21,12 +21,20 @@ def _finding(**overrides: object) -> Finding:
 
 
 def test_same_cve_is_merged_across_sources() -> None:
-    check = _finding(source="hikvision-auth-bypass", cve=["CVE-2017-7921"],
-                     confidence=Confidence.CONFIRMED, severity=Severity.CRITICAL,
-                     evidence="unauthenticated user database read")
-    template = _finding(source="template", cve=["cve-2017-7921"],
-                        confidence=Confidence.LIKELY, severity=Severity.HIGH,
-                        extra={"template_id": "CVE-2017-7921"})
+    check = _finding(
+        source="hikvision-auth-bypass",
+        cve=["CVE-2017-7921"],
+        confidence=Confidence.CONFIRMED,
+        severity=Severity.CRITICAL,
+        evidence="unauthenticated user database read",
+    )
+    template = _finding(
+        source="template",
+        cve=["cve-2017-7921"],
+        confidence=Confidence.LIKELY,
+        severity=Severity.HIGH,
+        extra={"template_id": "CVE-2017-7921"},
+    )
     out = deduplicate_findings([check, template])
     assert len(out) == 1
     assert out[0].source == "hikvision-auth-bypass"
@@ -43,8 +51,13 @@ def test_same_source_is_merged_without_a_cve() -> None:
 
 def test_confirmed_wins_over_more_severe_unconfirmed() -> None:
     unconfirmed = _finding(confidence=Confidence.POSSIBLE, severity=Severity.CRITICAL, cve=["CVE-1"])
-    confirmed = _finding(confidence=Confidence.CONFIRMED, severity=Severity.LOW, cve=["CVE-1"],
-                         evidence="proven", source="other")
+    confirmed = _finding(
+        confidence=Confidence.CONFIRMED,
+        severity=Severity.LOW,
+        cve=["CVE-1"],
+        evidence="proven",
+        source="other",
+    )
     out = deduplicate_findings([unconfirmed, confirmed])
     assert len(out) == 1
     assert out[0].confidence is Confidence.CONFIRMED
@@ -108,10 +121,12 @@ def test_inputs_are_not_mutated() -> None:
 
 def test_output_is_sorted_by_severity_then_confirmed() -> None:
     low = _finding(title="low", severity=Severity.LOW, source="check-low")
-    high_possible = _finding(title="high-possible", severity=Severity.HIGH,
-                            confidence=Confidence.POSSIBLE, source="check-hp")
-    high_confirmed = _finding(title="high-confirmed", severity=Severity.HIGH,
-                              confidence=Confidence.CONFIRMED, source="check-hc")
+    high_possible = _finding(
+        title="high-possible", severity=Severity.HIGH, confidence=Confidence.POSSIBLE, source="check-hp"
+    )
+    high_confirmed = _finding(
+        title="high-confirmed", severity=Severity.HIGH, confidence=Confidence.CONFIRMED, source="check-hc"
+    )
     out = deduplicate_findings([low, high_possible, high_confirmed])
     assert [f.title for f in out] == ["high-confirmed", "high-possible", "low"]
 

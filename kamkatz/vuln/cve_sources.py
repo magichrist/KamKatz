@@ -20,10 +20,7 @@ import httpx
 from .models import CVSSScore, Reference, VulnerabilityEntry
 
 NVD_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-KEV_URL = (
-    "https://www.cisa.gov/sites/default/files/feeds/"
-    "known_exploited_vulnerabilities.json"
-)
+KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 
 #: NVD metric blocks in preference order, with the CVSS version each carries.
 _METRIC_BLOCKS: tuple[tuple[str, str], ...] = (
@@ -76,9 +73,7 @@ class NVDClient:
             return cached
         try:
             headers = {"apiKey": self.api_key} if self.api_key else {}
-            with httpx.Client(
-                transport=self.transport, timeout=self.timeout, trust_env=False
-            ) as client:
+            with httpx.Client(transport=self.transport, timeout=self.timeout, trust_env=False) as client:
                 response = client.get(self.base_url, params={"cveId": cve_id}, headers=headers)
                 response.raise_for_status()
                 data = response.json()
@@ -142,9 +137,7 @@ class CISAKEVClient:
         if cached is not None:
             return cached
         try:
-            with httpx.Client(
-                transport=self.transport, timeout=self.timeout, trust_env=False
-            ) as client:
+            with httpx.Client(transport=self.transport, timeout=self.timeout, trust_env=False) as client:
                 response = client.get(self.url)
                 response.raise_for_status()
                 data = response.json()
@@ -221,11 +214,7 @@ def load_offline_nvd(path: str | Path) -> dict[str, dict[str, Any]]:
     elif isinstance(raw, dict) and isinstance(raw.get("cve"), dict):
         items = [raw]
     elif isinstance(raw, dict):
-        return {
-            str(key).upper(): value
-            for key, value in raw.items()
-            if isinstance(value, dict)
-        }
+        return {str(key).upper(): value for key, value in raw.items() if isinstance(value, dict)}
     else:
         raise ValueError(f"{path}: not an NVD CVE document")
 
@@ -338,9 +327,7 @@ def kev_lookup(catalog: dict[str, Any] | None, cve_id: str) -> dict[str, Any] | 
     return None
 
 
-def apply_kev_enrichment(
-    entry: VulnerabilityEntry, catalog: dict[str, Any] | None
-) -> VulnerabilityEntry:
+def apply_kev_enrichment(entry: VulnerabilityEntry, catalog: dict[str, Any] | None) -> VulnerabilityEntry:
     """Mark an entry as wild-exploited when any of its CVEs is in KEV."""
     wild = entry.wild_exploited
     due = entry.kev_due_date
@@ -355,9 +342,7 @@ def apply_kev_enrichment(
     return replace(entry, wild_exploited=wild, kev_due_date=due)
 
 
-def apply_nvd_enrichment(
-    entry: VulnerabilityEntry, parsed: dict[str, Any] | None
-) -> VulnerabilityEntry:
+def apply_nvd_enrichment(entry: VulnerabilityEntry, parsed: dict[str, Any] | None) -> VulnerabilityEntry:
     """Fill empty entry fields from parsed NVD metadata; never overwrite."""
     if not parsed:
         return entry

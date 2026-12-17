@@ -116,9 +116,7 @@ def test_extract_never_uses_a_shell(monkeypatch, tmp_path):
         },
     ).encode()
     captured = _fake_run(monkeypatch, output)
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "rtsp"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "rtsp")
     assert extraction.error == ""
     assert isinstance(captured["argv"], list)
     assert captured["kwargs"].get("shell") is False
@@ -142,9 +140,9 @@ def test_extract_never_uses_a_shell(monkeypatch, tmp_path):
 def test_output_is_bounded_and_truncation_reported(monkeypatch, tmp_path):
     monkeypatch.setattr(TsharkAdapter, "detect", lambda self, refresh=False: _capability())
     _fake_run(monkeypatch, b"x" * 500)
-    extraction = TsharkAdapter(
-        executable="/usr/bin/tshark", max_output_bytes=32
-    ).extract(_capture(tmp_path), "rtsp")
+    extraction = TsharkAdapter(executable="/usr/bin/tshark", max_output_bytes=32).extract(
+        _capture(tmp_path), "rtsp"
+    )
     assert extraction.truncated is True
     assert len(extraction.raw_output.encode()) == 32
     assert "truncated" in extraction.error
@@ -157,9 +155,7 @@ def test_timeout_is_reported_not_raised(monkeypatch, tmp_path):
         raise subprocess.TimeoutExpired(argv, kwargs.get("timeout", 1), output=b"partial")
 
     monkeypatch.setattr(tshark.subprocess, "run", run)
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "rtsp"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "rtsp")
     assert extraction.truncated is True
     assert extraction.raw_output == "partial"
     assert "timed out" in extraction.error
@@ -168,9 +164,7 @@ def test_timeout_is_reported_not_raised(monkeypatch, tmp_path):
 def test_nonzero_exit_keeps_stdout_as_evidence(monkeypatch, tmp_path):
     monkeypatch.setattr(TsharkAdapter, "detect", lambda self, refresh=False: _capability())
     _fake_run(monkeypatch, b"", returncode=2, stderr=b"bad field")
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "rtsp"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "rtsp")
     assert extraction.exit_code == 2
     assert "exited with 2" in extraction.error
     assert "bad field" in extraction.error
@@ -178,9 +172,7 @@ def test_nonzero_exit_keeps_stdout_as_evidence(monkeypatch, tmp_path):
 
 def test_missing_capture_is_an_error(monkeypatch, tmp_path):
     monkeypatch.setattr(TsharkAdapter, "detect", lambda self, refresh=False: _capability())
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        tmp_path / "missing.pcapng", "rtsp"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(tmp_path / "missing.pcapng", "rtsp")
     assert "not found" in extraction.error
     assert extraction.events == []
 
@@ -206,9 +198,7 @@ def test_tls_profile_is_metadata_only(monkeypatch, tmp_path):
         },
     ).encode()
     _fake_run(monkeypatch, output)
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "tls"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "tls")
     event = extraction.events[0]
     assert event.normalized["server_name"] == "cloud.example.net"
     assert event.normalized["decrypted"] is False
@@ -235,9 +225,7 @@ def test_rtsp_session_token_is_redacted(monkeypatch, tmp_path):
         },
     ).encode()
     captured = _fake_run(monkeypatch, output)
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "rtsp"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "rtsp")
     event = extraction.events[0]
     assert event.normalized["session"].startswith("session-")
     assert "TOPSECRET" not in str(event.to_dict())
@@ -262,9 +250,7 @@ def test_quoted_field_with_tab_is_preserved(monkeypatch, tmp_path):
         },
     ).encode()
     _fake_run(monkeypatch, output)
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "http"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "http")
     assert extraction.events[0].fields["http.user_agent"] == "Agent\tWith Tab"
 
 
@@ -354,9 +340,7 @@ def test_onvif_discovery_normalizes_xml_tags(monkeypatch, tmp_path):
         },
     ).encode()
     _fake_run(monkeypatch, output)
-    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(
-        _capture(tmp_path), "onvif-discovery"
-    )
+    extraction = TsharkAdapter(executable="/usr/bin/tshark").extract(_capture(tmp_path), "onvif-discovery")
     event = extraction.events[0]
     assert event.normalized["message_kinds"] == ["ProbeMatch", "ProbeMatches"]
     assert event.normalized["summary"] == "ONVIF discovery ProbeMatch"

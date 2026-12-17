@@ -82,9 +82,7 @@ def _tcp(source_port: int, destination_port: int, sequence: int, payload: bytes,
 
 def _rtp(sequence: int, timestamp: int, ssrc: int, payload_type: int, payload: bytes) -> bytes:
     return (
-        bytes([0x80, 0x80 | (payload_type & 0x7F)])
-        + struct.pack("!HII", sequence, timestamp, ssrc)
-        + payload
+        bytes([0x80, 0x80 | (payload_type & 0x7F)]) + struct.pack("!HII", sequence, timestamp, ssrc) + payload
     )
 
 
@@ -156,7 +154,11 @@ def _rtsp_session(
     ).encode()
     setup_seq = builder.tcp(CLIENT, CAMERA, 40000, 554, client_seq, setup)
     builder.tcp(
-        CAMERA, CLIENT, 554, 40000, server_seq,
+        CAMERA,
+        CLIENT,
+        554,
+        40000,
+        server_seq,
         (
             "RTSP/1.0 200 OK\r\nCSeq: 2\r\nSession: TOPSECRET\r\n"
             f"Transport: RTP/AVP;unicast;client_port={client_port}-{client_port + 1};"
@@ -363,9 +365,7 @@ def test_pipeline_uses_ffmpeg_packaging_when_available(tmp_path: Path):
     stub.chmod(0o755)
     capture = tmp_path / "complete.pcapng"
     _write_h264_capture(capture)
-    pipeline = ReconstructionPipeline(
-        PipelineOptions(output_dir=tmp_path / "derived", ffmpeg=str(stub))
-    )
+    pipeline = ReconstructionPipeline(PipelineOptions(output_dir=tmp_path / "derived", ffmpeg=str(stub)))
     report = pipeline.reconstruct(capture)[0]
     mpegts = next(item for item in report.artifacts if item.container == "mpegts")
     assert Path(mpegts.path).read_bytes() == b"FAKE-TS-DATA"

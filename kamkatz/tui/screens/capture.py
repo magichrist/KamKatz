@@ -197,11 +197,7 @@ class CaptureScreen(Screen):
         rows = self.rows
         if not needle:
             return rows
-        return [
-            row
-            for row in rows
-            if needle in f"{row.identifier} {row.primary} {row.secondary}".lower()
-        ]
+        return [row for row in rows if needle in f"{row.identifier} {row.primary} {row.secondary}".lower()]
 
     @property
     def item_count(self) -> int:
@@ -288,9 +284,7 @@ class CaptureScreen(Screen):
         except Exception as exc:
             self.status_message = f"could not stop {row.identifier}: {exc}"
             return
-        self.status_message = (
-            f"stop requested: {row.identifier} [{_text(_field(job, 'status', ''))}]"
-        )
+        self.status_message = f"stop requested: {row.identifier} [{_text(_field(job, 'status', ''))}]"
         self._jobs = self._safe_jobs()
 
     def _apply_pending(self) -> None:

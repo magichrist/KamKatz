@@ -111,9 +111,7 @@ def test_supported_safe_operation_is_allowed() -> None:
 def test_authenticated_operation_requires_the_authenticated_posture() -> None:
     with pytest.raises(AdapterUnsupportedOperation):
         CapabilityAdapter.require_supported_operation("get_device_info_authenticated")
-    CapabilityAdapter.require_supported_operation(
-        "get_device_info_authenticated", authenticated=True
-    )
+    CapabilityAdapter.require_supported_operation("get_device_info_authenticated", authenticated=True)
 
 
 def test_intrusive_operation_requires_explicit_opt_in() -> None:

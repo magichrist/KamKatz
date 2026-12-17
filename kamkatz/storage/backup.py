@@ -88,9 +88,7 @@ def backup_directory(source: str | Path, target: str | Path) -> Path:
                 continue
             relative = path.relative_to(source_path).as_posix()
             archive.write(path, relative)
-            entries.append(
-                {"path": relative, "sha256": _sha256_file(path), "size": path.stat().st_size}
-            )
+            entries.append({"path": relative, "sha256": _sha256_file(path), "size": path.stat().st_size})
         manifest = {
             "format": BACKUP_FORMAT,
             "schema_version": BACKUP_SCHEMA_VERSION,

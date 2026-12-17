@@ -37,11 +37,7 @@ class HelpOverlay(Screen):
     def _contexts(self) -> list[str]:
         if self.context is not None:
             return [self.context]
-        return [
-            context
-            for context in self.keymap.contexts()
-            if self.keymap.bindings_for(context)
-        ]
+        return [context for context in self.keymap.contexts() if self.keymap.bindings_for(context)]
 
     def _entries(self) -> list[tuple[str, str]]:
         """``(kind, text)`` pairs: headings followed by their bindings."""

@@ -14,9 +14,10 @@ confidence - a valid, honest outcome.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Iterable
+from typing import Any
 
 from kamkatz.recon.models import Capability, DeviceRole, Observation, Service
 from kamkatz.recon.role_classifier import DeviceRoleClassifier
@@ -166,9 +167,7 @@ class AssetRoleClassifier:
     @classmethod
     def _matches(cls, hint: str, haystack: str) -> bool:
         if hint in cls._WORD_BOUNDED_HINTS:
-            return re.search(
-                rf"(?<![a-z0-9]){re.escape(hint)}(?![a-z0-9])", haystack
-            ) is not None
+            return re.search(rf"(?<![a-z0-9]){re.escape(hint)}(?![a-z0-9])", haystack) is not None
         return hint in haystack
 
     # ------------------------------------------------------------------ public
@@ -185,9 +184,7 @@ class AssetRoleClassifier:
         capability_list = list(capabilities or ())
         observation_list = list(observations or ())
 
-        base = self._device_classifier.classify(
-            service_list, capability_list, observation_list
-        )
+        base = self._device_classifier.classify(service_list, capability_list, observation_list)
 
         scores: dict[AssetRole, float] = {role: 0.0 for role in AssetRole}
         reasons: list[str] = []
@@ -208,9 +205,7 @@ class AssetRoleClassifier:
         ).lower()
 
         matched = [
-            (hint, role, weight)
-            for hint, role, weight in self._TEXT_HINTS
-            if self._matches(hint, haystack)
+            (hint, role, weight) for hint, role, weight in self._TEXT_HINTS if self._matches(hint, haystack)
         ]
         # A specific role hint (thermal, VMS, storage, encoder, NVR, ...) must
         # not be drowned out by the generic "camera"/"rtsp"/"onvif" hints that

@@ -53,9 +53,7 @@ def _store(tmp_path: Path, **kwargs) -> TrafficHistoryStore:
 
 def _journal_lines(store: TrafficHistoryStore) -> list[str]:
     return [
-        line
-        for line in (store.root / JOURNAL_NAME).read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        line for line in (store.root / JOURNAL_NAME).read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 

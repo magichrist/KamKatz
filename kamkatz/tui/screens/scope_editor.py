@@ -135,8 +135,7 @@ class ScopeEditorScreen(Screen):
         self.base_document: dict[str, Any] = dict(document) if document is not None else _blank_document()
         skeleton = _blank_document()
         self.values: dict[str, Any] = {
-            name: _copy_value(self.base_document.get(name, skeleton[name]))
-            for name in FIELD_NAMES
+            name: _copy_value(self.base_document.get(name, skeleton[name])) for name in FIELD_NAMES
         }
         self._policy = policy
         self.editing: str | None = None
@@ -409,9 +408,7 @@ class ScopeEditorScreen(Screen):
             field = FIELD_NAMES[index]
             marker = "▸ " if index == self.selected else "  "
             label = FIELD_LABELS[field]
-            lines.append(
-                self.truncate(f"{marker}{label:<{label_width}} {self._value_text(field)}", width)
-            )
+            lines.append(self.truncate(f"{marker}{label:<{label_width}} {self._value_text(field)}", width))
 
         if self.editing is not None:
             lines.append(self.truncate(f"{self.editing}> {self.edit_text}_", width))

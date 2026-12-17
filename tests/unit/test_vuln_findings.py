@@ -86,8 +86,10 @@ def test_version_range_alone_caps_at_possible() -> None:
 
 
 def test_range_plus_independent_signals_is_likely() -> None:
-    asset = _asset(cpes=("cpe:2.3:a:acme:acme_camera:1.2.0:*:*:*:*:*:*:*",),
-                   components=(ComponentSpec("openssl", "1.0.1"),))
+    asset = _asset(
+        cpes=("cpe:2.3:a:acme:acme_camera:1.2.0:*:*:*:*:*:*:*",),
+        components=(ComponentSpec("openssl", "1.0.1"),),
+    )
     advisory = _advisory(
         cpes=("cpe:2.3:a:acme:acme_camera:1.2.0:*:*:*:*:*:*:*",),
         components=(ComponentSpec("openssl", "1.0.1"),),
@@ -104,9 +106,7 @@ def test_validated_check_confirms() -> None:
 
 
 def test_proven_version_exclusion_with_strong_identity_is_not_applicable() -> None:
-    advisory = _advisory(
-        version_ranges=(VersionRangeSpec(fixed_from="1.5.0", scheme="semver"),)
-    )
+    advisory = _advisory(version_ranges=(VersionRangeSpec(fixed_from="1.5.0", scheme="semver"),))
     finding = _finding(_asset(firmware="1.5.0"), advisory)
     assert finding.technical_state is FindingState.NOT_APPLICABLE
 

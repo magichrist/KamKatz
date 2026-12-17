@@ -92,9 +92,7 @@ class FakeControlProvider:
     """Normalized provider that records every device interaction."""
 
     def __init__(self, capabilities: list[Capability], *, fail_read: bool = False) -> None:
-        self._metadata = ProviderMetadata(
-            provider_id="fake", vendor="Fake", protocol="test", writable=True
-        )
+        self._metadata = ProviderMetadata(provider_id="fake", vendor="Fake", protocol="test", writable=True)
         self._capabilities = {cap.capability_id: cap for cap in capabilities}
         self.reads: list[str] = []
         self.writes: list[tuple[str, object]] = []
@@ -209,9 +207,7 @@ class FakeMediaBackend:
         return self._kind.value
 
     async def probe(self) -> BackendCapabilities:
-        return BackendCapabilities(
-            available=self._available, reason="" if self._available else self._reason
-        )
+        return BackendCapabilities(available=self._available, reason="" if self._available else self._reason)
 
     async def open(self, stream: StreamDescriptor, credentials: object = None) -> str:
         if self._fail_open:
@@ -245,9 +241,7 @@ def test_capability_states_cover_unsupported_and_failed() -> None:
         _capability("unknown-control", status=DiscoveryStatus.UNKNOWN, readable=False, writable=False)
     )
     registry.register(
-        _capability(
-            "unsupported-control", status=DiscoveryStatus.UNSUPPORTED, readable=False, writable=False
-        )
+        _capability("unsupported-control", status=DiscoveryStatus.UNSUPPORTED, readable=False, writable=False)
     )
     registry.register(
         _capability("failed-control", status=DiscoveryStatus.UNKNOWN, readable=False, writable=False)
@@ -348,9 +342,7 @@ async def test_unsupported_operation_fails_closed() -> None:
 
 
 async def test_state_change_requires_scope_approval_and_confirmation() -> None:
-    brightness = _capability(
-        "brightness", value=50, value_range=ValueRange(minimum=0, maximum=100)
-    )
+    brightness = _capability("brightness", value=50, value_range=ValueRange(minimum=0, maximum=100))
     provider = FakeControlProvider([brightness])
     no_approval = ScopePolicy(replace(permissive_policy(ASSET).scope, approvals=()))
     manager = await _hardware(provider, no_approval)
@@ -487,9 +479,7 @@ def _ptz_capabilities(*, stop: bool = True, presets: bool = True) -> list[Capabi
             _capability("ptz-stop", category=CapabilityCategory.PTZ, readable=False, writable=True)
         )
     if presets:
-        capabilities.append(
-            _capability("ptz-presets", category=CapabilityCategory.PRESET, value=("1", "2"))
-        )
+        capabilities.append(_capability("ptz-presets", category=CapabilityCategory.PRESET, value=("1", "2")))
     return capabilities
 
 
@@ -498,9 +488,7 @@ async def test_ptz_move_is_bounded_and_stop_is_available() -> None:
     manager = await _hardware(provider, permissive_policy(ASSET))
     controller = PtzController(manager, bounds=PtzBounds(max_speed=0.5))
 
-    result = await controller.move(
-        PtzMove(PtzDirection.RIGHT, speed=1.0, duration_seconds=2.0), confirm=True
-    )
+    result = await controller.move(PtzMove(PtzDirection.RIGHT, speed=1.0, duration_seconds=2.0), confirm=True)
 
     assert result.ok
     capability_id, value = provider.writes[-1]

@@ -48,9 +48,7 @@ def test_hikvision_firmware_range() -> None:
 
 
 def test_hikvision_build_number_orders() -> None:
-    assert compare_firmware(
-        "Hikvision", "V5.5.82 build 230906", "V5.5.82 build 210625"
-    ) == 1
+    assert compare_firmware("Hikvision", "V5.5.82 build 230906", "V5.5.82 build 210625") == 1
 
 
 def test_dahua_firmware_range() -> None:
@@ -97,14 +95,8 @@ def test_no_bounds_is_not_applicable() -> None:
 
 
 def test_fixed_release_is_exclusive() -> None:
-    assert (
-        evaluate_range("1.5.0", scheme="semver", fixed_from="1.5.0").state
-        is VersionState.FIXED
-    )
-    assert (
-        evaluate_range("1.4.9", scheme="semver", fixed_from="1.5.0").state
-        is VersionState.IN_RANGE
-    )
+    assert evaluate_range("1.5.0", scheme="semver", fixed_from="1.5.0").state is VersionState.FIXED
+    assert evaluate_range("1.4.9", scheme="semver", fixed_from="1.5.0").state is VersionState.IN_RANGE
 
 
 def test_below_and_above_bounds() -> None:

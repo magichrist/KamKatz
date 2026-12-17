@@ -139,9 +139,7 @@ class FakePtzProvider:
         self.writes.append((request.capability_id, request.value))
         if request.capability_id == "ptz":
             value = request.value
-            self.position = {
-                axis: float(value.get(axis, 0.0)) for axis in ("pan", "tilt", "zoom")
-            }
+            self.position = {axis: float(value.get(axis, 0.0)) for axis in ("pan", "tilt", "zoom")}
             after = ControlState(
                 "ptz",
                 value=dict(self.position),

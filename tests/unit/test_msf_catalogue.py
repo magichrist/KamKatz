@@ -154,9 +154,7 @@ def test_save_load_round_trip(tmp_path: Path) -> None:
     loaded = ModuleCatalogue.load(path)
     assert loaded.to_dict() == catalogue.to_dict()
     assert len(loaded) == 3
-    assert [module.module_path for module in loaded] == [
-        module.module_path for module in catalogue
-    ]
+    assert [module.module_path for module in loaded] == [module.module_path for module in catalogue]
 
 
 def test_save_appends_json_suffix(tmp_path: Path) -> None:
@@ -224,9 +222,7 @@ def test_catalogue_diff() -> None:
 # ------------------------------------------------------------------ CLI
 def test_msf_search_cli_json(tmp_path: Path, capsys) -> None:
     path = _catalogue().save(tmp_path / "catalogue.json")
-    assert main(
-        ["msf", "search", "--catalogue", str(path), "--vendor", "hikvision", "--json"]
-    ) == 0
+    assert main(["msf", "search", "--catalogue", str(path), "--vendor", "hikvision", "--json"]) == 0
     output = capsys.readouterr().out
     assert "auxiliary/scanner/http/hikvision_backdoor" in output
 

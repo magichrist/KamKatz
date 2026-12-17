@@ -9,6 +9,17 @@ from .engine import INTRUSIVE_TAG, Match, Template, TemplateError, load_dir, loa
 from .loader import TemplateConfig, catalogue, library_dir, load, run, select
 
 __all__ = [
-    "INTRUSIVE_TAG", "Match", "Template", "TemplateConfig", "TemplateError", "catalogue",
-    "library_dir", "load", "load_dir", "load_file", "parse", "run", "select",
+    "INTRUSIVE_TAG",
+    "Match",
+    "Template",
+    "TemplateConfig",
+    "TemplateError",
+    "catalogue",
+    "library_dir",
+    "load",
+    "load_dir",
+    "load_file",
+    "parse",
+    "run",
+    "select",
 ]

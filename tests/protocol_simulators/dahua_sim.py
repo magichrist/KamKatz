@@ -130,10 +130,7 @@ class DahuaSimulator:
     # ------------------------------------------------------------------ digest
     def challenge_header(self) -> str:
         qop = f', qop="{self.qop}"' if self.qop else ""
-        return (
-            f'Digest realm="{self.realm}", nonce="{self.nonce}", '
-            f"algorithm=MD5{qop}"
-        )
+        return f'Digest realm="{self.realm}", nonce="{self.nonce}", algorithm=MD5{qop}'
 
     def unauthorized(self) -> tuple[int, dict[str, str], str]:
         return (
@@ -155,8 +152,7 @@ class DahuaSimulator:
         ha2 = _md5(f"{method.upper()}:{uri}")
         if params.get("qop"):
             expected = _md5(
-                f"{ha1}:{self.nonce}:{params.get('nc', '')}:"
-                f"{params.get('cnonce', '')}:{params['qop']}:{ha2}"
+                f"{ha1}:{self.nonce}:{params.get('nc', '')}:{params.get('cnonce', '')}:{params['qop']}:{ha2}"
             )
         else:
             expected = _md5(f"{ha1}:{self.nonce}:{ha2}")
@@ -171,8 +167,10 @@ class DahuaSimulator:
         auth_header: str = "",
     ) -> tuple[int, dict[str, str], str]:
         """Return ``(status, headers, body)`` for one request."""
-        uri = path if "://" not in path else urlsplit(path).path + (
-            f"?{urlsplit(path).query}" if urlsplit(path).query else ""
+        uri = (
+            path
+            if "://" not in path
+            else urlsplit(path).path + (f"?{urlsplit(path).query}" if urlsplit(path).query else "")
         )
         headers = {"Server": "webs"}
         if self.require_auth and not self.verify_digest(auth_header, method, uri):
@@ -200,8 +198,10 @@ class DahuaSimulator:
     ) -> AdapterHttpResponse:
         """``HttpFetcher`` implementation used by the real Dahua adapter."""
         method = "GET"
-        uri = url if "://" not in url else urlsplit(url).path + (
-            f"?{urlsplit(url).query}" if urlsplit(url).query else ""
+        uri = (
+            url
+            if "://" not in url
+            else urlsplit(url).path + (f"?{urlsplit(url).query}" if urlsplit(url).query else "")
         )
         auth_header = ""
         if credentials is not None and auth is AuthScheme.DIGEST:
@@ -226,9 +226,5 @@ class DahuaSimulator:
                     f'Digest username="{credentials.username}", realm="{self.realm}", '
                     f'nonce="{self.nonce}", uri="{uri}", response="{response}"'
                 )
-        status, response_headers, body = self.handle(
-            url, method=method, auth_header=auth_header
-        )
-        return AdapterHttpResponse(
-            status_code=status, headers=dict(response_headers), body=body, url=url
-        )
+        status, response_headers, body = self.handle(url, method=method, auth_header=auth_header)
+        return AdapterHttpResponse(status_code=status, headers=dict(response_headers), body=body, url=url)

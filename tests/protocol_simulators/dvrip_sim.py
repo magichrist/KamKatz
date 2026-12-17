@@ -171,9 +171,7 @@ class DVRIPSimulator:
 
     def oversized_length_frame(self, length: int = DVRIP_MAX_PAYLOAD + 1) -> bytes:
         """A plausible magic with an implausible length; the parser must resync."""
-        header = DVRIP_HEADER.pack(
-            DVRIP_MAGIC, DVRIP_VERSION, 0, self.session_id, 0, 0, 0, 9999, length
-        )
+        header = DVRIP_HEADER.pack(DVRIP_MAGIC, DVRIP_VERSION, 0, self.session_id, 0, 0, 0, 9999, length)
         return header + b"partial payload"
 
     # ------------------------------------------------------------------ responses
@@ -181,9 +179,8 @@ class DVRIPSimulator:
         """Compute the reply for one parsed request frame."""
         if request.msg_id == MSG_LOGIN_REQUEST:
             data = request.json_payload() or {}
-            accepted = (
-                data.get("UserName") == self.username
-                and data.get("PassWord") == sofia_hash(self.password)
+            accepted = data.get("UserName") == self.username and data.get("PassWord") == sofia_hash(
+                self.password
             )
             payload = self.login_success() if accepted else self.login_rejected()
             return build_frame(MSG_LOGIN_RESPONSE, payload, session_id=self.session_id)

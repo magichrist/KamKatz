@@ -71,7 +71,7 @@ FORBIDDEN_PREDICATES: frozenset[str] = frozenset(
 
 #: Evidence kinds an observation can carry.
 EVIDENCE_KINDS: tuple[str, ...] = (
-    "authoritative_field",       # ONVIF manufacturer/model/firmware + serial
+    "authoritative_field",  # ONVIF manufacturer/model/firmware + serial
     "manufacturer_documentation",
     "firmware_string",
     "model_string",
@@ -85,8 +85,8 @@ EVIDENCE_KINDS: tuple[str, ...] = (
     "snmp",
     "mac_oui",
     "port",
-    "chipset",                   # SoC / chipset hint
-    "alias",                     # name only, a lookup convenience
+    "chipset",  # SoC / chipset hint
+    "alias",  # name only, a lookup convenience
 )
 
 #: Evidence kinds that describe a name or a very generic signal.  Alone they
@@ -328,8 +328,7 @@ def assess_confidence(
     if against and against_weight >= support_weight:
         return (
             ConfidenceBand.UNKNOWN,
-            f"contradictory evidence ({against_weight:.2f}) outweighs support "
-            f"({support_weight:.2f})",
+            f"contradictory evidence ({against_weight:.2f}) outweighs support ({support_weight:.2f})",
         )
 
     if strong >= 3 and distinct_kinds >= 2:
@@ -477,9 +476,7 @@ class RelationshipHypothesis:
         return True
 
     # ------------------------------------------------------------------ mutation
-    def apply_override(
-        self, band: ConfidenceBand, *, actor: str, at: str, reason: str = ""
-    ) -> None:
+    def apply_override(self, band: ConfidenceBand, *, actor: str, at: str, reason: str = "") -> None:
         """Record and apply a manual override (the history is preserved)."""
         self.override_history.append(
             OverrideRecord(
@@ -571,8 +568,7 @@ class OEMGraph:
         return [
             hyp
             for key, hyp in sorted(self._hypotheses.items())
-            if (subject is None or key[0] == subject)
-            and (predicate is None or key[1] == predicate)
+            if (subject is None or key[0] == subject) and (predicate is None or key[1] == predicate)
         ]
 
     def edges(
@@ -583,8 +579,7 @@ class OEMGraph:
         return [
             hyp
             for key, hyp in sorted(self._edges.items())
-            if (subject is None or key[0] == subject)
-            and (predicate is None or key[1] == predicate)
+            if (subject is None or key[0] == subject) and (predicate is None or key[1] == predicate)
         ]
 
     def rejected(

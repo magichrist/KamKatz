@@ -87,9 +87,14 @@ def _login_reply(
     body = {
         "Ret": ret,
         "SessionID": session,
-        "Data": data if data is not None else {
-            "ChannelNum": 4, "DeviceType": "XM-1", "VideoInputNum": 4,
-            "AliveInterval": 30, "ExtraChannel": 2,
+        "Data": data
+        if data is not None
+        else {
+            "ChannelNum": 4,
+            "DeviceType": "XM-1",
+            "VideoInputNum": 4,
+            "AliveInterval": 30,
+            "ExtraChannel": 2,
         },
     }
     return build_frame(MSG_LOGIN_RESPONSE, body, session_id=0, sequence=sequence)
@@ -101,6 +106,7 @@ def _config_reply(name: str, payload: dict, *, session: int = 1) -> bytes:
 
 
 # ------------------------------------------------------------------ sofia hash
+
 
 def test_sofia_hash_known_value() -> None:
     assert sofia_hash("") == "tlJwpbo6"
@@ -116,10 +122,9 @@ def test_sofia_hash_is_eight_alphanumerics_and_deterministic() -> None:
 
 # ------------------------------------------------------------------ framing
 
+
 def test_build_and_parse_round_trip() -> None:
-    frame_bytes = build_frame(
-        MSG_LOGIN_REQUEST, {"UserName": "admin"}, session_id=7, sequence=3
-    )
+    frame_bytes = build_frame(MSG_LOGIN_REQUEST, {"UserName": "admin"}, session_id=7, sequence=3)
     assert frame_bytes[0] == DVRIP_MAGIC
     assert len(frame_bytes) == DVRIP_HEADER_SIZE + len(frame_bytes[DVRIP_HEADER_SIZE:])
     parser = DVRIPFrameParser()
@@ -136,7 +141,7 @@ def test_encode_decode_json_payload() -> None:
     encoded = encode_json_payload({"Ret": 100})
     assert encoded.endswith(b"\x0a\x00")
     assert decode_json_payload(encoded) == {"Ret": 100}
-    assert decode_json_payload(b"garbage{\"Ret\":100}\x00") == {"Ret": 100}
+    assert decode_json_payload(b'garbage{"Ret":100}\x00') == {"Ret": 100}
     assert decode_json_payload(b"") is None
     assert decode_json_payload(b"\x00\x00") is None
 
@@ -166,7 +171,8 @@ def test_parser_handles_multiple_frames_and_garbage_prefix() -> None:
     second = build_frame(MSG_GET_CONFIG_RESPONSE, {"Ret": 100}, sequence=2)
     frames = parser.feed(b"\x01\x02garbage" + first + second)
     assert [frame.msg_id for frame in frames] == [
-        MSG_KEEPALIVE_RESPONSE, MSG_GET_CONFIG_RESPONSE,
+        MSG_KEEPALIVE_RESPONSE,
+        MSG_GET_CONFIG_RESPONSE,
     ]
     assert parser.dropped_bytes > 0
 
@@ -175,10 +181,7 @@ def test_parser_resyncs_after_implausible_length() -> None:
     parser = DVRIPFrameParser(max_payload=1024)
     # a header that claims a 1 MiB payload: implausible, must be dropped byte by byte
     bogus = (
-        bytes([0xFF, 0x01, 0, 0])
-        + b"\x00" * 8
-        + bytes([0, 0, 0, 1])
-        + (1024 * 1024).to_bytes(4, "little")
+        bytes([0xFF, 0x01, 0, 0]) + b"\x00" * 8 + bytes([0, 0, 0, 1]) + (1024 * 1024).to_bytes(4, "little")
     )
     valid = build_frame(MSG_LOGIN_RESPONSE, {"Ret": 100})
     frames = parser.feed(bogus + valid)
@@ -189,7 +192,11 @@ def test_parser_resyncs_after_implausible_length() -> None:
 
 def test_frame_metadata_never_includes_payload_values() -> None:
     frame = DVRIPFrame(
-        session_id=1, sequence=1, total=0, current=0, msg_id=MSG_GET_CONFIG_RESPONSE,
+        session_id=1,
+        sequence=1,
+        total=0,
+        current=0,
+        msg_id=MSG_GET_CONFIG_RESPONSE,
         payload=encode_json_payload({"Password": "hunter2"}),
     )
     metadata = frame.to_metadata()
@@ -199,12 +206,11 @@ def test_frame_metadata_never_includes_payload_values() -> None:
 
 # ------------------------------------------------------------------ fragments
 
+
 def test_fragment_assembler_reassembles_out_of_order() -> None:
     assembler = DVRIPFragmentAssembler()
-    second = DVRIPFrame(1, 2, total=2, current=1, msg_id=MSG_GET_CONFIG_RESPONSE,
-                        payload=b"world")
-    first = DVRIPFrame(1, 1, total=2, current=0, msg_id=MSG_GET_CONFIG_RESPONSE,
-                       payload=b"hello ")
+    second = DVRIPFrame(1, 2, total=2, current=1, msg_id=MSG_GET_CONFIG_RESPONSE, payload=b"world")
+    first = DVRIPFrame(1, 1, total=2, current=0, msg_id=MSG_GET_CONFIG_RESPONSE, payload=b"hello ")
     assert assembler.add(second) is None
     assert assembler.add(first) == b"hello world"
     assert assembler.pending_messages == 0
@@ -224,6 +230,7 @@ def test_fragment_assembler_drops_invalid_index() -> None:
 
 
 # ------------------------------------------------------------------ fingerprint
+
 
 def test_fingerprint_from_dvrip_json_frame() -> None:
     data = build_frame(MSG_LOGIN_RESPONSE, {"Ret": 102, "Error": 0}, sequence=1)
@@ -251,14 +258,13 @@ def test_port_is_a_hint_not_proof() -> None:
 
 # ------------------------------------------------------------------ channel semantics
 
+
 def test_channel_skips_unsolicited_messages() -> None:
     keepalive = build_frame(MSG_KEEPALIVE_RESPONSE, {"Ret": 100}, sequence=9)
     reply = _login_reply()
     transport = FakeTransport([keepalive + reply])
     channel = DVRIPChannel(transport)
-    exchange = asyncio.run(
-        channel.request(MSG_LOGIN_REQUEST, {"UserName": "admin"})
-    )
+    exchange = asyncio.run(channel.request(MSG_LOGIN_REQUEST, {"UserName": "admin"}))
     assert exchange is not None
     assert exchange.frame.msg_id == MSG_LOGIN_RESPONSE
     assert exchange.data["Ret"] == 100
@@ -289,10 +295,14 @@ def test_channel_reassembles_fragmented_reply() -> None:
 
 # ------------------------------------------------------------------ login
 
+
 def test_parse_login_response_success() -> None:
     result = parse_login_response(
-        {"Ret": 100, "SessionID": "0x0000000a",
-         "Data": {"ChannelNum": 8, "DeviceType": "XM-2", "VideoInputNum": 6}}
+        {
+            "Ret": 100,
+            "SessionID": "0x0000000a",
+            "Data": {"ChannelNum": 8, "DeviceType": "XM-2", "VideoInputNum": 6},
+        }
     )
     assert result.success is True
     assert result.session_id == 10
@@ -340,13 +350,12 @@ def test_login_without_response_is_reported() -> None:
 
 # ------------------------------------------------------------------ inspect
 
+
 def test_inspect_without_credentials_is_passive_and_sends_nothing() -> None:
     keepalive = build_frame(MSG_KEEPALIVE_RESPONSE, {"Ret": 100}, sequence=1)
     transport = FakeTransport([keepalive])
     adapter = XiongmaiDVRIPAdapter(connect=_connector(transport))
-    result = asyncio.run(
-        adapter.inspect(AdapterTarget("10.0.0.30", 34567, "tcp"))
-    )
+    result = asyncio.run(adapter.inspect(AdapterTarget("10.0.0.30", 34567, "tcp")))
     assert result.reachable is True
     assert transport.sent == []
     assert transport.closed is True
@@ -359,12 +368,10 @@ def test_inspect_without_credentials_is_passive_and_sends_nothing() -> None:
 def test_inspect_without_credentials_and_no_data_is_not_proof() -> None:
     transport = FakeTransport([])
     adapter = XiongmaiDVRIPAdapter(connect=_connector(transport))
-    result = asyncio.run(
-        adapter.inspect(AdapterTarget("10.0.0.30", 34567, "tcp"))
-    )
-    assert result.reachable is True               # TCP answered
+    result = asyncio.run(adapter.inspect(AdapterTarget("10.0.0.30", 34567, "tcp")))
+    assert result.reachable is True  # TCP answered
     assert result.evidence["fingerprint"]["matched"] is False
-    assert result.observations == []              # port alone is never proof
+    assert result.observations == []  # port alone is never proof
 
 
 def test_inspect_with_credentials_reads_configs_and_never_writes() -> None:
@@ -377,9 +384,7 @@ def test_inspect_with_credentials_reads_configs_and_never_writes() -> None:
     transport = FakeTransport(chunks)
     adapter = XiongmaiDVRIPAdapter(connect=_connector(transport))
     result = asyncio.run(
-        adapter.inspect(
-            AdapterTarget("10.0.0.30", 34567, "tcp"), AdapterCredentials("admin", "pw")
-        )
+        adapter.inspect(AdapterTarget("10.0.0.30", 34567, "tcp"), AdapterCredentials("admin", "pw"))
     )
     assert result.authenticated is True
     assert result.auth_state == "vendor-handshake"
@@ -399,9 +404,7 @@ def test_inspect_with_failed_login_returns_evidence_without_session() -> None:
     transport = FakeTransport([_login_reply(ret=102, session="0x00000000")])
     adapter = XiongmaiDVRIPAdapter(connect=_connector(transport))
     result = asyncio.run(
-        adapter.inspect(
-            AdapterTarget("10.0.0.30", 34567, "tcp"), AdapterCredentials("admin", "wrong")
-        )
+        adapter.inspect(AdapterTarget("10.0.0.30", 34567, "tcp"), AdapterCredentials("admin", "wrong"))
     )
     assert result.authenticated is False
     assert result.auth_state == "failed"
@@ -457,6 +460,7 @@ def test_capabilities_from_configs() -> None:
 
 
 # ------------------------------------------------------------------ contract
+
 
 def test_contract_declares_dvrip_surfaces() -> None:
     contract = XiongmaiDVRIPAdapter.contract()

@@ -191,17 +191,11 @@ def detect_rpc_endpoint(
     rc_file = home_dir / RPC_RC_FILE
     if rc_file.is_file():
         text = _read_text(rc_file)
-        host_match = re.search(
-            r"(?:ServerHost|RpcHost|RHOST)\s*[:=]\s*['\"]?([A-Za-z0-9_.\-]+)", text
-        )
+        host_match = re.search(r"(?:ServerHost|RpcHost|RHOST)\s*[:=]\s*['\"]?([A-Za-z0-9_.\-]+)", text)
         port_match = re.search(r"(?:ServerPort|RpcPort|RPORT)\s*[:=]\s*['\"]?(\d+)", text)
         ssl_match = re.search(r"\bSSL\s*[:=]\s*['\"]?(true|false|1|0)", text, re.IGNORECASE)
         if host_match or port_match:
-            scheme = (
-                "http"
-                if ssl_match and ssl_match.group(1).lower() in {"false", "0"}
-                else "https"
-            )
+            scheme = "http" if ssl_match and ssl_match.group(1).lower() in {"false", "0"} else "https"
             host_value = host_match.group(1) if host_match else "127.0.0.1"
             port_value = port_match.group(1) if port_match else "55553"
             return f"{scheme}://{host_value}:{port_value}"

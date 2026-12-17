@@ -80,20 +80,17 @@ def _observation(**overrides: object) -> Observation:
     return Observation(**base)  # type: ignore[arg-type]
 
 
-def _match(tmp_path: Path, entries: list[dict], asset: object, observations=None,
-           capabilities=None) -> list[VulnerabilityMatch]:
+def _match(
+    tmp_path: Path, entries: list[dict], asset: object, observations=None, capabilities=None
+) -> list[VulnerabilityMatch]:
     correlator = VulnerabilityCorrelator(_kb(tmp_path, entries))
-    return correlator.correlate(
-        asset, observations or [_observation()], capabilities or ["http-get"]
-    )
+    return correlator.correlate(asset, observations or [_observation()], capabilities or ["http-get"])
 
 
 # ------------------------------------------------------- version-only limits
 def test_version_only_match_is_never_confirmed(tmp_path: Path) -> None:
     entry = _entry()
-    entry["affected_products"] = [
-        {"vendor": "ACME", "firmware_range": dict(FIRMWARE_RANGE)}
-    ]
+    entry["affected_products"] = [{"vendor": "ACME", "firmware_range": dict(FIRMWARE_RANGE)}]
     matches = _match(tmp_path, [entry], _device(model=""))
     assert len(matches) == 1
     match = matches[0]
@@ -105,9 +102,7 @@ def test_version_only_match_is_never_confirmed(tmp_path: Path) -> None:
 
 def test_vendor_plus_firmware_is_still_only_possible(tmp_path: Path) -> None:
     entry = _entry()
-    entry["affected_products"] = [
-        {"vendor": "ACME", "firmware_range": dict(FIRMWARE_RANGE)}
-    ]
+    entry["affected_products"] = [{"vendor": "ACME", "firmware_range": dict(FIRMWARE_RANGE)}]
     matches = _match(tmp_path, [entry], _device(model=""))
     assert matches[0].confidence is FindingConfidence.POSSIBLE
 
@@ -134,8 +129,9 @@ def test_vendor_only_match_is_possible(tmp_path: Path) -> None:
 # ------------------------------------------------------------ cve evidence
 def test_cve_observed_in_banner_is_strongly_indicated(tmp_path: Path) -> None:
     observations = [_observation(data={"banner": "ACME 1.0 - CVE-2021-12345"})]
-    matches = _match(tmp_path, [_entry()], _device(vendor="", model="", firmware=""),
-                     observations=observations)
+    matches = _match(
+        tmp_path, [_entry()], _device(vendor="", model="", firmware=""), observations=observations
+    )
     assert len(matches) == 1
     assert matches[0].match_basis is MatchBasis.CVE_OBSERVED
     assert matches[0].confidence is FindingConfidence.STRONGLY_INDICATED
@@ -153,17 +149,13 @@ def test_verified_observation_naming_the_cve_confirms(tmp_path: Path) -> None:
 
 
 def test_verified_observation_naming_the_entry_id_confirms(tmp_path: Path) -> None:
-    observations = [
-        _observation(source="check", data={"verified": True, "entry_id": "acme-1"})
-    ]
+    observations = [_observation(source="check", data={"verified": True, "entry_id": "acme-1"})]
     matches = _match(tmp_path, [_entry()], _device(), observations=observations)
     assert matches[0].confidence is FindingConfidence.CONFIRMED
 
 
 def test_unrelated_verified_observation_does_not_confirm(tmp_path: Path) -> None:
-    observations = [
-        _observation(source="check", data={"verified": True, "cve": "CVE-1999-0001"})
-    ]
+    observations = [_observation(source="check", data={"verified": True, "cve": "CVE-1999-0001"})]
     matches = _match(tmp_path, [_entry()], _device(), observations=observations)
     assert matches[0].confidence is not FindingConfidence.CONFIRMED
 
@@ -198,9 +190,7 @@ def test_unparseable_firmware_keeps_rationale_honest(tmp_path: Path) -> None:
 
 def test_firmware_version_from_observation_data(tmp_path: Path) -> None:
     entry = _entry()
-    entry["affected_products"] = [
-        {"vendor": "ACME", "firmware_range": dict(FIRMWARE_RANGE)}
-    ]
+    entry["affected_products"] = [{"vendor": "ACME", "firmware_range": dict(FIRMWARE_RANGE)}]
     observations = [
         _observation(data={"firmware_version": "1.2.0"}),
     ]
@@ -215,8 +205,7 @@ def test_embedded_stack_evidence_matches(tmp_path: Path) -> None:
         affected_products=[{"vendor": "*", "product": "GoAhead"}],
     )
     observations = [_observation(data={"server": "GoAhead-Webs/2.5"})]
-    matches = _match(tmp_path, [entry], _device(vendor="", model="", firmware=""),
-                     observations=observations)
+    matches = _match(tmp_path, [entry], _device(vendor="", model="", firmware=""), observations=observations)
     assert len(matches) == 1
     assert matches[0].match_basis is MatchBasis.STACK
     assert matches[0].confidence is FindingConfidence.POSSIBLE
@@ -229,8 +218,13 @@ def test_wildcard_vendor_alone_does_not_match(tmp_path: Path) -> None:
 
 def test_protocol_capability_matches_product_name(tmp_path: Path) -> None:
     entry = _entry(affected_products=[{"vendor": "*", "product": "onvif"}])
-    matches = _match(tmp_path, [entry], _device(vendor="", model="", firmware=""),
-                     observations=[_observation(data={})], capabilities=["onvif-probe"])
+    matches = _match(
+        tmp_path,
+        [entry],
+        _device(vendor="", model="", firmware=""),
+        observations=[_observation(data={})],
+        capabilities=["onvif-probe"],
+    )
     assert len(matches) == 1
     assert matches[0].match_basis is MatchBasis.PROTOCOL
 
@@ -239,8 +233,7 @@ def test_protocol_capability_matches_product_name(tmp_path: Path) -> None:
 def test_unrelated_asset_produces_no_matches(tmp_path: Path) -> None:
     neutral = _observation(data={"server": "SomeWeb"})
     assert (
-        _match(tmp_path, [_entry()], _device(vendor="Other", model="X", firmware=""),
-               observations=[neutral])
+        _match(tmp_path, [_entry()], _device(vendor="Other", model="X", firmware=""), observations=[neutral])
         == []
     )
 

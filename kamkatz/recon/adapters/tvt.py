@@ -39,8 +39,7 @@ class TVTAdapter(HttpVendorAdapter):
     transport_requirements = ("http", "https")
     documented_auth = "unknown"
     endpoints = tuple(
-        Endpoint(path, "device-info", documented=True, auth="unknown")
-        for path in DEVICE_INFO_PATHS
+        Endpoint(path, "device-info", documented=True, auth="unknown") for path in DEVICE_INFO_PATHS
     )
     fingerprint_markers = (
         FingerprintMarker("header", "tvt", 0.9),

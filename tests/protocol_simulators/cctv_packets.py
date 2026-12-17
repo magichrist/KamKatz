@@ -12,10 +12,7 @@ import struct
 # --------------------------------------------------------------------------- RTSP / SDP
 
 RTSP_OPTIONS_REQUEST = (
-    b"OPTIONS rtsp://10.0.0.10:554/stream RTSP/1.0\r\n"
-    b"CSeq: 1\r\n"
-    b"User-Agent: KamKatz\r\n"
-    b"\r\n"
+    b"OPTIONS rtsp://10.0.0.10:554/stream RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: KamKatz\r\n\r\n"
 )
 
 RTSP_OPTIONS_RESPONSE = (
@@ -62,7 +59,7 @@ def rtp_h264_packet(
     payload: bytes = b"\x67\x42\x00\x1f\x8c\x8d\x40\x50",
 ) -> bytes:
     """Minimal RTP v2 packet carrying an H.264 payload."""
-    first = 0x80            # version 2, no padding/extension/CSRC
+    first = 0x80  # version 2, no padding/extension/CSRC
     second = (0x80 if marker else 0x00) | (payload_type & 0x7F)
     header = (
         bytes([first, second])
@@ -73,14 +70,12 @@ def rtp_h264_packet(
     return header + payload
 
 
-def rtcp_sender_report(
-    *, ssrc: int = 0x11223344, packet_count: int = 100, octet_count: int = 20000
-) -> bytes:
+def rtcp_sender_report(*, ssrc: int = 0x11223344, packet_count: int = 100, octet_count: int = 20000) -> bytes:
     """RTCP sender report (PT=200) with sender info, no report blocks."""
     body = (
         struct.pack("!I", ssrc)
         + struct.pack("!II", 0xE0E0E0E0, 0x01020304)  # NTP timestamp
-        + struct.pack("!I", 90000)                     # RTP timestamp
+        + struct.pack("!I", 90000)  # RTP timestamp
         + struct.pack("!I", packet_count)
         + struct.pack("!I", octet_count)
     )
@@ -92,15 +87,16 @@ def rtcp_receiver_report(*, ssrc: int = 0x11223344, report_ssrc: int = 0x5566778
     """RTCP receiver report (PT=201) with one reception report block."""
     block = (
         struct.pack("!I", report_ssrc)
-        + bytes([5])                       # fraction lost
-        + struct.pack("!I", 25)[1:]         # 24-bit cumulative packets lost
-        + struct.pack("!I", 4321)           # extended highest sequence
-        + struct.pack("!I", 123)            # jitter
-        + struct.pack("!I", 5000)           # last SR
-        + struct.pack("!I", 250)            # delay since last SR
+        + bytes([5])  # fraction lost
+        + struct.pack("!I", 25)[1:]  # 24-bit cumulative packets lost
+        + struct.pack("!I", 4321)  # extended highest sequence
+        + struct.pack("!I", 123)  # jitter
+        + struct.pack("!I", 5000)  # last SR
+        + struct.pack("!I", 250)  # delay since last SR
     )
     body = struct.pack("!I", ssrc) + block
     return bytes([0x81, 201]) + struct.pack("!H", len(body) // 4) + body
+
 
 # --------------------------------------------------------------------------- ONVIF SOAP
 
@@ -167,29 +163,18 @@ def mdns_response() -> bytes:
     question = _dns_name("_http._tcp.local") + struct.pack("!HH", 12, 1)
 
     ptr_rdata = _dns_name(instance)
-    ptr = (
-        _dns_name("_http._tcp.local")
-        + struct.pack("!HHIH", 12, 1, 120, len(ptr_rdata))
-        + ptr_rdata
-    )
+    ptr = _dns_name("_http._tcp.local") + struct.pack("!HHIH", 12, 1, 120, len(ptr_rdata)) + ptr_rdata
 
     srv_rdata = struct.pack("!HHH", 0, 0, 80) + _dns_name("cam.local")
-    srv = (
-        _dns_name(instance)
-        + struct.pack("!HHIH", 33, 1, 120, len(srv_rdata))
-        + srv_rdata
-    )
+    srv = _dns_name(instance) + struct.pack("!HHIH", 33, 1, 120, len(srv_rdata)) + srv_rdata
 
     txt_value = b"model=IPC-1"
     txt_rdata = bytes([len(txt_value)]) + txt_value
-    txt = (
-        _dns_name(instance)
-        + struct.pack("!HHIH", 16, 1, 120, len(txt_rdata))
-        + txt_rdata
-    )
+    txt = _dns_name(instance) + struct.pack("!HHIH", 16, 1, 120, len(txt_rdata)) + txt_rdata
 
     header = struct.pack("!HHHHHH", 0, 0x8400, 1, 3, 0, 0)
     return header + question + ptr + srv + txt
+
 
 # --------------------------------------------------------------------------- SNMP
 

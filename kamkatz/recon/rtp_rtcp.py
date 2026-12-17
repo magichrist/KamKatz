@@ -257,7 +257,7 @@ class StreamBehavior:
     has_sender_report: bool = False
     has_receiver_report: bool = False
     has_bye: bool = False
-    media_type: str = "unknown"   # "video", "audio", "unknown"
+    media_type: str = "unknown"  # "video", "audio", "unknown"
 
 
 # ------------------------------------------------------------------ RTP parsing
@@ -290,7 +290,7 @@ def parse_rtp_packet(data: bytes) -> RTPPacket | None:
     for _ in range(csrc_count):
         if offset + 4 > len(data):
             break
-        csrc.append(int.from_bytes(data[offset:offset + 4], "big"))
+        csrc.append(int.from_bytes(data[offset : offset + 4], "big"))
         offset += 4
     payload = data[offset:]
     return RTPPacket(
@@ -327,8 +327,11 @@ def parse_rtcp_packet(data: bytes) -> RTCPPacket | None:
         return None
     packet = RTCPPacket()
     packet.common = RTCPCommon(
-        version=version, padding=padding, count=count,
-        packet_type=packet_type, length=length,
+        version=version,
+        padding=padding,
+        count=count,
+        packet_type=packet_type,
+        length=length,
     )
     packet.raw = data[: (length + 1) * 4] if length else data
     body = data[4:]
@@ -345,15 +348,17 @@ def parse_rtcp_packet(data: bytes) -> RTCPPacket | None:
         for _ in range(count):
             if len(body) < 24:
                 break
-            packet.report_blocks.append(RTCPReportBlock(
-                ssrc=int.from_bytes(body[0:4], "big"),
-                fraction_lost=body[4],
-                packets_lost=int.from_bytes(body[5:8], "big"),
-                extended_highest_sequence=int.from_bytes(body[8:12], "big"),
-                jitter=int.from_bytes(body[12:16], "big"),
-                last_sr=int.from_bytes(body[16:20], "big"),
-                delay_since_last_sr=int.from_bytes(body[20:24], "big"),
-            ))
+            packet.report_blocks.append(
+                RTCPReportBlock(
+                    ssrc=int.from_bytes(body[0:4], "big"),
+                    fraction_lost=body[4],
+                    packets_lost=int.from_bytes(body[5:8], "big"),
+                    extended_highest_sequence=int.from_bytes(body[8:12], "big"),
+                    jitter=int.from_bytes(body[12:16], "big"),
+                    last_sr=int.from_bytes(body[16:20], "big"),
+                    delay_since_last_sr=int.from_bytes(body[20:24], "big"),
+                )
+            )
             body = body[24:]
     elif packet_type == RTCPType.RR:
         # RR has no sender info: body starts with the sender SSRC (4 bytes),
@@ -363,15 +368,17 @@ def parse_rtcp_packet(data: bytes) -> RTCPPacket | None:
         for _ in range(count):
             if len(body) < 24:
                 break
-            packet.report_blocks.append(RTCPReportBlock(
-                ssrc=int.from_bytes(body[0:4], "big"),
-                fraction_lost=body[4],
-                packets_lost=int.from_bytes(body[5:8], "big"),
-                extended_highest_sequence=int.from_bytes(body[8:12], "big"),
-                jitter=int.from_bytes(body[12:16], "big"),
-                last_sr=int.from_bytes(body[16:20], "big"),
-                delay_since_last_sr=int.from_bytes(body[20:24], "big"),
-            ))
+            packet.report_blocks.append(
+                RTCPReportBlock(
+                    ssrc=int.from_bytes(body[0:4], "big"),
+                    fraction_lost=body[4],
+                    packets_lost=int.from_bytes(body[5:8], "big"),
+                    extended_highest_sequence=int.from_bytes(body[8:12], "big"),
+                    jitter=int.from_bytes(body[12:16], "big"),
+                    last_sr=int.from_bytes(body[16:20], "big"),
+                    delay_since_last_sr=int.from_bytes(body[20:24], "big"),
+                )
+            )
             body = body[24:]
     elif packet_type == RTCPType.SDES:
         while len(body) >= 4:
@@ -386,16 +393,18 @@ def parse_rtcp_packet(data: bytes) -> RTCPPacket | None:
                     break
                 if len(body) < item_len:
                     break
-                items.append(RTCPSDESItem(
-                    item_type=item_type,
-                    text=body[:item_len].decode("utf-8", errors="replace"),
-                ))
+                items.append(
+                    RTCPSDESItem(
+                        item_type=item_type,
+                        text=body[:item_len].decode("utf-8", errors="replace"),
+                    )
+                )
                 body = body[item_len:]
             packet.sdes_chunks.append(RTCPSDESChunk(ssrc=ssrc, items=items))
     elif packet_type == RTCPType.BYE:
         i = 0
         while i + 4 <= len(body):
-            packet.bye_ssrcs.append(int.from_bytes(body[i:i + 4], "big"))
+            packet.bye_ssrcs.append(int.from_bytes(body[i : i + 4], "big"))
             i += 4
         if i < len(body):
             reason_len = body[i]

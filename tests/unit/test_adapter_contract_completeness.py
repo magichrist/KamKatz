@@ -65,9 +65,7 @@ def test_all_eleven_vendor_adapters_are_registered() -> None:
 
 
 @pytest.mark.parametrize("protocol_id,adapter_cls", ADAPTERS, ids=IDS)
-def test_adapter_declares_every_required_field(
-    protocol_id: str, adapter_cls: type[VendorAdapter]
-) -> None:
+def test_adapter_declares_every_required_field(protocol_id: str, adapter_cls: type[VendorAdapter]) -> None:
     contract = adapter_cls.contract()
     for field_name in REQUIRED_CONTRACT_FIELDS:
         assert field_name in contract, f"{protocol_id} missing {field_name}"
@@ -84,8 +82,10 @@ def test_adapter_contract_is_internally_consistent(
 ) -> None:
     contract = adapter_cls.contract()
     assert contract["read_only_operations"] == (
-        contract["safe_read_only_operations"] + [
-            op for op in contract["authenticated_operations"]
+        contract["safe_read_only_operations"]
+        + [
+            op
+            for op in contract["authenticated_operations"]
             if op not in contract["safe_read_only_operations"]
         ]
     )
@@ -154,9 +154,7 @@ def test_adapter_declares_auth_timeouts_rates_and_evidence(
 
 
 @pytest.mark.parametrize("protocol_id,adapter_cls", ADAPTERS, ids=IDS)
-def test_physical_devices_tested_is_honest(
-    protocol_id: str, adapter_cls: type[VendorAdapter]
-) -> None:
+def test_physical_devices_tested_is_honest(protocol_id: str, adapter_cls: type[VendorAdapter]) -> None:
     # No physical device testing is recorded for these adapters.  If one is ever
     # added it must name a model and firmware, never a bare vendor label.
     for record in adapter_cls.physical_devices_tested:

@@ -49,8 +49,7 @@ class _FakeResponse:
 
 def test_evidence_scores_hikvision_from_headers_and_body():
     ev = Evidence()
-    ev.add_response(_FakeResponse({"server": "DVRDVS-Webs"}),
-                    "<title>Hikvision</title>/doc/page/login.asp")
+    ev.add_response(_FakeResponse({"server": "DVRDVS-Webs"}), "<title>Hikvision</title>/doc/page/login.asp")
     vendor, score, reasons, stacks = ev.score()
     assert vendor == "Hikvision"
     assert score >= kb.vendor_db().min_score
@@ -66,8 +65,7 @@ def test_evidence_detects_embedded_stack():
 
 def test_evidence_realm_parsing():
     ev = Evidence()
-    ev.add_response(_FakeResponse({"www-authenticate": 'Digest realm="AXIS_ACCC8E123456"'},
-                                  status=401), "")
+    ev.add_response(_FakeResponse({"www-authenticate": 'Digest realm="AXIS_ACCC8E123456"'}, status=401), "")
     vendor, _, _, _ = ev.score()
     assert vendor == "Axis"
 
@@ -82,8 +80,10 @@ def test_evidence_scores_nothing_for_a_plain_web_server():
 def test_confidence_is_capped_at_one():
     ev = Evidence()
     # pile on several strong Hikvision signals; weights would otherwise sum above 1
-    ev.add_response(_FakeResponse({"server": "Hikvision", "www-authenticate": 'Basic realm="Hikvision"'}),
-                    "<title>Hikvision</title>/doc/page/login.asp Hikvision ISAPI")
+    ev.add_response(
+        _FakeResponse({"server": "Hikvision", "www-authenticate": 'Basic realm="Hikvision"'}),
+        "<title>Hikvision</title>/doc/page/login.asp Hikvision ISAPI",
+    )
     _, score, _, _ = ev.score()
     assert score <= 1.0
 
@@ -105,10 +105,13 @@ def test_device_max_severity():
 
 
 def test_primary_web_prefers_a_responding_port():
-    device = Device(host="10.0.0.1", services=[
-        Service(port=8080, name="http"),
-        Service(port=80, name="http", http_status=200),
-    ])
+    device = Device(
+        host="10.0.0.1",
+        services=[
+            Service(port=8080, name="http"),
+            Service(port=80, name="http", http_status=200),
+        ],
+    )
     assert device.primary_web().port == 80
 
 
@@ -150,47 +153,54 @@ def test_template_selection_is_vendor_scoped():
     hik = Device(host="10.0.0.1", vendor="Hikvision", services=[Service(port=80, name="http")])
     chosen = {t.id for t in tloader.select([hik], tloader.TemplateConfig())["10.0.0.1"]}
     assert "CVE-2017-7921" in chosen
-    assert "CVE-2017-7925" not in chosen          # the Dahua template must not be selected
+    assert "CVE-2017-7925" not in chosen  # the Dahua template must not be selected
 
 
 def test_generic_templates_run_against_anything():
     unknown = Device(host="10.0.0.9", services=[Service(port=80, name="http")])
     chosen = {t.id for t in tloader.select([unknown], tloader.TemplateConfig())["10.0.0.9"]}
     assert "camera-unauth-snapshot" in chosen
-    assert "CVE-2017-7921" not in chosen          # vendor-specific ones must not
+    assert "CVE-2017-7921" not in chosen  # vendor-specific ones must not
 
 
 def test_intrusive_templates_need_the_flag():
     hik = Device(host="10.0.0.1", vendor="Hikvision", services=[Service(port=80, name="http")])
     safe = {t.id for t in tloader.select([hik], tloader.TemplateConfig())["10.0.0.1"]}
-    loud = {t.id for t in
-            tloader.select([hik], tloader.TemplateConfig(allow_intrusive=True))["10.0.0.1"]}
+    loud = {t.id for t in tloader.select([hik], tloader.TemplateConfig(allow_intrusive=True))["10.0.0.1"]}
     assert "CVE-2021-36260" not in safe
     assert "CVE-2021-36260" in loud
 
 
 def test_template_endpoints_cover_every_web_port():
-    device = Device(host="10.0.0.1", services=[
-        Service(port=80, name="http"), Service(port=443, name="https", tls=True),
-        Service(port=554, name="rtsp"),
-    ])
+    device = Device(
+        host="10.0.0.1",
+        services=[
+            Service(port=80, name="http"),
+            Service(port=443, name="https", tls=True),
+            Service(port=554, name="rtsp"),
+        ],
+    )
     assert tloader.endpoints(device) == ["http://10.0.0.1:80", "https://10.0.0.1:443"]
 
 
 def test_match_is_converted_and_correlated():
-    template = next(t for t in tloader.load(tloader.TemplateConfig())[0]
-                    if t.id == "CVE-2017-7921")
+    template = next(t for t in tloader.load(tloader.TemplateConfig())[0] if t.id == "CVE-2017-7921")
     device = Device(host="10.0.0.5", vendor="Hikvision")
-    match = tengine.Match(template=template, url="http://10.0.0.5:80/Security/users",
-                          matched_at="http://10.0.0.5:80/Security/users",
-                          extracted=["admin"], matcher_name="accounts", status=200)
+    match = tengine.Match(
+        template=template,
+        url="http://10.0.0.5:80/Security/users",
+        matched_at="http://10.0.0.5:80/Security/users",
+        extracted=["admin"],
+        matcher_name="accounts",
+        status=200,
+    )
     finding = tloader.finding_from_match(device, match)
     assert finding.host == "10.0.0.5" and finding.port == 80
     assert finding.cve == ["CVE-2017-7921"]
     assert finding.severity is Severity.CRITICAL
     assert finding.confidence is Confidence.CONFIRMED
     assert finding.extra["kb_entry"] == "hikvision-auth-bypass"
-    assert finding.remediation                    # inherited from the knowledge base
+    assert finding.remediation  # inherited from the knowledge base
     assert "admin" in finding.evidence
 
 
@@ -210,8 +220,13 @@ def test_pivot_links_without_vendor_or_port():
 def test_ip_intel_parser_handles_ipinfo_shape():
     intel = osint._parse(
         "203.0.113.5",
-        {"hostname": "cam.example.net", "city": "Tunis", "country": "TN",
-         "loc": "36.8065,10.1815", "org": "AS37705 TOPNET"},
+        {
+            "hostname": "cam.example.net",
+            "city": "Tunis",
+            "country": "TN",
+            "loc": "36.8065,10.1815",
+            "org": "AS37705 TOPNET",
+        },
         "provider",
     )
     assert intel.location == "Tunis, TN"
@@ -311,12 +326,12 @@ def test_placeholders_are_rendered():
 def test_raw_request_is_parsed():
     ctx = tengine._context("http://10.0.0.5:80")
     method, path, headers, body = tengine._parse_raw(
-        "POST /RPC2_Login HTTP/1.1\nHost: {{Hostname}}\nContent-Type: application/json\n\n{\"a\":1}",
+        'POST /RPC2_Login HTTP/1.1\nHost: {{Hostname}}\nContent-Type: application/json\n\n{"a":1}',
         ctx,
     )
     assert method == "POST" and path == "/RPC2_Login"
     assert headers["Content-Type"] == "application/json"
-    assert "Host" not in headers           # httpx sets it from the URL
+    assert "Host" not in headers  # httpx sets it from the URL
     assert body == '{"a":1}'
 
 

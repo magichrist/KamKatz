@@ -183,9 +183,7 @@ class ServiceFacts:
     def tokens(self) -> tuple[str, ...]:
         """Every text field that can act as protocol evidence."""
         return tuple(
-            part.strip().lower()
-            for part in (self.protocol, self.name, self.product)
-            if part and part.strip()
+            part.strip().lower() for part in (self.protocol, self.name, self.product) if part and part.strip()
         )
 
 
@@ -311,12 +309,8 @@ def asset_facts(asset: Any) -> AssetFacts:
         host=str(_get(asset, "host", "ip", "address", "target", default="") or ""),
         vendor=str(_get(asset, "vendor", "manufacturer", "make", "brand", default="") or ""),
         model=str(_get(asset, "model", "device_model", "product", default="") or ""),
-        firmware=str(
-            _get(asset, "firmware", "firmware_version", "version", default="") or ""
-        ),
-        device_type=str(
-            _get(asset, "device_type", "type", "role", "category", default="") or ""
-        ).lower(),
+        firmware=str(_get(asset, "firmware", "firmware_version", "version", default="") or ""),
+        device_type=str(_get(asset, "device_type", "type", "role", "category", default="") or "").lower(),
         platform=str(_get(asset, "platform", "os", "operating_system", default="") or "").lower(),
         services=_asset_services(asset),
         credential_refs=_as_tuple(
@@ -392,21 +386,15 @@ def module_facts(module: Any) -> ModuleFacts:
         module_type = path.split("/", 1)[0].lower()
     references = _as_tuple(_get(module, "references", "refs", default=()))
     cves = {
-        cve.upper()
-        for cve in _as_tuple(_get(module, "cves", "cve", default=()))
-        if _CVE_RE.fullmatch(cve)
+        cve.upper() for cve in _as_tuple(_get(module, "cves", "cve", default=())) if _CVE_RE.fullmatch(cve)
     }
     for reference in references:
         cves.update(match.upper() for match in _CVE_RE.findall(reference))
     options = _get(module, "options", "datastore", "default_options", default={})
     if not isinstance(options, Mapping):
         options = {}
-    required = _as_tuple(
-        _get(module, "required_options", "required", default=())
-    ) + tuple(
-        str(key)
-        for key, value in options.items()
-        if isinstance(value, Mapping) and value.get("required")
+    required = _as_tuple(_get(module, "required_options", "required", default=())) + tuple(
+        str(key) for key, value in options.items() if isinstance(value, Mapping) and value.get("required")
     )
     targets = _as_tuple(_get(module, "targets", "target_names", default=()))
     explicit_ports: list[int] = []
@@ -433,9 +421,7 @@ def module_facts(module: Any) -> ModuleFacts:
         affected_versions=_as_tuple(
             _get(module, "affected_versions", "firmware_ranges", "versions", default=())
         ),
-        default_ports=tuple(
-            dict.fromkeys((*explicit_ports, *_module_ports(options, targets)))
-        ),
+        default_ports=tuple(dict.fromkeys((*explicit_ports, *_module_ports(options, targets)))),
         source_hash=str(_get(module, "sha256", "source_hash", "hash", default="") or ""),
     )
 
@@ -478,9 +464,7 @@ def load_catalogue(source: Any) -> list[Any]:
     try:
         return list(source)
     except TypeError:
-        raise TypeError(
-            "catalogue must be a path, mapping, iterable or catalogue object"
-        ) from None
+        raise TypeError("catalogue must be a path, mapping, iterable or catalogue object") from None
 
 
 # --------------------------------------------------------------- version math
@@ -526,9 +510,7 @@ def _version_matches(version: str, spec: str) -> bool | None:
             return None
         comparison = _compare_versions(observed, target)
         if operator in ("=", "=="):
-            ok = comparison == 0 or (
-                len(observed) > len(target) and observed[: len(target)] == target
-            )
+            ok = comparison == 0 or (len(observed) > len(target) and observed[: len(target)] == target)
         elif operator == "<":
             ok = comparison < 0
         elif operator == "<=":
@@ -592,10 +574,7 @@ def _vendor_conflict(asset: AssetFacts, module: ModuleFacts) -> str:
         normalized = _norm(vendor)
         if normalized and (normalized in asset_vendor or asset_vendor in normalized):
             return ""
-    return (
-        f"module vendor(s) {', '.join(module.vendors)} contradict asset vendor "
-        f"{asset.vendor!r}"
-    )
+    return f"module vendor(s) {', '.join(module.vendors)} contradict asset vendor {asset.vendor!r}"
 
 
 def _version_conflict(asset: AssetFacts, module: ModuleFacts) -> str:
@@ -623,10 +602,7 @@ def _platform_conflict(asset: AssetFacts, module: ModuleFacts) -> str:
             return ""
         if normalized in aliases:
             return ""
-    return (
-        f"module platform(s) {', '.join(module.platforms)} do not cover asset "
-        f"platform {asset.platform!r}"
-    )
+    return f"module platform(s) {', '.join(module.platforms)} do not cover asset platform {asset.platform!r}"
 
 
 def _map_one(asset: AssetFacts, module: ModuleFacts) -> ModuleCandidate:
@@ -651,8 +627,10 @@ def _map_one(asset: AssetFacts, module: ModuleFacts) -> ModuleCandidate:
             target_constraints=tuple(constraints),
         )
 
-    conflict = _vendor_conflict(asset, module) or _version_conflict(asset, module) or _platform_conflict(
-        asset, module
+    conflict = (
+        _vendor_conflict(asset, module)
+        or _version_conflict(asset, module)
+        or _platform_conflict(asset, module)
     )
     if conflict:
         return ModuleCandidate(
@@ -747,18 +725,12 @@ def _map_one(asset: AssetFacts, module: ModuleFacts) -> ModuleCandidate:
         state = MappingState.CANDIDATE
         rationale.append("capped at candidate: required credentials are not configured")
     elif product_hits and (service_hits or version_hits or not module.default_ports):
-        state = (
-            MappingState.CHECK_SUPPORTED if module.check_supported else MappingState.LIKELY_APPLICABLE
-        )
+        state = MappingState.CHECK_SUPPORTED if module.check_supported else MappingState.LIKELY_APPLICABLE
     elif product_hits or service_hits:
         state = MappingState.CANDIDATE
     elif generic_hits:
         state = MappingState.NOT_APPLICABLE
-        rationale.append(
-            "keyword-only match ("
-            + ", ".join(generic_hits)
-            + ") is not proof of applicability"
-        )
+        rationale.append("keyword-only match (" + ", ".join(generic_hits) + ") is not proof of applicability")
     else:
         state = MappingState.NOT_APPLICABLE
         rationale.append("no defensible product, service, version or target link")

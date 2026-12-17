@@ -312,9 +312,7 @@ class GuardedClient:
             raise PolicyDenied("state-changing method requires an explicitly approved class")
 
         redirect_limit = self._policy.max_redirects if max_redirects is None else max_redirects
-        byte_cap = (
-            self._policy.max_response_bytes if max_response_bytes is None else max_response_bytes
-        )
+        byte_cap = self._policy.max_response_bytes if max_response_bytes is None else max_response_bytes
         if not _positive_int(redirect_limit, "max_redirects") and redirect_limit != 0:
             raise PolicyDenied("max_redirects must be a non-negative integer")
         if not _positive_int(byte_cap, "max_response_bytes"):
@@ -323,9 +321,7 @@ class GuardedClient:
         byte_cap = int(byte_cap)
 
         secrets: list[str] = []
-        request_headers = self._prepare_headers(
-            headers, credential, credential_header, klass, secrets
-        )
+        request_headers = self._prepare_headers(headers, credential, credential_header, klass, secrets)
         secret_tuple = tuple(secrets)
         current: str | httpx.URL = url
         redirects: tuple[str, ...] = ()
@@ -338,9 +334,7 @@ class GuardedClient:
 
             async with self._policy.guard(text, klass, protocol=scheme, port=port):
                 request = self._client.build_request(method_text, text, headers=request_headers)
-                response = await self._client.send(
-                    request, follow_redirects=False, stream=True
-                )
+                response = await self._client.send(request, follow_redirects=False, stream=True)
                 try:
                     location = response.headers.get("location")
                     if response.status_code in REDIRECT_STATUSES and location:
@@ -352,9 +346,7 @@ class GuardedClient:
                             next_text, klass, protocol=next_scheme, port=next_port
                         )
                         if not next_decision.allowed:
-                            raise PolicyDenied(
-                                f"redirect denied: {next_decision.reason}", next_decision
-                            )
+                            raise PolicyDenied(f"redirect denied: {next_decision.reason}", next_decision)
                         redirects += (_redact_url(next_text),)
                         current = next_text
                         continue

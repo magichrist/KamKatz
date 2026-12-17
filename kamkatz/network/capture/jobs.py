@@ -277,9 +277,7 @@ class CaptureJobManager:
                 raise CaptureJobError(f"capture job already exists: {identifier}")
             active = sum(1 for job in self._load_all() if job.active)
             if active >= self._max_concurrent:
-                raise CaptureLimitError(
-                    f"maximum concurrent capture jobs reached ({self._max_concurrent})"
-                )
+                raise CaptureLimitError(f"maximum concurrent capture jobs reached ({self._max_concurrent})")
             now = utc_now()
             job = CaptureJob(
                 capture_id=identifier,
@@ -332,9 +330,7 @@ class CaptureJobManager:
             job = self.get(capture_id)
             target = CaptureStatus(status)
             if not can_transition(job.status, target):
-                raise CaptureJobError(
-                    f"illegal capture transition: {job.status.value} -> {target.value}"
-                )
+                raise CaptureJobError(f"illegal capture transition: {job.status.value} -> {target.value}")
             now = utc_now()
             history = (*job.history, JobTransition(target, now, note))
             updated = replace(
@@ -345,9 +341,7 @@ class CaptureJobManager:
                 error=job.error if error is None else error,
                 pid=job.pid if pid is None else pid,
                 started_at=(
-                    now
-                    if target is CaptureStatus.RUNNING and job.started_at is None
-                    else job.started_at
+                    now if target is CaptureStatus.RUNNING and job.started_at is None else job.started_at
                 ),
                 ended_at=now if target.terminal else job.ended_at,
             )
@@ -375,9 +369,7 @@ class CaptureJobManager:
                     else _validate_counter(packet_count, "packet_count")
                 ),
                 byte_count=(
-                    job.byte_count
-                    if byte_count is _UNSET
-                    else _validate_counter(byte_count, "byte_count")
+                    job.byte_count if byte_count is _UNSET else _validate_counter(byte_count, "byte_count")
                 ),
                 dropped_packets=(
                     job.dropped_packets
@@ -385,9 +377,7 @@ class CaptureJobManager:
                     else _validate_counter(dropped_packets, "dropped_packets")
                 ),
                 rotation_segments=(
-                    job.rotation_segments
-                    if rotation_segments is _UNSET
-                    else tuple(rotation_segments or ())
+                    job.rotation_segments if rotation_segments is _UNSET else tuple(rotation_segments or ())
                 ),
             )
             self._save(updated)
@@ -402,9 +392,7 @@ class CaptureJobManager:
             if job.status is CaptureStatus.STOPPING:
                 return job
             if job.status in (CaptureStatus.PLANNED, CaptureStatus.PREFLIGHTED):
-                return self.transition(
-                    capture_id, CaptureStatus.CANCELLED, note="cancelled before start"
-                )
+                return self.transition(capture_id, CaptureStatus.CANCELLED, note="cancelled before start")
             raise CaptureJobError(f"cannot stop a job in state {job.status.value}")
 
     def recover_incomplete(self) -> list[CaptureJob]:

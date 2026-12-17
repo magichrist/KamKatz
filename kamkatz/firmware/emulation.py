@@ -285,9 +285,7 @@ def _open_private_log(path: Path) -> Any:
     return os.fdopen(descriptor, "wb")
 
 
-def _resource_limiter(
-    memory_limit_mb: int | None, cpu_limit_seconds: int | None
-) -> Any:
+def _resource_limiter(memory_limit_mb: int | None, cpu_limit_seconds: int | None) -> Any:
     """Return a ``preexec_fn`` applying POSIX rlimits to the child process tree.
 
     ``preexec_fn`` runs between fork and exec, so it must stay tiny.  It is not
@@ -344,11 +342,7 @@ def _run_guarded(
     cpu_limit_seconds: int | None = None,
 ) -> _Outcome:
     """Run one untrusted tool with a timeout, rlimits and capped logging."""
-    preexec = (
-        _resource_limiter(memory_limit_mb, cpu_limit_seconds)
-        if os.name == "posix"
-        else None
-    )
+    preexec = _resource_limiter(memory_limit_mb, cpu_limit_seconds) if os.name == "posix" else None
     try:
         log = _open_private_log(log_path)
     except OSError as exc:
@@ -409,9 +403,7 @@ def _mask_pem_blocks(text: str) -> str:
 def _redact_excerpt(text: str) -> str:
     """Mask credential assignments and the usual secret locations in a log."""
     text = _mask_pem_blocks(text)
-    masked = _ASSIGNMENT_RE.sub(
-        lambda match: f"{match.group(1)}{match.group(2)}[REDACTED]", text
-    )
+    masked = _ASSIGNMENT_RE.sub(lambda match: f"{match.group(1)}{match.group(2)}[REDACTED]", text)
     masked = _JWT_RE.sub("[REDACTED-JWT]", masked)
     masked = _AWS_KEY_RE.sub("[REDACTED-AWS-KEY]", masked)
     try:
@@ -737,8 +729,7 @@ class FirmAERunner:
                 architecture=normalized,
                 output_dir=str(out),
                 failure_reason=(
-                    "FirmAE is not installed (set FIRMAE_HOME or add firmae to PATH); "
-                    "nothing was emulated"
+                    "FirmAE is not installed (set FIRMAE_HOME or add firmae to PATH); nothing was emulated"
                 ),
                 limitations=(*limitations, "install FirmAE from https://github.com/pr0v3rbs/FirmAE"),
             )

@@ -128,16 +128,12 @@ class ONVIFImagingProvider(BaseControlProvider):
         self._send = send
         self._source_token = source_token
         self._credentials = credentials
-        self._client = ImagingClient(
-            url, recording_send(send, self._diagnostics, self.provider_id)
-        )
+        self._client = ImagingClient(url, recording_send(send, self._diagnostics, self.provider_id))
         self._settings: dict[str, Any] = {}
 
     # -- SOAP ----------------------------------------------------------------
     async def _action(self, action: str, body: str) -> tuple[int, str]:
-        header = (
-            ws_username_token(*self._credentials) if self._credentials is not None else ""
-        )
+        header = ws_username_token(*self._credentials) if self._credentials is not None else ""
         envelope = (
             f'<?xml version="1.0" encoding="UTF-8"?>'
             f'<s:Envelope xmlns:s="{_SOAP_ENV_NS}" xmlns:t="{IMAGING_NS}">'
@@ -145,9 +141,7 @@ class ONVIFImagingProvider(BaseControlProvider):
             f"<s:Body><t:{action}>{body}</t:{action}></s:Body>"
             f"</s:Envelope>"
         )
-        status, text = await self._send(
-            envelope, {"Content-Type": "application/soap+xml; charset=utf-8"}
-        )
+        status, text = await self._send(envelope, {"Content-Type": "application/soap+xml; charset=utf-8"})
         self._diagnostics.record(
             RawExchange(
                 exchange_id=f"onvif-imaging-{len(self._diagnostics) + 1}",
@@ -191,9 +185,7 @@ class ONVIFImagingProvider(BaseControlProvider):
                 continue
             value = self._settings.get(field_name) if observed else None
             value_range = (
-                ValueRange(enum_values=IR_CUT_VALUES)
-                if capability_id == CAPABILITY_IR_CUT
-                else None
+                ValueRange(enum_values=IR_CUT_VALUES) if capability_id == CAPABILITY_IR_CUT else None
             )
             self._store(
                 Capability(
@@ -206,11 +198,7 @@ class ONVIFImagingProvider(BaseControlProvider):
                     ),
                     provider=self.provider_id,
                     protocol_version=self.metadata.protocol_version,
-                    discovery_status=(
-                        DiscoveryStatus.OBSERVED
-                        if observed
-                        else DiscoveryStatus.ADVERTISED
-                    ),
+                    discovery_status=(DiscoveryStatus.OBSERVED if observed else DiscoveryStatus.ADVERTISED),
                     readable=observed,
                     writable=writable,
                     current_value=value,
@@ -222,9 +210,7 @@ class ONVIFImagingProvider(BaseControlProvider):
                     ),
                     confidence=0.85 if observed else 0.6,
                     risk=OperationRisk.MEDIUM if writable else OperationRisk.LOW,
-                    confirmation_class=(
-                        ConfirmationClass.IMPLICIT if writable else ConfirmationClass.NONE
-                    ),
+                    confirmation_class=(ConfirmationClass.IMPLICIT if writable else ConfirmationClass.NONE),
                 )
             )
         return self.capabilities()
@@ -254,9 +240,7 @@ class ONVIFImagingProvider(BaseControlProvider):
     # -- reads ---------------------------------------------------------------
     async def read_state(self, capability_id: str) -> ControlState:
         if capability_id not in {entry[1] for entry in _SETTINGS_FIELDS}:
-            raise UnsupportedOperationError(
-                f"{self.provider_id}: unsupported control {capability_id!r}"
-            )
+            raise UnsupportedOperationError(f"{self.provider_id}: unsupported control {capability_id!r}")
         settings = await self._read_settings()
         self._settings = settings
         for field_name, candidate, _, _ in _SETTINGS_FIELDS:
@@ -301,10 +285,7 @@ class ONVIFImagingProvider(BaseControlProvider):
             )
         before = await self.read_state(request.capability_id)
         element, value = self._element_for(request.capability_id, validation.normalized_value)
-        body = (
-            self._source_body
-            + f"<t:ImagingSettings>{element}</t:ImagingSettings>"
-        )
+        body = self._source_body + f"<t:ImagingSettings>{element}</t:ImagingSettings>"
         status, _text = await self._action("SetImagingSettings", body)
         if status <= 0 or status >= 400:
             return OperationResult(
@@ -317,9 +298,7 @@ class ONVIFImagingProvider(BaseControlProvider):
             )
         after = await self.read_state(request.capability_id)
         if after.readable and str(after.value) == str(value):
-            self._mark_verified(
-                request.capability_id, "onvif-imaging:SetImagingSettings:readback"
-            )
+            self._mark_verified(request.capability_id, "onvif-imaging:SetImagingSettings:readback")
         return OperationResult(
             outcome=OperationOutcome.ACCEPTED,
             capability_id=request.capability_id,

@@ -243,5 +243,3 @@ def test_load_hmac_key_rejects_an_empty_file(tmp_path: Path) -> None:
     key_file.write_text("\n", encoding="utf-8")
     with pytest.raises(DataPackSignatureError):
         load_hmac_key(key_file=key_file)
-
-

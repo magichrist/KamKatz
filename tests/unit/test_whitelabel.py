@@ -18,10 +18,32 @@ CAVEAT = (
 )
 
 EXPECTED_ALIASES = {
-    "ANRAN", "ASECAM", "AZISHN", "A-ZONE", "BESDER", "BESDERSEC", "BOAVISION",
-    "DIGOO", "FLOUREON", "Hiseeu", "IHOMEGUARD", "JENNOV", "Jooan", "KERUI",
-    "KKMOON", "LOOSAFE", "MISECU", "SANNCE", "SANSCO", "SMTSEC", "SUNBA",
-    "TECBOX", "Techage", "TMEZON", "Wistino", "Zmodo",
+    "ANRAN",
+    "ASECAM",
+    "AZISHN",
+    "A-ZONE",
+    "BESDER",
+    "BESDERSEC",
+    "BOAVISION",
+    "DIGOO",
+    "FLOUREON",
+    "Hiseeu",
+    "IHOMEGUARD",
+    "JENNOV",
+    "Jooan",
+    "KERUI",
+    "KKMOON",
+    "LOOSAFE",
+    "MISECU",
+    "SANNCE",
+    "SANSCO",
+    "SMTSEC",
+    "SUNBA",
+    "TECBOX",
+    "Techage",
+    "TMEZON",
+    "Wistino",
+    "Zmodo",
 }
 
 
@@ -99,6 +121,4 @@ def test_alias_lookup_never_yields_an_oem_hypothesis(profile: dict) -> None:
             {"observation_type": "onvif", "value": alias},
         ]
         hypotheses = registry.match_fingerprints(observations)
-        assert all(h.oem is None for h in hypotheses), (
-            f"alias {alias!r} alone produced an OEM hypothesis"
-        )
+        assert all(h.oem is None for h in hypotheses), f"alias {alias!r} alone produced an OEM hypothesis"

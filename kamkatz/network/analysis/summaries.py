@@ -662,9 +662,7 @@ def _protocol_distribution(
     return tuple(result)
 
 
-def _time_series(
-    observations: list[ProtocolObservation], bucket_seconds: float
-) -> TimeSeriesSummary:
+def _time_series(observations: list[ProtocolObservation], bucket_seconds: float) -> TimeSeriesSummary:
     points: list[tuple[int, float, str]] = []
     for item in observations:
         for ref in item.packet_refs:
@@ -770,9 +768,7 @@ def _periodicity(observations: list[ProtocolObservation]) -> tuple[PeriodicityHi
     return tuple(hints)
 
 
-def _outbound_destinations(
-    flows: list[Flow], baseline: frozenset[str]
-) -> tuple[OutboundDestination, ...]:
+def _outbound_destinations(flows: list[Flow], baseline: frozenset[str]) -> tuple[OutboundDestination, ...]:
     grouped: dict[str, list[tuple[Flow, Endpoint]]] = {}
     for flow in flows:
         for local, remote in (
@@ -923,9 +919,7 @@ def _rtsp_sessions(
                 label = str(transport.get("protocol", "") or "")
                 if label:
                     transports.add(label)
-        timestamps = [
-            ref.timestamp for item in ordered for ref in item.packet_refs
-        ] or [0.0]
+        timestamps = [ref.timestamp for item in ordered for ref in item.packet_refs] or [0.0]
         sessions.append(
             RtspSessionSummary(
                 session=session,
@@ -976,9 +970,7 @@ def _recorder_relationships(
     for flow in flows:
         first, second = flow.key.endpoint_a.address, flow.key.endpoint_b.address
         pair = (first, second) if first <= second else (second, first)
-        pair_ports.setdefault(pair, set()).update(
-            {flow.key.endpoint_a.port, flow.key.endpoint_b.port}
-        )
+        pair_ports.setdefault(pair, set()).update({flow.key.endpoint_a.port, flow.key.endpoint_b.port})
         pair_protocols.setdefault(pair, set()).add(flow.key.protocol_name)
         pair_flows[pair] = pair_flows.get(pair, 0) + 1
     result: list[RecorderRelationship] = []
@@ -1061,8 +1053,7 @@ def _completeness(report: TrafficReport) -> CaptureCompleteness:
         for gap in (state.get("gaps", []) if isinstance(state, dict) else [])
     )
     incomplete_streams = any(
-        stream.reconstruction.value in ("insufficient_capture", "failed")
-        for stream in report.streams
+        stream.reconstruction.value in ("insufficient_capture", "failed") for stream in report.streams
     )
     status = "partial" if (report.truncated or has_tcp_gaps or incomplete_streams) else "complete"
     return CaptureCompleteness(
@@ -1118,9 +1109,7 @@ def summarize(
         ),
         tcp_health=_tcp_health(conversations),
         recorder_relationships=_recorder_relationships(flows, nvr),
-        credential_exposures=_credential_exposures(
-            observations, authorized=authorized_credentials
-        ),
+        credential_exposures=_credential_exposures(observations, authorized=authorized_credentials),
         completeness=_completeness(report),
         notes=(
             "Time series is computed from protocol-observation packet references, not every captured frame.",

@@ -142,9 +142,7 @@ def test_generic_indicator_is_low() -> None:
 
 
 def test_generic_identity_indicator_is_not_promoted() -> None:
-    hypothesis = RelationshipHypothesis.build(
-        "a", "manufactured_by", "b", [_evidence("port", "80")]
-    )
+    hypothesis = RelationshipHypothesis.build("a", "manufactured_by", "b", [_evidence("port", "80")])
     assert hypothesis.band is ConfidenceBand.LOW
     assert hypothesis.is_promotable is False
 
@@ -236,13 +234,9 @@ def test_hypothesis_carries_rule_metadata_and_no_percentage() -> None:
 
 
 def test_manual_override_is_applied_but_history_is_kept() -> None:
-    hypothesis = RelationshipHypothesis.build(
-        "a", "manufactured_by", "b", [_evidence("port", "80")]
-    )
+    hypothesis = RelationshipHypothesis.build("a", "manufactured_by", "b", [_evidence("port", "80")])
     assert hypothesis.band is ConfidenceBand.LOW
-    hypothesis.apply_override(
-        ConfidenceBand.MEDIUM, actor="analyst", at="2026-12-08", reason="bench photo"
-    )
+    hypothesis.apply_override(ConfidenceBand.MEDIUM, actor="analyst", at="2026-12-08", reason="bench photo")
     assert hypothesis.band is ConfidenceBand.MEDIUM
     assert hypothesis.override_history[0].previous_band is ConfidenceBand.LOW
     assert "analyst" in hypothesis.rationale

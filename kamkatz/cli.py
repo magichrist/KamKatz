@@ -129,76 +129,141 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--adapters", action="store_true", help="list the vendor protocol adapters")
     mode.add_argument("--templates", action="store_true", help="list the template library")
     mode.add_argument("--checks", action="store_true", help="list the verification modules")
-    mode.add_argument("--enrich-nvd", action="store_true",
-                      help="enrich the --checks vulnerability catalogue from NVD (network, opt-in)")
-    mode.add_argument("--enrich-kev", action="store_true",
-                      help="enrich the --checks vulnerability catalogue from CISA KEV (network, opt-in)")
+    mode.add_argument(
+        "--enrich-nvd",
+        action="store_true",
+        help="enrich the --checks vulnerability catalogue from NVD (network, opt-in)",
+    )
+    mode.add_argument(
+        "--enrich-kev",
+        action="store_true",
+        help="enrich the --checks vulnerability catalogue from CISA KEV (network, opt-in)",
+    )
 
     disc = p.add_argument_group("discovery")
-    disc.add_argument("--profile", choices=sorted(PORT_PROFILES), default="quick",
-                      help="port profile: quick (10), standard (131), full (202), wide (536)")
+    disc.add_argument(
+        "--profile",
+        choices=sorted(PORT_PROFILES),
+        default="quick",
+        help="port profile: quick (10), standard (131), full (202), wide (536)",
+    )
     disc.add_argument("-p", "--ports", help="explicit ports, e.g. 80,443,8000-8100")
-    disc.add_argument("--shallow", action="store_true",
-                      help="skip vendor path probing while fingerprinting (faster, rougher)")
-    disc.add_argument("--screenshots", action="store_true",
-                      help="capture the web interface of every device found")
-    disc.add_argument("--screenshot-timeout", type=float, default=12.0, metavar="SEC",
-                      help="per-page screenshot timeout (default 12)")
-    disc.add_argument("--geoip", action="store_true",
-                      help="geolocation / ASN lookup for public targets")
-    disc.add_argument("--geoip-url", default="", metavar="URL",
-                      help="geolocation provider URL template containing {ip}")
+    disc.add_argument(
+        "--shallow",
+        action="store_true",
+        help="skip vendor path probing while fingerprinting (faster, rougher)",
+    )
+    disc.add_argument(
+        "--screenshots", action="store_true", help="capture the web interface of every device found"
+    )
+    disc.add_argument(
+        "--screenshot-timeout",
+        type=float,
+        default=12.0,
+        metavar="SEC",
+        help="per-page screenshot timeout (default 12)",
+    )
+    disc.add_argument("--geoip", action="store_true", help="geolocation / ASN lookup for public targets")
+    disc.add_argument(
+        "--geoip-url", default="", metavar="URL", help="geolocation provider URL template containing {ip}"
+    )
 
     test = p.add_argument_group("exploitation")
-    test.add_argument("--exploit", action="store_true",
-                      help="allow state-changing verification (command execution, file writes)")
-    test.add_argument("--only", default="", metavar="IDS",
-                      help="comma-separated exploit ids to run exclusively")
+    test.add_argument(
+        "--exploit",
+        action="store_true",
+        help="allow state-changing verification (command execution, file writes)",
+    )
+    test.add_argument(
+        "--only", default="", metavar="IDS", help="comma-separated exploit ids to run exclusively"
+    )
     test.add_argument("--skip", default="", metavar="IDS", help="comma-separated exploit ids to skip")
     test.add_argument("--no-checks", action="store_true", help="skip the built-in exploit checks")
     test.add_argument("--no-templates", action="store_true", help="skip the template stage")
     test.add_argument(
-        "--creds", "--credentials", action="store_true", default=False, dest="creds",
+        "--creds",
+        "--credentials",
+        action="store_true",
+        default=False,
+        dest="creds",
         help="enable default-credential testing (disabled by default)",
     )
-    test.add_argument("--no-creds", action="store_false", default=False, dest="creds",
-                      help="disable default-credential testing (default: off; kept for compatibility)")
+    test.add_argument(
+        "--no-creds",
+        action="store_false",
+        default=False,
+        dest="creds",
+        help="disable default-credential testing (default: off; kept for compatibility)",
+    )
     test.add_argument("--no-streams", action="store_true", help="skip media discovery")
-    test.add_argument("--snmp-community", action="append", default=[], metavar="COMMUNITY",
-                      help="SNMP community string for read-only device inventory (repeatable)")
+    test.add_argument(
+        "--snmp-community",
+        action="append",
+        default=[],
+        metavar="COMMUNITY",
+        help="SNMP community string for read-only device inventory (repeatable)",
+    )
     test.add_argument("--no-logins", action="store_true", help="skip login-surface enumeration")
     test.add_argument("--no-onvif", action="store_true", help="skip ONVIF probing")
-    test.add_argument("--onvif", action="store_true", default=False, dest="onvif",
-                      help="force ONVIF probing (overrides --no-onvif)")
-    test.add_argument("--cred-attempts", type=int, default=8, metavar="N",
-                      help="credential pairs per surface (default 8, keeps under lockout)")
-    test.add_argument("--cred-delay", type=float, default=0.3, metavar="SEC",
-                      help="delay between credential attempts (default 0.3)")
-    test.add_argument("--template-dir", action="append", default=[], metavar="DIR",
-                      help="load extra templates from this directory (repeatable)")
+    test.add_argument(
+        "--onvif",
+        action="store_true",
+        default=False,
+        dest="onvif",
+        help="force ONVIF probing (overrides --no-onvif)",
+    )
+    test.add_argument(
+        "--cred-attempts",
+        type=int,
+        default=8,
+        metavar="N",
+        help="credential pairs per surface (default 8, keeps under lockout)",
+    )
+    test.add_argument(
+        "--cred-delay",
+        type=float,
+        default=0.3,
+        metavar="SEC",
+        help="delay between credential attempts (default 0.3)",
+    )
+    test.add_argument(
+        "--template-dir",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="load extra templates from this directory (repeatable)",
+    )
 
     perf = p.add_argument_group("pacing")
     perf.add_argument("-c", "--concurrency", type=int, default=300, help="socket concurrency")
     perf.add_argument("--hosts-at-once", type=int, default=16, help="hosts assessed in parallel")
     perf.add_argument("-t", "--timeout", type=float, default=4.0, help="read timeout (default 4s)")
     perf.add_argument("--connect-timeout", type=float, default=2.0, help="connect timeout")
-    perf.add_argument("--rate-delay", type=float, default=0.0,
-                      help="delay between requests per host, for fragile devices")
+    perf.add_argument(
+        "--rate-delay", type=float, default=0.0, help="delay between requests per host, for fragile devices"
+    )
     perf.add_argument("--retries", type=int, default=0, help="HTTP retries (default 0)")
     perf.add_argument("--proxy", help="HTTP proxy, e.g. http://127.0.0.1:8080")
 
     out = p.add_argument_group("output")
-    out.add_argument("-o", "--out", default="kamkatz-out",
-                     help="artifact directory (screenshots, resource profile)")
-    out.add_argument("--min-severity", default="info", choices=[s.value for s in Severity],
-                     help="drop findings below this severity")
+    out.add_argument(
+        "-o", "--out", default="kamkatz-out", help="artifact directory (screenshots, resource profile)"
+    )
+    out.add_argument(
+        "--min-severity",
+        default="info",
+        choices=[s.value for s in Severity],
+        help="drop findings below this severity",
+    )
     out.add_argument("--operator", default="", help="operator name for the report")
     out.add_argument("-q", "--quiet", action="store_true", help="only print the summary")
     out.add_argument("--no-banner", action="store_true", help="suppress the banner")
     out.add_argument(
-        "--profile-resources", action="store_true", dest="profile_resources",
+        "--profile-resources",
+        action="store_true",
+        dest="profile_resources",
         help="record RSS/file-descriptor/task samples during the scan "
-             "(writes resource-profile.json to the report directory)",
+        "(writes resource-profile.json to the report directory)",
     )
 
     scp = p.add_argument_group("scope / safety")
@@ -206,7 +271,8 @@ def build_parser() -> argparse.ArgumentParser:
     # the option forms of the removed ``scope`` and ``plan`` command families.
     scp.add_argument("--scope", metavar="FILE", help=argparse.SUPPRESS)
     scp.add_argument(
-        "--config", metavar="FILE",
+        "--config",
+        metavar="FILE",
         help="operator configuration file providing defaults (default: ./kamkatz.toml)",
     )
     scp.add_argument("--dry-run", action="store_true", help=argparse.SUPPRESS)
@@ -218,12 +284,6 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-
-
-
-
-
-
 def _build_vendors_parser() -> argparse.ArgumentParser:
     """Dedicated parser for the ``vendors`` command (list / show / coverage / validate)."""
     p = argparse.ArgumentParser(prog="kamkatz vendors", add_help=True)
@@ -232,12 +292,8 @@ def _build_vendors_parser() -> argparse.ArgumentParser:
     show = sub.add_parser("show", help="show one vendor/OEM profile document")
     show.add_argument("profile_id", help="profile id, canonical name or alias")
     coverage = sub.add_parser("coverage", help="print the tested-model/firmware coverage matrix")
-    coverage.add_argument(
-        "--matrix", action="store_true", help="print the cross-vendor coverage matrix"
-    )
-    coverage.add_argument(
-        "--json", action="store_true", help="print the coverage matrix and summary as JSON"
-    )
+    coverage.add_argument("--matrix", action="store_true", help="print the cross-vendor coverage matrix")
+    coverage.add_argument("--json", action="store_true", help="print the coverage matrix and summary as JSON")
     validate = sub.add_parser("validate", help="validate a vendor/OEM profile YAML file")
     validate.add_argument("file", help="path to a profile YAML file")
     return p
@@ -258,16 +314,30 @@ def _build_msf_parser() -> argparse.ArgumentParser:
 
     index = sub.add_parser("index", help="statically index auxiliary/exploit metadata (never runs Ruby)")
     index.add_argument("--path", default=None, help="explicit Metasploit Framework root")
-    index.add_argument("--catalogue", default=str(DEFAULT_MSF_CATALOGUE),
-                       help=f"catalogue output file (default {DEFAULT_MSF_CATALOGUE})")
-    index.add_argument("--min-relevance", type=float, default=0.0, metavar="SCORE",
-                       help="drop modules below this camera relevance score (0-1)")
-    index.add_argument("--force", action="store_true",
-                       help="re-index even when the framework version and module tree are unchanged")
+    index.add_argument(
+        "--catalogue",
+        default=str(DEFAULT_MSF_CATALOGUE),
+        help=f"catalogue output file (default {DEFAULT_MSF_CATALOGUE})",
+    )
+    index.add_argument(
+        "--min-relevance",
+        type=float,
+        default=0.0,
+        metavar="SCORE",
+        help="drop modules below this camera relevance score (0-1)",
+    )
+    index.add_argument(
+        "--force",
+        action="store_true",
+        help="re-index even when the framework version and module tree are unchanged",
+    )
 
     search = sub.add_parser("search", help="search the local module catalogue")
-    search.add_argument("--catalogue", default=str(DEFAULT_MSF_CATALOGUE),
-                        help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})")
+    search.add_argument(
+        "--catalogue",
+        default=str(DEFAULT_MSF_CATALOGUE),
+        help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})",
+    )
     search.add_argument("--vendor", default=None, help="vendor or product keyword, e.g. hikvision")
     search.add_argument("--cve", default=None, help="CVE reference, with or without the CVE- prefix")
     search.add_argument("--protocol", default=None, help="protocol keyword, e.g. rtsp, onvif, dvrip")
@@ -275,56 +345,75 @@ def _build_msf_parser() -> argparse.ArgumentParser:
     search.add_argument("--port", type=int, default=None, help="target port")
     search.add_argument("--platform", default=None, help="module platform, e.g. linux, windows")
     search.add_argument("--rank", default=None, help="module rank, e.g. excellent, good")
-    search.add_argument("--check-supported", dest="check_supported", action="store_true", default=None,
-                        help="only modules with a textual check method")
-    search.add_argument("--no-check", dest="check_supported", action="store_false",
-                        help="only modules without a check method")
-    search.add_argument("--type", dest="module_type", choices=["auxiliary", "exploit"],
-                        help="module type")
+    search.add_argument(
+        "--check-supported",
+        dest="check_supported",
+        action="store_true",
+        default=None,
+        help="only modules with a textual check method",
+    )
+    search.add_argument(
+        "--no-check", dest="check_supported", action="store_false", help="only modules without a check method"
+    )
+    search.add_argument("--type", dest="module_type", choices=["auxiliary", "exploit"], help="module type")
     search.add_argument("--text", default=None, help="free-text match")
     search.add_argument("--limit", type=int, default=50, help="maximum rows to print (default 50)")
     search.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     info = sub.add_parser("info", help="show one indexed module")
     info.add_argument("module", help="module path, path suffix or substring")
-    info.add_argument("--catalogue", default=str(DEFAULT_MSF_CATALOGUE),
-                      help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})")
+    info.add_argument(
+        "--catalogue",
+        default=str(DEFAULT_MSF_CATALOGUE),
+        help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})",
+    )
     info.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     mapping = sub.add_parser("map", help="show modules justified by one asset's evidence")
     mapping.add_argument("--asset", required=True, help="asset id (or host) from the inventory")
-    mapping.add_argument("--inventory-dir", default=".kamkatz-inventory",
-                         help="asset inventory directory")
-    mapping.add_argument("--catalogue", default=str(DEFAULT_MSF_CATALOGUE),
-                         help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})")
+    mapping.add_argument("--inventory-dir", default=".kamkatz-inventory", help="asset inventory directory")
+    mapping.add_argument(
+        "--catalogue",
+        default=str(DEFAULT_MSF_CATALOGUE),
+        help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})",
+    )
     mapping.add_argument("--all", action="store_true", help="include not-applicable modules")
-    mapping.add_argument("--json", action="store_true", dest="as_json",
-                         help="machine-readable output")
+    mapping.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     check = sub.add_parser("check", help="run module.check against one asset (never executes)")
     check.add_argument("module", help="full module path, e.g. auxiliary/scanner/http/...")
     check.add_argument("--target", required=True, help="asset id (or host) from the inventory")
-    check.add_argument("--inventory-dir", default=".kamkatz-inventory",
-                       help="asset inventory directory")
-    check.add_argument("--catalogue", default=str(DEFAULT_MSF_CATALOGUE),
-                       help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})")
-    check.add_argument("--option", action="append", default=[], metavar="KEY=VALUE",
-                       help="module option (repeatable)")
+    check.add_argument("--inventory-dir", default=".kamkatz-inventory", help="asset inventory directory")
+    check.add_argument(
+        "--catalogue",
+        default=str(DEFAULT_MSF_CATALOGUE),
+        help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})",
+    )
+    check.add_argument(
+        "--option", action="append", default=[], metavar="KEY=VALUE", help="module option (repeatable)"
+    )
     _add_msf_rpc_arguments(check)
 
     run = sub.add_parser("run", help="intrusive module run (separate, explicitly approved)")
     run.add_argument("module", help="full module path, e.g. auxiliary/admin/...")
     run.add_argument("--target", required=True, help="asset id (or host) from the inventory")
-    run.add_argument("--inventory-dir", default=".kamkatz-inventory",
-                     help="asset inventory directory")
-    run.add_argument("--catalogue", default=str(DEFAULT_MSF_CATALOGUE),
-                     help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})")
-    run.add_argument("--option", action="append", default=[], metavar="KEY=VALUE",
-                     help="module option (repeatable)")
-    run.add_argument("--confirm-impact", action="store_true",
-                     help="first explicit approval flag; an interactive second confirmation follows")
-    run.add_argument("--dry-run", action="store_true",
-                     help="show the impact preview and stop before execution")
+    run.add_argument("--inventory-dir", default=".kamkatz-inventory", help="asset inventory directory")
+    run.add_argument(
+        "--catalogue",
+        default=str(DEFAULT_MSF_CATALOGUE),
+        help=f"catalogue file (default {DEFAULT_MSF_CATALOGUE})",
+    )
+    run.add_argument(
+        "--option", action="append", default=[], metavar="KEY=VALUE", help="module option (repeatable)"
+    )
+    run.add_argument(
+        "--confirm-impact",
+        action="store_true",
+        help="first explicit approval flag; an interactive second confirmation follows",
+    )
+    run.add_argument(
+        "--dry-run", action="store_true", help="show the impact preview and stop before execution"
+    )
     _add_msf_rpc_arguments(run)
     return p
 
@@ -339,16 +428,25 @@ def _add_msf_rpc_arguments(sub: argparse.ArgumentParser) -> None:
     sub.add_argument("--rpc-host", default="127.0.0.1", help="RPC host (loopback by default)")
     sub.add_argument("--rpc-port", type=int, default=55553, help="RPC port (default 55553)")
     sub.add_argument("--rpc-tls", action="store_true", help="use authenticated TLS")
-    sub.add_argument("--allow-remote-rpc", action="store_true",
-                     help="explicitly permit a non-loopback RPC endpoint (TLS required)")
-    sub.add_argument("--rpc-secret-file", default="",
-                     help="0600 file holding the RPC token")
-    sub.add_argument("--rpc-credential", default="", metavar="REF",
-                     help="OS-keychain credential reference id for the RPC token")
+    sub.add_argument(
+        "--allow-remote-rpc",
+        action="store_true",
+        help="explicitly permit a non-loopback RPC endpoint (TLS required)",
+    )
+    sub.add_argument("--rpc-secret-file", default="", help="0600 file holding the RPC token")
+    sub.add_argument(
+        "--rpc-credential",
+        default="",
+        metavar="REF",
+        help="OS-keychain credential reference id for the RPC token",
+    )
     sub.add_argument("--operator", default="", help="operator name recorded in the audit log")
     sub.add_argument("--run-id", default="", help="run id for the audit log (generated when empty)")
-    sub.add_argument("--audit-log", default=str(DEFAULT_MSF_AUDIT),
-                     help=f"append-only audit log (default {DEFAULT_MSF_AUDIT})")
+    sub.add_argument(
+        "--audit-log",
+        default=str(DEFAULT_MSF_AUDIT),
+        help=f"append-only audit log (default {DEFAULT_MSF_AUDIT})",
+    )
 
 
 def _build_integrations_parser() -> argparse.ArgumentParser:
@@ -360,9 +458,6 @@ def _build_integrations_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--path", default=None, help="explicit Metasploit Framework root")
     doctor.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
     return p
-
-
-
 
 
 def _build_firmware_parser() -> argparse.ArgumentParser:
@@ -393,34 +488,46 @@ def _build_firmware_parser() -> argparse.ArgumentParser:
     )
     emulate.add_argument("file", help="firmware image to emulate")
     emulate.add_argument(
-        "--arch", default="",
+        "--arch",
+        default="",
         help=(
             "architecture (default: probe the image); FirmAE supports "
             + ", ".join(sorted(FIRMAE_SUPPORTED_ARCHES))
         ),
     )
     emulate.add_argument(
-        "--out", default="",
+        "--out",
+        default="",
         help=f"output directory (default {DEFAULT_FIRMWARE_STORE}/emulation/<name>)",
     )
-    emulate.add_argument("--timeout", type=float, default=900.0, metavar="SEC",
-                         help="wall-clock limit (default 900)")
-    emulate.add_argument("--memory-mb", type=int, default=4096, metavar="MB",
-                         help="address-space limit for the emulator process tree (default 4096)")
-    emulate.add_argument("--json", action="store_true", dest="as_json",
-                         help="machine-readable output")
+    emulate.add_argument(
+        "--timeout", type=float, default=900.0, metavar="SEC", help="wall-clock limit (default 900)"
+    )
+    emulate.add_argument(
+        "--memory-mb",
+        type=int,
+        default=4096,
+        metavar="MB",
+        help="address-space limit for the emulator process tree (default 4096)",
+    )
+    emulate.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     sec = sub.add_parser(
         "secrets",
         help="scan an analysis or rootfs for secrets and debug interfaces (redacted)",
     )
     sec.add_argument("target", help="analysis id in the firmware store, or a rootfs/file path")
-    sec.add_argument("--store", default=str(DEFAULT_FIRMWARE_STORE),
-                     help=f"firmware store directory (default {DEFAULT_FIRMWARE_STORE})")
-    sec.add_argument("--show-hashes", action="store_true",
-                     help="include each value's SHA-256 (values themselves stay redacted)")
-    sec.add_argument("--json", action="store_true", dest="as_json",
-                     help="machine-readable output")
+    sec.add_argument(
+        "--store",
+        default=str(DEFAULT_FIRMWARE_STORE),
+        help=f"firmware store directory (default {DEFAULT_FIRMWARE_STORE})",
+    )
+    sec.add_argument(
+        "--show-hashes",
+        action="store_true",
+        help="include each value's SHA-256 (values themselves stay redacted)",
+    )
+    sec.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     corr = sub.add_parser(
         "correlate",
@@ -428,26 +535,33 @@ def _build_firmware_parser() -> argparse.ArgumentParser:
     )
     corr.add_argument("analysis_id", help="analysis id in the firmware store")
     corr.add_argument("--asset", required=True, help="asset id in the inventory")
-    corr.add_argument("--store", default=str(DEFAULT_FIRMWARE_STORE),
-                      help=f"firmware store directory (default {DEFAULT_FIRMWARE_STORE})")
-    corr.add_argument("--inventory", default=".kamkatz-inventory",
-                      help="asset inventory directory (default .kamkatz-inventory)")
-    corr.add_argument("--json", action="store_true", dest="as_json",
-                      help="machine-readable output")
+    corr.add_argument(
+        "--store",
+        default=str(DEFAULT_FIRMWARE_STORE),
+        help=f"firmware store directory (default {DEFAULT_FIRMWARE_STORE})",
+    )
+    corr.add_argument(
+        "--inventory",
+        default=".kamkatz-inventory",
+        help="asset inventory directory (default .kamkatz-inventory)",
+    )
+    corr.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     hand = sub.add_parser(
         "handoff",
         help="print Ghidra handoff metadata (Ghidra is never invoked)",
     )
     hand.add_argument("analysis_id", help="analysis id in the firmware store, or a firmware file")
-    hand.add_argument("--ghidra", action="store_true",
-                      help="Ghidra handoff metadata (project path suggestion + sha256)")
-    hand.add_argument("--store", default=str(DEFAULT_FIRMWARE_STORE),
-                      help=f"firmware store directory (default {DEFAULT_FIRMWARE_STORE})")
-    hand.add_argument("--out", default="",
-                      help="base directory for the suggested Ghidra project path")
-    hand.add_argument("--json", action="store_true", dest="as_json",
-                      help="machine-readable output")
+    hand.add_argument(
+        "--ghidra", action="store_true", help="Ghidra handoff metadata (project path suggestion + sha256)"
+    )
+    hand.add_argument(
+        "--store",
+        default=str(DEFAULT_FIRMWARE_STORE),
+        help=f"firmware store directory (default {DEFAULT_FIRMWARE_STORE})",
+    )
+    hand.add_argument("--out", default="", help="base directory for the suggested Ghidra project path")
+    hand.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     insp = sub.add_parser(
         "inspect",
@@ -455,42 +569,43 @@ def _build_firmware_parser() -> argparse.ArgumentParser:
     )
     insp.add_argument("file", help="firmware image to inspect")
     insp.add_argument("--source", default="", help="operator URL/path the image came from")
-    insp.add_argument("--max-size", type=int, default=512, metavar="MB",
-                      help="artifact size cap in MiB (default 512)")
-    insp.add_argument("--json", action="store_true", dest="as_json",
-                      help="machine-readable output")
+    insp.add_argument(
+        "--max-size", type=int, default=512, metavar="MB", help="artifact size cap in MiB (default 512)"
+    )
+    insp.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     ana = sub.add_parser(
         "analyze",
         help="offline static workspace: extraction, rootfs, ELF and SBOM inspection",
     )
     ana.add_argument("file", help="firmware image to analyze")
-    ana.add_argument("--out", default=str(DEFAULT_FIRMWARE_STORE),
-                     help=f"firmware workspace directory (default {DEFAULT_FIRMWARE_STORE})")
+    ana.add_argument(
+        "--out",
+        default=str(DEFAULT_FIRMWARE_STORE),
+        help=f"firmware workspace directory (default {DEFAULT_FIRMWARE_STORE})",
+    )
     ana.add_argument("--source", default="", help="operator URL/path the image came from")
-    ana.add_argument("--profile", default="offline",
-                     help="analysis profile (only 'offline' is supported)")
-    ana.add_argument("--no-extract", action="store_true",
-                     help="hash and inventory only; skip binwalk extraction")
-    ana.add_argument("--max-size", type=int, default=512, metavar="MB",
-                     help="artifact size cap in MiB (default 512)")
-    ana.add_argument("--json", action="store_true", dest="as_json",
-                     help="machine-readable output")
+    ana.add_argument("--profile", default="offline", help="analysis profile (only 'offline' is supported)")
+    ana.add_argument(
+        "--no-extract", action="store_true", help="hash and inventory only; skip binwalk extraction"
+    )
+    ana.add_argument(
+        "--max-size", type=int, default=512, metavar="MB", help="artifact size cap in MiB (default 512)"
+    )
+    ana.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     tools = sub.add_parser("tools", help="show availability of optional firmware tools")
-    tools.add_argument("--json", action="store_true", dest="as_json",
-                       help="machine-readable output")
+    tools.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
     rep = sub.add_parser("report", help="re-print a stored firmware analysis")
     rep.add_argument("analysis_id", help="analysis id printed by 'firmware analyze'")
-    rep.add_argument("--out", default=str(DEFAULT_FIRMWARE_STORE),
-                     help=f"firmware workspace directory (default {DEFAULT_FIRMWARE_STORE})")
-    rep.add_argument("--json", action="store_true", dest="as_json",
-                     help="machine-readable output")
+    rep.add_argument(
+        "--out",
+        default=str(DEFAULT_FIRMWARE_STORE),
+        help=f"firmware workspace directory (default {DEFAULT_FIRMWARE_STORE})",
+    )
+    rep.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
     return p
-
-
-
 
 
 def _build_version_parser() -> argparse.ArgumentParser:
@@ -509,9 +624,7 @@ def _build_doctor_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="kamkatz doctor",
         add_help=True,
-        description=(
-            "Diagnose the platform, required runtime libraries and optional external tools."
-        ),
+        description=("Diagnose the platform, required runtime libraries and optional external tools."),
     )
     p.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
     return p
@@ -652,17 +765,10 @@ def _build_camera_parser() -> argparse.ArgumentParser:
     return p
 
 
-
-
-
-
-
 def _add_vuln_filters(command: argparse.ArgumentParser) -> None:
     command.add_argument("--vendor", default=None, help="vendor keyword")
     command.add_argument("--cve", default=None, help="CVE reference")
-    command.add_argument(
-        "--severity", default=None, choices=[s.value for s in Severity], help="severity"
-    )
+    command.add_argument("--severity", default=None, choices=[s.value for s in Severity], help="severity")
     command.add_argument("--product", default=None, help="product or model pattern")
     command.add_argument("--json", action="store_true", dest="as_json", help="machine-readable output")
 
@@ -690,8 +796,7 @@ def cmd_vendors(console: Console) -> int:
     from rich.table import Table
 
     db = kb.vendor_db()
-    table = Table(title=f"{len(db.vendors)} vendors in the fingerprint database",
-                  title_justify="left")
+    table = Table(title=f"{len(db.vendors)} vendors in the fingerprint database", title_justify="left")
     table.add_column("vendor")
     table.add_column("device types")
     table.add_column("rules", justify="right")
@@ -722,9 +827,7 @@ def cmd_adapters(console: Console) -> int:
     from .recon.adapters import all_adapters
 
     adapters = list(all_adapters().values())
-    table = Table(
-        title=f"{len(adapters)} vendor protocol adapters", title_justify="left"
-    )
+    table = Table(title=f"{len(adapters)} vendor protocol adapters", title_justify="left")
     table.add_column("adapter", overflow="fold")
     table.add_column("vendors", overflow="fold")
     table.add_column("transports", overflow="fold")
@@ -746,9 +849,7 @@ def cmd_adapters(console: Console) -> int:
             else "-",
         )
     console.print(table)
-    console.print(
-        "\n[dim]intrusive operations are declared for planning only and are never enabled[/dim]"
-    )
+    console.print("\n[dim]intrusive operations are declared for planning only and are never enabled[/dim]")
     return 0
 
 
@@ -889,8 +990,7 @@ def _load_msf_catalogue(console: Console, path: str) -> Any | None:
         console.print(str(exc), style="red", markup=False)
         if not Path(path).is_file():
             console.print(
-                f"[dim]run: kamkatz msf index --path /path/to/metasploit-framework "
-                f"--catalogue {path}[/dim]"
+                f"[dim]run: kamkatz msf index --path /path/to/metasploit-framework --catalogue {path}[/dim]"
             )
         return None
 
@@ -904,9 +1004,7 @@ def cmd_msf_status(console: Console, args: argparse.Namespace) -> int:
     status = integration.status()
     if not status.available:
         console.print("[red]Metasploit Framework not found[/red]")
-        console.print(
-            f"RPC endpoint: {status.rpc_endpoint or 'not configured'}", markup=False
-        )
+        console.print(f"RPC endpoint: {status.rpc_endpoint or 'not configured'}", markup=False)
         console.print(integration.missing_tool_report(), markup=False)
         return 1
 
@@ -921,11 +1019,7 @@ def cmd_msf_status(console: Console, args: argparse.Namespace) -> int:
         table.add_row("modules", str(install.modules_path))
         table.add_row(
             "module trees",
-            ", ".join(
-                name
-                for name in ("auxiliary", "exploit")
-                if (install.modules_path / name).is_dir()
-            )
+            ", ".join(name for name in ("auxiliary", "exploit") if (install.modules_path / name).is_dir())
             or "none",
         )
     table.add_row("RPC endpoint", status.rpc_endpoint or "not configured (optional)")
@@ -952,8 +1046,7 @@ def cmd_msf_index(console: Console, args: argparse.Namespace) -> int:
     if install is None:
         console.print("[red]Metasploit Framework not found[/red]")
         console.print(
-            "Install it or pass --path pointing at the directory containing "
-            "modules/ and lib/msf/.",
+            "Install it or pass --path pointing at the directory containing modules/ and lib/msf/.",
             markup=False,
         )
         return 1
@@ -1025,9 +1118,7 @@ def cmd_msf_search(console: Console, args: argparse.Namespace) -> int:
     )
     shown = results[: max(0, args.limit)]
     if args.as_json:
-        console.print(
-            json.dumps([module.to_dict() for module in shown], indent=2), markup=False
-        )
+        console.print(json.dumps([module.to_dict() for module in shown], indent=2), markup=False)
         return 0
     if not results:
         console.print("no matching modules in the catalogue")
@@ -1101,9 +1192,7 @@ def cmd_msf_info(console: Console, args: argparse.Namespace) -> int:
                 escape(info.default_options.get(name, "")),
             )
         console.print(options)
-    console.print(
-        "[dim]metadata is static: check support is textual, not a verified capability[/dim]"
-    )
+    console.print("[dim]metadata is static: check support is textual, not a verified capability[/dim]")
     return 0
 
 
@@ -1183,9 +1272,7 @@ def _msf_rpc(args: argparse.Namespace) -> Any:
     )
 
 
-def _msf_scope(
-    console: Console, scope_file: str, target: str, action_class: Any
-) -> ScopePolicy | None:
+def _msf_scope(console: Console, scope_file: str, target: str, action_class: Any) -> ScopePolicy | None:
     """Load a scope, authorize one action and spend one request from it."""
     try:
         scope = load_scope(scope_file)
@@ -1206,9 +1293,7 @@ def _msf_scope(
     return policy
 
 
-def _msf_resolved_in_scope(
-    target: str, policy: ScopePolicy, action_class: Any
-) -> tuple[bool, str]:
+def _msf_resolved_in_scope(target: str, policy: ScopePolicy, action_class: Any) -> tuple[bool, str]:
     """Re-check every resolved address, not just the operator-typed name."""
     import socket
 
@@ -1329,16 +1414,10 @@ def cmd_msf_map(console: Console, args: argparse.Namespace) -> int:
         return 1
     asset = _msf_asset(AssetStore(args.inventory_dir), args.asset)
     if asset is None:
-        console.print(
-            f"[red]asset not found in {args.inventory_dir}:[/red] {escape(args.asset)}"
-        )
+        console.print(f"[red]asset not found in {args.inventory_dir}:[/red] {escape(args.asset)}")
         return 1
     candidates = map_modules_to_asset(asset, catalogue)
-    shown = (
-        candidates
-        if args.all
-        else [c for c in candidates if c.state is not MappingState.NOT_APPLICABLE]
-    )
+    shown = candidates if args.all else [c for c in candidates if c.state is not MappingState.NOT_APPLICABLE]
     if args.as_json:
         console.print(
             json.dumps([candidate.to_dict() for candidate in shown], indent=2),
@@ -1348,9 +1427,7 @@ def cmd_msf_map(console: Console, args: argparse.Namespace) -> int:
     if not shown:
         console.print("no module is justified by this asset's evidence")
         return 0
-    table = Table(
-        title=f"{len(shown)} module candidate(s) for {args.asset}", title_justify="left"
-    )
+    table = Table(title=f"{len(shown)} module candidate(s) for {args.asset}", title_justify="left")
     table.add_column("state")
     table.add_column("module", overflow="fold")
     table.add_column("rationale", overflow="fold")
@@ -1422,8 +1499,7 @@ def cmd_msf_check(console: Console, args: argparse.Namespace) -> int:
 
     console.print(f"[bold]module.check[/bold] {escape(module)} -> [bold]{escape(target)}[/bold]")
     console.print(
-        "options: "
-        + escape(", ".join(f"{key}={value}" for key, value in sorted(effective.items()))),
+        "options: " + escape(", ".join(f"{key}={value}" for key, value in sorted(effective.items()))),
         markup=True,
     )
     try:
@@ -1469,14 +1545,10 @@ def cmd_msf_run(console: Console, args: argparse.Namespace) -> int:
     from .scope.models import ActionClass
 
     if not args.confirm_impact:
-        console.print(
-            "[red]refusing to run:[/red] pass --confirm-impact after reviewing the impact preview"
-        )
+        console.print("[red]refusing to run:[/red] pass --confirm-impact after reviewing the impact preview")
         return 2
     if not args.scope:
-        console.print(
-            "[red]refusing to run:[/red] --scope is required for target-level authorization"
-        )
+        console.print("[red]refusing to run:[/red] --scope is required for target-level authorization")
         return 2
     if not args.operator.strip():
         console.print("[red]refusing to run:[/red] --operator is required for the run record")
@@ -1509,9 +1581,7 @@ def cmd_msf_run(console: Console, args: argparse.Namespace) -> int:
     policy = _msf_scope(console, args.scope, target, ActionClass.INTRUSIVE_STATE_CHANGE)
     if policy is None:
         return 2
-    allowed, reason = _msf_resolved_in_scope(
-        target, policy, ActionClass.INTRUSIVE_STATE_CHANGE
-    )
+    allowed, reason = _msf_resolved_in_scope(target, policy, ActionClass.INTRUSIVE_STATE_CHANGE)
     if not allowed:
         console.print(f"[red]{escape(reason)}[/red]")
         return 2
@@ -1519,15 +1589,12 @@ def cmd_msf_run(console: Console, args: argparse.Namespace) -> int:
     catalogue = _load_msf_catalogue(console, args.catalogue)
     if catalogue is None:
         console.print(
-            "[red]refusing to run:[/red] an indexed catalogue is required for the exact "
-            "module hash"
+            "[red]refusing to run:[/red] an indexed catalogue is required for the exact module hash"
         )
         return 2
     facts = _msf_module_facts(catalogue, module)
     if facts is None or not facts.source_hash:
-        console.print(
-            "[red]refusing to run:[/red] no indexed module hash; run `kamkatz msf index` first"
-        )
+        console.print("[red]refusing to run:[/red] no indexed module hash; run `kamkatz msf index` first")
         return 2
 
     rpc = _msf_rpc(args)
@@ -1622,9 +1689,7 @@ def cmd_msf(console: Console, args: argparse.Namespace) -> int:
         return cmd_msf_check(console, args)
     if args.msf_command == "run":
         return cmd_msf_run(console, args)
-    console.print(
-        "[red]msf subcommand required: status | index | search | info | map | check | run[/red]"
-    )
+    console.print("[red]msf subcommand required: status | index | search | info | map | check | run[/red]")
     return 2
 
 
@@ -1677,8 +1742,7 @@ def cmd_integrations_doctor(console: Console, args: argparse.Namespace) -> int:
         if status.location:
             console.print(f"  location: {status.location}", markup=False)
         console.print(
-            "  capabilities: "
-            + (", ".join(integration.capabilities()) or "-"),
+            "  capabilities: " + (", ".join(integration.capabilities()) or "-"),
             markup=False,
         )
         problems = health.get("problems") or []
@@ -1711,13 +1775,6 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-
-
-
-
-
-
-
 def _load_poc_artifact(path: Path, artifact_id: str) -> dict[str, Any] | None:
     """Find one artifact in a manifest: a versioned document, a list, or an id map."""
     data = _read_json(path)
@@ -1740,7 +1797,6 @@ def _load_poc_artifact(path: Path, artifact_id: str) -> dict[str, Any] | None:
     return None
 
 
-
 def _resolve_poc_artifact(store: Any, artifact_id: str) -> tuple[Any | None, list[str]]:
     """Resolve an exact id first, then a unique CVE or id substring."""
     artifact = store.load(artifact_id)
@@ -1753,8 +1809,6 @@ def _resolve_poc_artifact(store: Any, artifact_id: str) -> tuple[Any | None, lis
     if len(matches) == 1:
         return matches[0], []
     return None, [item.artifact_id for item in matches]
-
-
 
 
 def _poc_artifact_rows(artifact: Any) -> list[tuple[str, str]]:
@@ -1774,8 +1828,7 @@ def _poc_artifact_rows(artifact: Any) -> list[tuple[str, str]]:
         ("author", artifact.source.author or "-"),
         (
             "file",
-            f"{artifact.file.path} ({artifact.file.size_bytes} bytes, "
-            f"{artifact.file.file_type})",
+            f"{artifact.file.path} ({artifact.file.size_bytes} bytes, {artifact.file.file_type})",
         ),
         ("mtime", artifact.file.mtime or "-"),
         ("cves", _joined(artifact.applicability.cves)),
@@ -1797,9 +1850,6 @@ def _poc_artifact_rows(artifact: Any) -> list[tuple[str, str]]:
         ("lab test", trust.lab_test),
         ("sandbox required", "yes" if trust.sandbox_required else "no"),
     ]
-
-
-
 
 
 # ------------------------------------------------------------- firmware workspace
@@ -1855,8 +1905,14 @@ def _firmware_record(store: Path, analysis_id: str) -> dict[str, Any] | None:
 
 def _firmware_rootfs(record: dict[str, Any]) -> Path | None:
     for key in (
-        "rootfs", "rootfs_path", "extracted_rootfs", "filesystem_root",
-        "extraction_dir", "extracted_dir", "output_dir", "outdir",
+        "rootfs",
+        "rootfs_path",
+        "extracted_rootfs",
+        "filesystem_root",
+        "extraction_dir",
+        "extracted_dir",
+        "output_dir",
+        "outdir",
     ):
         value = record.get(key)
         if isinstance(value, str) and Path(value).exists():
@@ -1927,11 +1983,7 @@ def _cmd_firmware_emulate(console: Console, args: argparse.Namespace) -> int:
         console.print(f"[red]firmware file not found: {firmware}[/red]")
         return 1
     arch = normalize_architecture(args.arch) if args.arch else detect_architecture(firmware)
-    outdir = (
-        Path(args.out)
-        if args.out
-        else DEFAULT_FIRMWARE_STORE / "emulation" / _slug(firmware.name)
-    )
+    outdir = Path(args.out) if args.out else DEFAULT_FIRMWARE_STORE / "emulation" / _slug(firmware.name)
     runner = FirmAERunner(timeout=args.timeout, memory_limit_mb=args.memory_mb)
     result = runner.emulate(firmware, arch, outdir)
     if args.as_json:
@@ -1957,14 +2009,11 @@ def _cmd_firmware_secrets(console: Console, args: argparse.Namespace) -> int:
         payload: list[dict[str, Any]] = [finding.to_dict() for finding in findings]
         if not args.show_hashes:
             payload = [
-                {key: value for key, value in item.items() if key != "sha256_of_value"}
-                for item in payload
+                {key: value for key, value in item.items() if key != "sha256_of_value"} for item in payload
             ]
         console.print_json(json.dumps(payload))
         return 0
-    table = Table(
-        title=f"{len(findings)} secret/debug finding(s) in {target}", title_justify="left"
-    )
+    table = Table(title=f"{len(findings)} secret/debug finding(s) in {target}", title_justify="left")
     table.add_column("kind")
     table.add_column("path", overflow="fold")
     table.add_column("line", justify="right")
@@ -2008,17 +2057,14 @@ def _cmd_firmware_correlate(console: Console, args: argparse.Namespace) -> int:
         return 1
     correlation = correlate_firmware_to_asset(record, {"asset_id": args.asset, **asset})
     if correlation is None:
-        console.print(
-            "[yellow]no exact evidence correlates this firmware analysis with the asset[/yellow]"
-        )
+        console.print("[yellow]no exact evidence correlates this firmware analysis with the asset[/yellow]")
         console.print("[dim]vendor names alone are never used as correlation evidence[/dim]")
         return 1
     if args.as_json:
         console.print_json(json.dumps(correlation.to_dict()))
         return 0
     console.print(
-        f"[bold]correlation[/bold] {correlation.artifact_id or '?'} -> "
-        f"{correlation.asset_id or args.asset}"
+        f"[bold]correlation[/bold] {correlation.artifact_id or '?'} -> {correlation.asset_id or args.asset}"
     )
     console.print(f"  basis:      {correlation.match_basis}")
     console.print(f"  confidence: {correlation.confidence}")
@@ -2206,9 +2252,7 @@ def _cmd_firmware_report(console: Console, args: argparse.Namespace) -> int:
     rootfs = document.get("rootfs") or {}
     console.print(f"[bold]firmware analysis {document.get('analysis_id', args.analysis_id)}[/bold]")
     console.print(f"  profile:           {document.get('profile', '-')}")
-    console.print(
-        "  dynamic analysis:  " + ("yes" if document.get("dynamic_analysis") else "not performed")
-    )
+    console.print("  dynamic analysis:  " + ("yes" if document.get("dynamic_analysis") else "not performed"))
     console.print(
         f"  artifact:          {artifact.get('artifact_id', '-')} ({artifact.get('file_type', '-')})"
     )
@@ -2275,9 +2319,12 @@ def cmd_exploits(console: Console, args: argparse.Namespace) -> int:
         if e.wild:
             flags.append("in the wild")
         table.add_row(
-            e.id, e.severity.value,
+            e.id,
+            e.severity.value,
             ", ".join(e.vendors) + (" +" + ",".join(e.stacks) if e.stacks else ""),
-            ", ".join(e.cves) or "-", e.check or "-", ", ".join(e.templates) or "-",
+            ", ".join(e.cves) or "-",
+            e.check or "-",
+            ", ".join(e.templates) or "-",
             ", ".join(flags),
         )
     console.print(table)
@@ -2304,15 +2351,16 @@ def cmd_checks(console: Console, args: argparse.Namespace | None = None) -> int:
     table.add_column("proves", overflow="fold")
     table.add_column("exploits", overflow="fold")
     for name in checks_base.available_checks():
-        table.add_row(name, checks_base.DESCRIPTIONS.get(name, ""),
-                      ", ".join(e.id for e in by_check.get(name, [])) or "-")
+        table.add_row(
+            name,
+            checks_base.DESCRIPTIONS.get(name, ""),
+            ", ".join(e.id for e in by_check.get(name, [])) or "-",
+        )
     console.print(table)
 
     catalog = bundled_knowledge_base()
     entries = _enrich_catalog_entries(catalog, args) if args is not None else catalog.all_entries()
-    vuln_table = Table(
-        title=f"{len(entries)} vulnerability catalogue entries", title_justify="left"
-    )
+    vuln_table = Table(title=f"{len(entries)} vulnerability catalogue entries", title_justify="left")
     vuln_table.add_column("entry", overflow="fold")
     vuln_table.add_column("sev", width=8)
     vuln_table.add_column("confidence", overflow="fold")
@@ -2326,8 +2374,11 @@ def cmd_checks(console: Console, args: argparse.Namespace | None = None) -> int:
         if entry.cvss:
             flags.append(f"cvss {max(s.base_score for s in entry.cvss):.1f}")
         vuln_table.add_row(
-            entry.entry_id, entry.severity.value, entry.confidence.value,
-            ", ".join(entry.vendors()) or "any", ", ".join(entry.cves) or "-",
+            entry.entry_id,
+            entry.severity.value,
+            entry.confidence.value,
+            ", ".join(entry.vendors()) or "any",
+            ", ".join(entry.cves) or "-",
             ", ".join(flags) or "-",
         )
     console.print(vuln_table)
@@ -2351,9 +2402,7 @@ def _enrich_catalog_entries(catalog: Any, args: argparse.Namespace) -> list[Any]
         if not kev_catalog:
             return entries
     if getattr(args, "enrich_nvd", False):
-        nvd_client = cve_sources.NVDClient(
-            enabled=True, cache_dir=cve_sources.default_cache_dir()
-        )
+        nvd_client = cve_sources.NVDClient(enabled=True, cache_dir=cve_sources.default_cache_dir())
     enriched = []
     for entry in entries:
         if kev_catalog:
@@ -2386,12 +2435,16 @@ def cmd_templates(console: Console, args: argparse.Namespace) -> int:
             flags.append("--exploit")
         if "generic" in row["tags"]:
             flags.append("any device")
-        table.add_row(str(row["id"]), str(row["severity"]), str(row["name"]),
-                      ", ".join(row["cves"]) or "-", ", ".join(flags))
+        table.add_row(
+            str(row["id"]),
+            str(row["severity"]),
+            str(row["name"]),
+            ", ".join(row["cves"]) or "-",
+            ", ".join(flags),
+        )
     console.print(table)
     console.print(f"\n[dim]library: {template_loader.library_dir()}[/dim]")
     return 0
-
 
 
 # ---------------------------------------------------------------------- scan
@@ -2422,8 +2475,9 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
 
     scope = ScopeService()
     try:
-        meta, hosts = scope.prepare(args.targets, target_file=args.target_file,
-                                    operator=args.operator, label="")
+        meta, hosts = scope.prepare(
+            args.targets, target_file=args.target_file, operator=args.operator, label=""
+        )
     except TargetError as exc:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
@@ -2439,24 +2493,16 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
             console.print(f"\n[bold red]bad scope:[/bold red] {exc}\n")
             return 2
         if engagement_scope.expired():
-            console.print(
-                f"\n[bold red]scope expired:[/bold red] {engagement_scope.scope_id}\n"
-            )
+            console.print(f"\n[bold red]scope expired:[/bold red] {engagement_scope.scope_id}\n")
             return 2
         policy = ScopePolicy(engagement_scope)
-        out_of_scope = [
-            host for host in hosts if not engagement_scope.is_in_scope(host)
-        ]
+        out_of_scope = [host for host in hosts if not engagement_scope.is_in_scope(host)]
         if out_of_scope:
-            console.print(
-                f"\n[bold red]out of scope:[/bold red] {', '.join(out_of_scope)}\n"
-            )
+            console.print(f"\n[bold red]out of scope:[/bold red] {', '.join(out_of_scope)}\n")
             return 2
 
     if args.dry_run:
-        console.print(
-            "[dim]dry run: validating scope and targets only, no network activity[/dim]"
-        )
+        console.print("[dim]dry run: validating scope and targets only, no network activity[/dim]")
         if policy is not None:
             window = engagement_scope.time_window
             console.print(
@@ -2475,9 +2521,13 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
     outdir = Path(args.out)
 
     net = NetConfig(
-        timeout=args.timeout, connect_timeout=args.connect_timeout,
-        concurrency=args.concurrency, host_concurrency=max(8, args.concurrency // 8),
-        retries=args.retries, rate_delay=args.rate_delay, proxy=args.proxy,
+        timeout=args.timeout,
+        connect_timeout=args.connect_timeout,
+        concurrency=args.concurrency,
+        host_concurrency=max(8, args.concurrency // 8),
+        retries=args.retries,
+        rate_delay=args.rate_delay,
+        proxy=args.proxy,
     )
     options = ScanOptions(
         ports=_parse_ports(args),
@@ -2519,10 +2569,7 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         if args.quiet:
             return
         if stage == "start":
-            console.print(
-                f"[dim]scanning {data['hosts']} host(s) across {data['ports']} port(s)"
-                + "[/dim]"
-            )
+            console.print(f"[dim]scanning {data['hosts']} host(s) across {data['ports']} port(s)" + "[/dim]")
         elif stage == "portscan-done":
             console.print(f"[green]{data['alive']}[/green] host(s) responding of {data['scanned']}")
         elif stage == "host-fingerprinted" and data.get("vendor") != "unknown":
@@ -2530,9 +2577,7 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         elif stage == "fingerprint-done":
             console.print(f"identified [green]{data['identified']}[/green] camera-class device(s)")
         elif stage == "rtsp-media-done":
-            console.print(
-                f"  [dim]{data['host']}[/dim] media: {data['streams']} stream(s)"
-            )
+            console.print(f"  [dim]{data['host']}[/dim] media: {data['streams']} stream(s)")
         elif stage == "ssdp-done":
             console.print(
                 f"  [dim]{data['host']}[/dim] ssdp: {data['responses']} response(s)"
@@ -2561,19 +2606,14 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
                 + (f", {data['findings']} finding(s)" if data.get("findings") else "")
             )
         elif stage == "adapters-done":
-            console.print(
-                f"vendor adapters: {data['adapters']} declared, {data['invoked']} invoked"
-            )
+            console.print(f"vendor adapters: {data['adapters']} declared, {data['invoked']} invoked")
         elif stage == "enrich-done":
-            console.print(
-                f"media endpoints: {data['streams']}  |  login surfaces: {data['login_surfaces']}"
-            )
+            console.print(f"media endpoints: {data['streams']}  |  login surfaces: {data['login_surfaces']}")
         elif stage == "screenshots-done":
             console.print(data["note"])
         elif stage == "templates-start":
             console.print(
-                f"running {data['templates']} correlated template(s) "
-                f"against {data['targets']} endpoint(s)"
+                f"running {data['templates']} correlated template(s) against {data['targets']} endpoint(s)"
             )
         elif stage == "templates-done":
             console.print(f"templates added {data['findings']} finding(s)")
@@ -2592,8 +2632,7 @@ def cmd_scan(console: Console, args: argparse.Namespace) -> int:
         result, profiler = asyncio.run(_profiled_run())
         if not args.quiet:
             console.print(
-                f"resource profile: {profiler.report()} "
-                f"-> {outdir / 'resource-profile.json'}",
+                f"resource profile: {profiler.report()} -> {outdir / 'resource-profile.json'}",
                 markup=False,
             )
     else:
@@ -2713,20 +2752,33 @@ def _enrich_with_recon(ctx: _ReconContext, devices: list[Device]) -> dict[str, A
 
         # Service graph: assets, services, relationships.
         graph.add_asset(
-            {"id": device.host, "type": device.device_type or "unknown",
-             "host": device.host, "label": device.host,
-             "attributes": {"vendor": device.vendor, "model": device.model}})
+            {
+                "id": device.host,
+                "type": device.device_type or "unknown",
+                "host": device.host,
+                "label": device.host,
+                "attributes": {"vendor": device.vendor, "model": device.model},
+            }
+        )
         for svc in device.services:
             graph.add_service(
-                {"id": f"{device.host}:{svc.port}", "asset_id": device.host,
-                 "port": svc.port, "protocol": svc.proto, "name": svc.name,
-                 "attributes": {"banner": svc.banner, "http_server": svc.http_server}})
+                {
+                    "id": f"{device.host}:{svc.port}",
+                    "asset_id": device.host,
+                    "port": svc.port,
+                    "protocol": svc.proto,
+                    "name": svc.name,
+                    "attributes": {"banner": svc.banner, "http_server": svc.http_server},
+                }
+            )
             graph.add_relationship(
                 Relationship(
-                    source=device.host, target=f"{device.host}:{svc.port}",
+                    source=device.host,
+                    target=f"{device.host}:{svc.port}",
                     relationship=RelationshipType.HOSTS_SERVICE,
                     evidence=f"open port {svc.port} ({svc.name})",
-                ))
+                )
+            )
 
         # Unknown-device safe research mode when no profile matched.
         unknown_report = None
@@ -2734,30 +2786,34 @@ def _enrich_with_recon(ctx: _ReconContext, devices: list[Device]) -> dict[str, A
             researcher = UnknownDeviceResearcher(bundle_dir=ctx.options.outdir)
             unknown_report = researcher.research(device, observations)
             # Never escalate merely because the device is unknown: safe-read-only only.
-            capabilities = [c for c in capabilities if c in ("tcp-connect", "http-get",
-                                                            "rtsp-options", "onvif-probe")]
+            capabilities = [
+                c for c in capabilities if c in ("tcp-connect", "http-get", "rtsp-options", "onvif-probe")
+            ]
 
-        summary["devices"].append({
-            "host": device.host,
-            "hypothesis": _hypothesis_dict(hypothesis),
-            "plan": {
-                "probes_to_run": [p.id for p in plan.probes_to_run],
-                "skipped_probes": plan.skipped_probes,
-                "estimated_request_count": plan.estimated_request_count,
-                "estimated_duration": plan.estimated_duration,
-                "stopped": plan.stopped,
-                "stop_reason": plan.stop_reason,
-            },
-            "unknown_device": (
-                {
-                    "role": unknown_report.role,
-                    "confidence": unknown_report.confidence,
-                    "unknown_confirmed": unknown_report.unknown_confirmed,
-                    "summary": unknown_report.summary,
-                }
-                if unknown_report else None
-            ),
-        })
+        summary["devices"].append(
+            {
+                "host": device.host,
+                "hypothesis": _hypothesis_dict(hypothesis),
+                "plan": {
+                    "probes_to_run": [p.id for p in plan.probes_to_run],
+                    "skipped_probes": plan.skipped_probes,
+                    "estimated_request_count": plan.estimated_request_count,
+                    "estimated_duration": plan.estimated_duration,
+                    "stopped": plan.stopped,
+                    "stop_reason": plan.stop_reason,
+                },
+                "unknown_device": (
+                    {
+                        "role": unknown_report.role,
+                        "confidence": unknown_report.confidence,
+                        "unknown_confirmed": unknown_report.unknown_confirmed,
+                        "summary": unknown_report.summary,
+                    }
+                    if unknown_report
+                    else None
+                ),
+            }
+        )
 
     summary["graph"] = graph.to_dict()
     return summary
@@ -2765,8 +2821,13 @@ def _enrich_with_recon(ctx: _ReconContext, devices: list[Device]) -> dict[str, A
 
 def _hypothesis_dict(h: Any) -> dict[str, Any]:
     return {
-        "vendor": h.vendor, "brand": h.brand, "oem": h.oem, "model": h.model,
-        "firmware": h.firmware, "soc": h.soc, "stack": h.stack,
+        "vendor": h.vendor,
+        "brand": h.brand,
+        "oem": h.oem,
+        "model": h.model,
+        "firmware": h.firmware,
+        "soc": h.soc,
+        "stack": h.stack,
         "confidence": h.confidence.value,
         "evidence_refs": h.evidence_refs,
         "explanation": h.explanation,
@@ -2817,8 +2878,9 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
 
     scope = ScopeService()
     try:
-        meta, hosts = scope.prepare(args.targets, target_file=args.target_file,
-                                    operator=args.operator, label="")
+        meta, hosts = scope.prepare(
+            args.targets, target_file=args.target_file, operator=args.operator, label=""
+        )
     except TargetError as exc:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
@@ -2863,9 +2925,13 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
     outdir = Path(args.out)
 
     net = NetConfig(
-        timeout=args.timeout, connect_timeout=args.connect_timeout,
-        concurrency=args.concurrency, host_concurrency=max(8, args.concurrency // 8),
-        retries=args.retries, rate_delay=args.rate_delay, proxy=args.proxy,
+        timeout=args.timeout,
+        connect_timeout=args.connect_timeout,
+        concurrency=args.concurrency,
+        host_concurrency=max(8, args.concurrency // 8),
+        retries=args.retries,
+        rate_delay=args.rate_delay,
+        proxy=args.proxy,
     )
     options = ScanOptions(
         ports=_parse_ports(args),
@@ -2897,8 +2963,7 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
             return
         if stage == "start":
             console.print(
-                f"[dim]discovering {data['hosts']} host(s) across {data['ports']} port(s)"
-                + "[/dim]"
+                f"[dim]discovering {data['hosts']} host(s) across {data['ports']} port(s)" + "[/dim]"
             )
         elif stage == "portscan-done":
             console.print(f"[green]{data['alive']}[/green] host(s) responding of {data['scanned']}")
@@ -2911,7 +2976,7 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
         elif stage == "mdns-done":
             console.print(f"  [dim]{data['host']}[/dim] mdns: {data['responses']} service(s)")
         elif stage == "snmp-done":
-            console.print(f"  [dim]{data['host']}[/dim] snmp: {data.get('error','') or 'ok'}")
+            console.print(f"  [dim]{data['host']}[/dim] snmp: {data.get('error', '') or 'ok'}")
         elif stage == "adapter-done":
             console.print(
                 f"  [dim]{data['host']}[/dim] adapter {data['adapter']}: "
@@ -2919,13 +2984,9 @@ def cmd_discover(console: Console, args: argparse.Namespace) -> int:
                 + (" authenticated" if data.get("authenticated") else "")
             )
         elif stage == "adapters-done":
-            console.print(
-                f"vendor adapters: {data['adapters']} declared, {data['invoked']} invoked"
-            )
+            console.print(f"vendor adapters: {data['adapters']} declared, {data['invoked']} invoked")
         elif stage == "enrich-done":
-            console.print(
-                f"media endpoints: {data['streams']}  |  login surfaces: {data['login_surfaces']}"
-            )
+            console.print(f"media endpoints: {data['streams']}  |  login surfaces: {data['login_surfaces']}")
         elif stage == "templates-done":
             console.print(f"templates added {data['findings']} finding(s)")
 
@@ -2960,11 +3021,11 @@ def cmd_inspect(console: Console, args: argparse.Namespace) -> int:
         console.print(f"\n[bold red]bad target:[/bold red] {exc}\n")
         return 2
 
-    net = NetConfig(timeout=4.0, connect_timeout=2.0, concurrency=32,
-                    host_concurrency=8, retries=0)
+    net = NetConfig(timeout=4.0, connect_timeout=2.0, concurrency=32, host_concurrency=8, retries=0)
     options = ScanOptions(ports=[80, 443, 554, 8000, 8080], outdir=Path(args.out))
-    budget = Budget(max_requests_per_host=50, max_requests_global=200,
-                    rate_per_host=5.0, concurrency_per_host=4)
+    budget = Budget(
+        max_requests_per_host=50, max_requests_global=200, rate_per_host=5.0, concurrency_per_host=4
+    )
 
     assessment = AssessmentService(net, options, meta)
     result = asyncio.run(assessment.run(hosts))
@@ -3006,14 +3067,6 @@ def _load_run_document(argument: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"{path}: run document must be a JSON object")
     return data
-
-
-
-
-
-
-
-
 
 
 def cmd_version(console: Console, args: argparse.Namespace) -> int:
@@ -3107,9 +3160,7 @@ def cmd_profile(console: Console, args: argparse.Namespace) -> int:
             console.print(f"[red]unknown profile:[/red] {name}")
             return 2
         console.print(f"[bold]{preset_name}[/bold]: {preset.description}")
-        console.print(
-            "action classes: " + ", ".join(sorted(c.value for c in preset.action_classes))
-        )
+        console.print("action classes: " + ", ".join(sorted(c.value for c in preset.action_classes)))
         return 0
     # validate / explain a scope-policy YAML file
     return _render_scope_profile(console, args.file, action)
@@ -3337,8 +3388,6 @@ def cmd_doctor(console: Console, args: argparse.Namespace) -> int:
     return 1 if any(d.required and not d.found for d in diags) else 0
 
 
-
-
 def _apply_config_defaults(args: argparse.Namespace, argv: list[str]) -> argparse.Namespace:
     """Apply ``kamkatz.toml`` defaults for options the operator did not pass.
 
@@ -3384,14 +3433,9 @@ def cmd_camera(console: Console, args: argparse.Namespace) -> int:
 
         return cmd_camera_media(console, args)
     console.print(
-        "[red]camera subcommand required: streams | view | snapshot | "
-        "capabilities | controls | ptz[/red]"
+        "[red]camera subcommand required: streams | view | snapshot | capabilities | controls | ptz[/red]"
     )
     return 2
-
-
-
-
 
 
 def _vuln_table(console: Console, entries: list[Any]) -> None:
@@ -3583,8 +3627,10 @@ def main(argv: list[str] | None = None) -> int:
             from .tui import main as tui_main
 
             return tui_main(
-                targets=args.targets, profile=args.profile,
-                concurrency=args.concurrency, outdir=args.out,
+                targets=args.targets,
+                profile=args.profile,
+                concurrency=args.concurrency,
+                outdir=args.out,
             )
         if args.exploits:
             return cmd_exploits(console, args)

@@ -53,9 +53,7 @@ class MetasploitIntegration(Integration):
     ) -> None:
         self._explicit_path = explicit_path
         self._rpc_url = rpc_url
-        self._install: MetasploitInstall | None = discover_metasploit(
-            explicit_path, rpc_url=rpc_url
-        )
+        self._install: MetasploitInstall | None = discover_metasploit(explicit_path, rpc_url=rpc_url)
 
     @property
     def install(self) -> MetasploitInstall | None:
@@ -110,9 +108,7 @@ class MetasploitIntegration(Integration):
         problems = super().diagnose()
         install = self._install
         if install is not None and install.modules_path is None:
-            problems.append(
-                f"{install.root}: modules/ directory not found; indexing is unavailable"
-            )
+            problems.append(f"{install.root}: modules/ directory not found; indexing is unavailable")
         return problems
 
     def missing_tool_report(self) -> str:

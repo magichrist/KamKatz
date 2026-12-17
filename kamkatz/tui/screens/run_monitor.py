@@ -216,9 +216,7 @@ class RunMonitorScreen(Screen):
 
         progress = self.progress
         lines = [
-            self.title_line(
-                f"Run monitor - {progress.run_id or 'no run attached'}", width
-            ),
+            self.title_line(f"Run monitor - {progress.run_id or 'no run attached'}", width),
             self.separator(width),
         ]
         if not progress.stages and not progress.run_id:
@@ -238,8 +236,7 @@ class RunMonitorScreen(Screen):
                 bar = progress_bar(stage.done, stage.total)
                 lines.append(
                     self.truncate(
-                        f"{bar} {stage.percent:>3}%  {stage.name:<18} "
-                        f"{stage.done}/{stage.total} jobs",
+                        f"{bar} {stage.percent:>3}%  {stage.name:<18} {stage.done}/{stage.total} jobs",
                         width,
                     )
                 )

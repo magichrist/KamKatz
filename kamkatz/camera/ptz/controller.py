@@ -95,9 +95,7 @@ class PtzController:
 
     def _provider(self, capability_id: str) -> CameraControlProvider:
         capability = self._capability(capability_id)
-        provider = (
-            self._manager.provider(capability.provider) if capability is not None else None
-        )
+        provider = self._manager.provider(capability.provider) if capability is not None else None
         if provider is None:
             raise PtzUnsupportedError(f"no provider serves PTZ capability {capability_id!r}")
         return provider
@@ -106,11 +104,7 @@ class PtzController:
     def stop_available(self) -> bool:
         """Whether the device exposes a writable stop path at all."""
         capability = self._capability(CAPABILITY_PTZ_STOP)
-        return bool(
-            capability is not None
-            and capability.writable
-            and capability.supported
-        )
+        return bool(capability is not None and capability.writable and capability.supported)
 
     @property
     def can_move(self) -> bool:
@@ -160,13 +154,9 @@ class PtzController:
         if move.direction is PtzDirection.STOP:
             raise PtzMoveRejectedError("use stop() for a stop request")
         if not self.stop_available:
-            raise PtzStopUnavailableError(
-                "device exposes no writable stop path; refusing to move the camera"
-            )
+            raise PtzStopUnavailableError("device exposes no writable stop path; refusing to move the camera")
         if unattended and not self._stop_verified:
-            raise PtzStopUnavailableError(
-                "unattended movement requires a verified stop path"
-            )
+            raise PtzStopUnavailableError("unattended movement requires a verified stop path")
         if self._capability(CAPABILITY_PTZ) is None:
             raise PtzUnsupportedError("PTZ is not exposed by this device")
         value: dict[str, Any] = dict(move.components(self._bounds))

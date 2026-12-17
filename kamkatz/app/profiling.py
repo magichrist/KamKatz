@@ -148,9 +148,7 @@ class ResourceProfiler:
         cpu = [s.cpu_time for s in self.samples]
         return {
             "sample_count": count,
-            "duration_seconds": round(
-                max(0.0, self.samples[-1].timestamp - self.samples[0].timestamp), 4
-            ),
+            "duration_seconds": round(max(0.0, self.samples[-1].timestamp - self.samples[0].timestamp), 4),
             "rss_peak_bytes": max(rss) if rss else 0,
             "rss_mean_bytes": _mean(rss),
             "open_fds_peak": max(fds) if fds else -1,

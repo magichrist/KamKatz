@@ -157,12 +157,8 @@ def test_component_ordering_is_deterministic(tmp_path: Path) -> None:
 
 def test_export_carries_source_hash_lineage() -> None:
     digest = "b" * 64
-    cyclonedx = json.loads(
-        export_sbom([SBOMComponent("x", "1")], source_sha256=digest)
-    )
-    assert cyclonedx["metadata"]["properties"] == [
-        {"name": "kamkatz:source_sha256", "value": digest}
-    ]
+    cyclonedx = json.loads(export_sbom([SBOMComponent("x", "1")], source_sha256=digest))
+    assert cyclonedx["metadata"]["properties"] == [{"name": "kamkatz:source_sha256", "value": digest}]
     spdx = json.loads(export_sbom([SBOMComponent("x", "1")], format="spdx-json", source_sha256=digest))
     assert spdx["comment"] == f"kamkatz:source_sha256={digest}"
     assert spdx["creationInfo"]["created"] == "1970-01-01T00:00:00Z"

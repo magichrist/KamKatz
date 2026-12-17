@@ -57,9 +57,7 @@ class FakeRPC:
             "required_options": ["RPORT"],
         }
 
-    def module_check(
-        self, module_type: str, name: str, target: str, options: dict[str, Any]
-    ) -> CheckCode:
+    def module_check(self, module_type: str, name: str, target: str, options: dict[str, Any]) -> CheckCode:
         self.calls.append(("check", module_type, name, target, dict(options)))
         return self.check_code
 
@@ -259,9 +257,7 @@ def test_scan_runtime_never_touches_msf(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
     from kamkatz.cli import build_parser
 
-    args = build_parser().parse_args(
-        ["192.0.2.10", "--out", str(tmp_path / "out"), "--no-banner", "--quiet"]
-    )
+    args = build_parser().parse_args(["192.0.2.10", "--out", str(tmp_path / "out"), "--no-banner", "--quiet"])
     assert cmd_scan(_console(), args) == 0
     assert calls == []
 
@@ -299,9 +295,7 @@ def test_check_command_never_calls_execute(
     assert records[0].module_hash == MODULE_HASH
 
 
-def test_check_returns_vulnerable_exit_code(
-    fake_rpc: FakeRPC, tmp_path: Path, inventory: Path
-) -> None:
+def test_check_returns_vulnerable_exit_code(fake_rpc: FakeRPC, tmp_path: Path, inventory: Path) -> None:
     fake_rpc.check_code = CheckCode.VULNERABLE
     console = _console()
     args = _args(
@@ -356,9 +350,7 @@ def test_run_requires_operator(
         lambda args: pytest.fail("RPC must not be built without an operator"),
     )
     console = _console()
-    argv = _run_argv(
-        tmp_path, inventory, catalogue, _scope(tmp_path), "--confirm-impact", operator=""
-    )
+    argv = _run_argv(tmp_path, inventory, catalogue, _scope(tmp_path), "--confirm-impact", operator="")
     assert cmd_msf_run(console, _args(*argv)) == 2
     assert "operator" in _output(console)
 
@@ -419,13 +411,9 @@ def test_run_dry_run_never_executes(
     inventory: Path,
     catalogue: Path,
 ) -> None:
-    monkeypatch.setattr(
-        "builtins.input", lambda prompt="": pytest.fail("dry run must not prompt")
-    )
+    monkeypatch.setattr("builtins.input", lambda prompt="": pytest.fail("dry run must not prompt"))
     console = _console()
-    argv = _run_argv(
-        tmp_path, inventory, catalogue, _scope(tmp_path), "--confirm-impact", "--dry-run"
-    )
+    argv = _run_argv(tmp_path, inventory, catalogue, _scope(tmp_path), "--confirm-impact", "--dry-run")
     assert cmd_msf_run(console, _args(*argv)) == 0
     assert "execute" not in fake_rpc.methods()
     assert "impact preview" in _output(console)
@@ -442,9 +430,7 @@ def test_run_rejects_wildcard_target(
     assert "execute" not in fake_rpc.methods()
 
 
-def test_run_requires_exact_module_hash(
-    fake_rpc: FakeRPC, tmp_path: Path, inventory: Path
-) -> None:
+def test_run_requires_exact_module_hash(fake_rpc: FakeRPC, tmp_path: Path, inventory: Path) -> None:
     empty = ModuleCatalogue(modules=[]).save(tmp_path / "empty.json")
     console = _console()
     argv = _run_argv(tmp_path, inventory, empty, _scope(tmp_path), "--confirm-impact")

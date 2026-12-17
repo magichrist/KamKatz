@@ -45,9 +45,7 @@ class VendorHttpSimulator:
                 return endpoint
         return None
 
-    def response(
-        self, url: str, *, credentials: AdapterCredentials | None = None
-    ) -> AdapterHttpResponse:
+    def response(self, url: str, *, credentials: AdapterCredentials | None = None) -> AdapterHttpResponse:
         path = urlsplit(url).path
         endpoint = self._endpoint_for(path)
         if endpoint is None:
@@ -57,9 +55,7 @@ class VendorHttpSimulator:
                 401,
                 {
                     "Server": self.server,
-                    "WWW-Authenticate": (
-                        f'Digest realm="{self.realm}", nonce="{self.nonce}", algorithm=MD5'
-                    ),
+                    "WWW-Authenticate": (f'Digest realm="{self.realm}", nonce="{self.nonce}", algorithm=MD5'),
                 },
                 "",
                 url,
@@ -80,6 +76,4 @@ class VendorHttpSimulator:
         headers: dict[str, str] | None = None,
     ) -> AdapterHttpResponse:
         """``HttpFetcher`` implementation used by the real adapter."""
-        return self.response(
-            url, credentials=credentials if auth is not AuthScheme.NONE else None
-        )
+        return self.response(url, credentials=credentials if auth is not AuthScheme.NONE else None)
